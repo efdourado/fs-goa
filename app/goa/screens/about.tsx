@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-import { ArrowRightIcon, BackButton, PageHeading } from "../ui";
+import { BackButton, PageHeading } from "../ui";
 
 interface Point { title: string; body: string }
 
@@ -20,8 +20,25 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The page's one list style: a quiet dot, an optional bold lead, then the line. The privacy page uses it too. */
+export function DotList({ items }: { items: { title?: string; body: string }[] }) {
+  return (
+    <ul className="space-y-3">
+      {items.map((item) => (
+        <li key={`${item.title ?? ""}${item.body}`} className="flex gap-3 text-[15px] leading-7">
+          <span aria-hidden="true" className="mt-[11px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--muted)]" />
+          <span>
+            {item.title ? <strong className="font-medium">{item.title}. </strong> : null}
+            {item.body}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * About Goa — scannable, not an essay: three steps, a few feature cards and the ranking in two lines. Every line is short on purpose.
+ * About Goa — scannable, not an essay: how it works, what's inside and the ranking, each a short dotted list.
  */
 export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLabel?: string }) {
   const t = useTranslations("about");
@@ -34,56 +51,16 @@ export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLab
       <PageHeading title={t("title")} description={t("lede")} />
 
       <Section title={t("stepsTitle")}>
-        <ol className="grid gap-6 sm:grid-cols-3">
-          {steps.map((step, index) => (
-            <li key={step.title}>
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--main-soft)] text-xs font-medium text-[var(--main-strong)]">{index + 1}</span>
-              <p className="mt-3 font-medium">{step.title}</p>
-              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{step.body}</p>
-            </li>
-          ))}
-        </ol>
+        <DotList items={steps} />
       </Section>
 
       <Section title={t("featuresTitle")}>
-        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
-          {features.map((feature) => (
-            <li key={feature.title}>
-              <p className="font-medium">{feature.title}</p>
-              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{feature.body}</p>
-            </li>
-          ))}
-        </ul>
+        <DotList items={features} />
       </Section>
 
       <Section title={t("rankingTitle")}>
-        <ul className="space-y-3">
-          {ranking.map((line) => (
-            <li key={line} className="flex gap-3 text-[15px] leading-7">
-              <span aria-hidden="true" className="mt-[11px] h-1.5 w-1.5 flex-none rounded-full bg-[var(--main)]" />
-              {line}
-            </li>
-          ))}
-        </ul>
+        <DotList items={ranking.map((body) => ({ body }))} />
       </Section>
-
-      <section className="mt-12 rounded-2xl border border-[var(--line)] bg-[var(--paper)] px-6 py-8 sm:px-8">
-        {/* goa's mark beside "Let's talk?" — a phone has no header, so this is where goa signs its own page. */}
-        <h2 className="flex items-center gap-3 text-2xl font-light tracking-[-0.02em]">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a fixed little file from /public, like the header's Brand */}
-          <img src="/logo.png" alt="" aria-hidden="true" draggable={false} className="h-9 w-9 flex-none object-contain" />
-          {t("contactTitle")}
-        </h2>
-        <p className="mt-2 max-w-xl text-[15px] leading-7">{t("contactBody")}</p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* The pill only says it; the address beside it is the link. */}
-          <span className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--line)] px-5 text-sm text-[var(--ink)]">
-            {t("contactButton")}
-            <ArrowRightIcon />
-          </span>
-          <a href={`mailto:${CONTACT_EMAIL}`} className="text-sm text-[var(--muted)] underline underline-offset-4 hover:text-[var(--ink)]">{CONTACT_EMAIL}</a>
-        </div>
-      </section>
 
       <footer className="mt-12 space-y-2 text-sm text-[var(--muted)]">
         <p>{t("byline")}</p>
@@ -91,6 +68,7 @@ export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLab
           {t("feedbackNudge")}{" "}
           <Link href="/feedback" className="underline underline-offset-4 hover:text-[var(--ink)]">{t("feedbackLink")}</Link>
         </p>
+        <p className="pt-4"><Link href="/privacidade" className="underline underline-offset-4 hover:text-[var(--ink)]">{t("privacyLink")}</Link></p>
       </footer>
     </main>
   );

@@ -1477,9 +1477,8 @@
     "byline": "A personal project by Eduardo Dourado, grown out of the spreadsheets of a film club and a reading club.",
     "feedbackNudge": "Have an idea, or did something bug you?",
     "feedbackLink": "Tell us.",
-    "contactTitle": "Let's talk?",
-    "contactBody": "An idea, a bug, a partnership or just hello: write to us, a person will answer.",
-    "contactButton": "Contact us"
+    "contactButton": "Contact us",
+    "privacyLink": "Privacy"
   },
   "feedbackPage": {
     "title": "How can we improve?",
@@ -2576,5 +2575,46 @@
     "suggestion": "Suggestion",
     "suggestionHint": "Created with the copy.",
     "loading": "Loading libraries…"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "lede": "What Goa keeps about you, what for, and how to delete it.",
+    "updated": "Updated 28 November 2026.",
+    "sections": [
+      {
+        "title": "What we keep",
+        "body": [
+          "Your account: name, username, e-mail (if you give one) and your password, stored only as a hash, never as text.",
+          "If you sign in with Google: your Google account's identifier, your name and your e-mail. We never receive your Google password or access to anything else in your account.",
+          "What you create in Goa: groups, challenges, entries, notes, comments and catalogue items.",
+          "A session cookie keeps you signed in. Cookies and your browser's local storage remember your language and theme. To slow down break-in attempts, we briefly count sign-in attempts per IP address."
+        ]
+      },
+      {
+        "title": "What we use it for",
+        "body": [
+          "Only to make Goa work: signing you in, showing your challenges and your groups' challenges, and working out the results.",
+          "We don't sell your data, show ads, or use third-party tracking or analytics tools."
+        ]
+      },
+      {
+        "title": "Who sees it",
+        "body": [
+          "What you log in a group is seen by the people in that group. Challenges that are only yours stay with you.",
+          "A result or template only becomes public if whoever runs the challenge chooses to publish it, and you can ask to stay anonymous.",
+          "Goa runs on Vercel (hosting) and Neon (database). They store the data for us and don't use it for anything else."
+        ]
+      },
+      {
+        "title": "Deleting your data",
+        "body": [
+          "In You, Your account, you can delete your account. That deletes your account, your personal challenges, your entries in groups and the link to Google.",
+          "Leaving a group also deletes what you logged in it.",
+          "You can remove Goa's access to your Google account at any time at myaccount.google.com/permissions."
+        ]
+      }
+    ],
+    "contactTitle": "Get in touch",
+    "contactBody": "Questions or requests about your data:"
   }
 }

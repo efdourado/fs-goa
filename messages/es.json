@@ -1482,9 +1482,8 @@
     "byline": "Un proyecto personal de Eduardo Dourado, nacido de las planillas de un club de cine y uno de lectura.",
     "feedbackNudge": "¿Tienes una idea o algo te molestó?",
     "feedbackLink": "Cuéntanos.",
-    "contactTitle": "¿Hablamos?",
-    "contactBody": "Una idea, un error, una colaboración o solo un hola: escríbenos, te responde una persona.",
-    "contactButton": "Contáctanos"
+    "contactButton": "Contáctanos",
+    "privacyLink": "Privacidad"
   },
   "feedbackPage": {
     "title": "¿Cómo podemos mejorar?",
@@ -2581,5 +2580,46 @@
     "suggestion": "Sugerencia",
     "suggestionHint": "Se crea con la copia.",
     "loading": "Cargando bibliotecas…"
+  },
+  "privacy": {
+    "title": "Privacidad",
+    "lede": "Qué guarda Goa sobre ti, para qué, y cómo borrarlo.",
+    "updated": "Actualizada el 28 de noviembre de 2026.",
+    "sections": [
+      {
+        "title": "Qué guardamos",
+        "body": [
+          "Tu cuenta: nombre, nombre de usuario, correo (si lo indicas) y la contraseña, guardada solo como hash, nunca como texto.",
+          "Si entras con Google: el identificador de tu cuenta de Google, tu nombre y tu correo. Nunca recibimos tu contraseña de Google ni acceso a nada más de tu cuenta.",
+          "Lo que creas en Goa: grupos, desafíos, registros, notas, comentarios y elementos del catálogo.",
+          "Una cookie de sesión te mantiene conectado. Cookies y el almacenamiento local del navegador recuerdan tu idioma y tema. Para frenar intentos de intrusión, contamos por poco tiempo los intentos de inicio de sesión por dirección IP."
+        ]
+      },
+      {
+        "title": "Para qué lo usamos",
+        "body": [
+          "Solo para que Goa funcione: iniciar tu sesión, mostrar tus desafíos y los de tus grupos, y calcular los resultados.",
+          "No vendemos tus datos, no mostramos anuncios y no usamos herramientas de rastreo o analítica de terceros."
+        ]
+      },
+      {
+        "title": "Quién lo ve",
+        "body": [
+          "Lo que registras en un grupo lo ven las personas de ese grupo. Los desafíos solo tuyos se quedan contigo.",
+          "Un resultado o plantilla solo se vuelve público si quien administra el desafío decide publicarlo, y puedes pedir anonimato.",
+          "Goa funciona en Vercel (alojamiento) y Neon (base de datos). Guardan los datos por nosotros y no los usan para nada más."
+        ]
+      },
+      {
+        "title": "Borrar tus datos",
+        "body": [
+          "En Tú, Tu cuenta, puedes eliminar la cuenta. Eso borra tu cuenta, tus desafíos personales, tus registros en los grupos y el vínculo con Google.",
+          "Salir de un grupo también borra lo que registraste en él.",
+          "Puedes quitar el acceso de Goa a tu cuenta de Google en cualquier momento en myaccount.google.com/permissions."
+        ]
+      }
+    ],
+    "contactTitle": "Escríbenos",
+    "contactBody": "Dudas o pedidos sobre tus datos:"
   }
 }
