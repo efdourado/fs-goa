@@ -102,14 +102,12 @@ function Progression({ row, tone, onOpen }: { row: RecordRow; tone: string; onOp
   const change = progressChange(row.first, latest, row.rule);
   const fmt = (value: number) => `${nf.number(value, { maximumFractionDigits: 2 })}${row.unit ? ` ${row.unit}` : ""}`;
   const descriptive = row.rule?.direction === "descriptive";
-  const newBest = !descriptive && row.series.length > 1 && row.series.slice(0, -1).every((value) => comparisonScore(latest, row.rule) > comparisonScore(value, row.rule));
   return <li>
     <StateButton type="button" onClick={onOpen} className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg py-3 text-left text-sm transition-opacity duration-150 hover:opacity-80 active:opacity-70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/20 motion-reduce:transition-none">
       <span className="min-w-0 flex-1"><span className="block font-medium">{row.workload ? t("workload") : row.label ?? row.item.title}</span>
         {row.workload ? <span className="mt-0.5 block text-xs text-[var(--muted)]">{row.label}</span> : null}
         <span className="mt-0.5 block text-xs text-[var(--muted)]">{row.context ? t("atContext", { field: row.context.label, value: nf.number(row.context.value), unit: row.context.unit }) : t("sessions", { count: row.sessions })}</span>
         {row.rule?.direction === "target" ? <span className="mt-0.5 block text-xs text-[var(--muted)]">{t("comparisonTarget")}: {fmt(row.rule.target!)}</span> : null}
-        {newBest ? <span className="mt-1 block text-[11px] text-[var(--ok)]">{t("newBest")}</span> : null}
       </span>
       <span className="text-right"><span className="block tabular-nums">{fmt(row.first)} → <strong className="font-medium">{fmt(latest)}</strong></span>
         <span className="mt-0.5 block text-xs tabular-nums" style={{ color: descriptive || change === null || change === 0 ? "var(--muted)" : change > 0 ? tone : "var(--danger)" }}>
