@@ -36,7 +36,9 @@ import {
 import { adminFeedback, submitFeedback } from "@/lib/feedback";
 import {
   addGroupCatalogItem,
+  addGroupCatalogItemsInBulk,
   addPersonalCatalogItem,
+  addPersonalCatalogItemsInBulk,
   archiveCatalogItem,
   archiveManyGroupCatalogItems,
   archiveManyPersonalCatalogItems,
@@ -398,6 +400,12 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (isPath(path, "personal", "catalog-attributes")) {
       return json(await createPersonalCatalogAttribute(session, body), 201);
+    }
+    if (path[0] === "groups" && path[2] === "catalog" && path[3] === "items" && path[4] === "bulk" && path.length === 5) {
+      return json(await addGroupCatalogItemsInBulk(session, path[1], body), 201);
+    }
+    if (path[0] === "personal" && path[1] === "catalog" && path[2] === "items" && path[3] === "bulk" && path.length === 4) {
+      return json(await addPersonalCatalogItemsInBulk(session, body), 201);
     }
     if (path[0] === "groups" && path[2] === "catalog" && path[3] === "items" && path.length === 4) {
       return json(await addGroupCatalogItem(session, path[1], body), 201);

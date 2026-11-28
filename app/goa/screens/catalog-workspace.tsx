@@ -125,6 +125,7 @@ export function CatalogWorkspaceScreen({
 }) {
   const t = useTranslations("personalCatalog");
   const tItem = useTranslations("catalog");
+  const tAdd = useTranslations("catalogAdd");
   const propertyText = useCatalogPropertyText();
   const tl = useTranslations("libraries");
   const tc = useTranslations("common");
@@ -625,9 +626,9 @@ export function CatalogWorkspaceScreen({
           libraries={libraries ?? []}
           initialKind={kind}
           onCancel={() => setDialog(null)}
-          onAdded={({ reused }) => {
+          onAdded={({ reused, bulk }) => {
             setDialog(null);
-            setNotice(reused ? t("reusedNotice") : t("addedNotice"));
+            setNotice(bulk ? tAdd("bulkNotice", bulk) : reused ? t("reusedNotice") : t("addedNotice"));
             reloadAll();
           }}
         />

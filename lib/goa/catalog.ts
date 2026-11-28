@@ -543,6 +543,54 @@ export async function addPersonalCatalogItem(session: SessionContext, body: Reco
   return inTransaction(async (client) => addCatalogItem(client, workspaceId, session.user.id, await catalogItemInput(client, workspaceId, body)));
 }
 
+/** At most this many titles go in one "several at once" add. */
+export const BULK_CATALOG_ADD_MAX = 200;
+
+/**
+ * Adds many items to one library in one go, each with its own properties (the same body as one item, minus
+ * the library, which is shared). A title already in that library (same normalised title) or repeated in the
+ * list is skipped rather than duplicated: sending the same list twice never doubles it.
+ */
+async function addCatalogItemsInBulk(client: PoolClient, groupId: string, userId: string, body: Record<string, unknown>) {
+  const library = { libraryId: body.libraryId, kind: body.kind };
+  const kind = await resolveItemKind(client, groupId, library);
+  if (!Array.isArray(body.items) || !body.items.length) throw new ApiError(400, "invalid_catalog_title", "Envie ao menos um item.");
+  if (body.items.length > BULK_CATALOG_ADD_MAX) throw new ApiError(400, "too_many_titles", `No máximo ${BULK_CATALOG_ADD_MAX} itens por vez.`);
+  const inputs = [];
+  for (const raw of body.items) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ApiError(400, "invalid_catalog_title", "Item inválido.");
+    // Always a new item: a `useExistingId` in here is ignored, `createCatalogItem` never reads it.
+    inputs.push(await catalogItemInput(client, groupId, { ...(raw as Record<string, unknown>), ...library }));
+  }
+  const existing = await client.query<{ normalized_title: string }>(
+    "SELECT normalized_title FROM catalog_items WHERE group_id = $1 AND kind = $2 AND archived_at IS NULL AND normalized_title = ANY($3::text[])",
+    [groupId, kind, inputs.map((input) => normalizeTitle(input.title))],
+  );
+  const seen = new Set(existing.rows.map((row) => row.normalized_title));
+  let added = 0;
+  let skipped = 0;
+  for (const input of inputs) {
+    const normalized = normalizeTitle(input.title);
+    if (!normalized || seen.has(normalized)) { skipped += 1; continue; }
+    seen.add(normalized);
+    await createCatalogItem(client, groupId, userId, input);
+    added += 1;
+  }
+  return { added, skipped };
+}
+
+export async function addGroupCatalogItemsInBulk(session: SessionContext, groupId: string, body: Record<string, unknown>) {
+  return inTransaction(async (client) => {
+    await requireStandardWorkspace(client, session.user.id, groupId, ["owner", "admin"]);
+    return addCatalogItemsInBulk(client, groupId, session.user.id, body);
+  });
+}
+
+export async function addPersonalCatalogItemsInBulk(session: SessionContext, body: Record<string, unknown>) {
+  const workspaceId = await ensurePersonalWorkspace(session.user.id);
+  return inTransaction(async (client) => addCatalogItemsInBulk(client, workspaceId, session.user.id, body));
+}
+
 /** Suggestions for the add-item flow's explicit "use existing?" step; see `findPossibleCatalogItemMatches`. */
 export async function searchGroupCatalogItems(
   session: SessionContext,

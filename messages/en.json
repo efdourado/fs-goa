@@ -1832,12 +1832,19 @@
     "titleLabel": "Title",
     "titlePlaceholder": "What are you adding?",
     "titleRequired": "Type a title.",
-    "matchesTitle": "Already in this library?",
-    "matchesBody": "Similar titles. Use one or create a new one.",
+    "matchesTitle": "In the library already?",
     "useThis": "Use this one",
     "orCreateNew": "Otherwise, fill in the rest and add it as a new item.",
     "loadingProperties": "Loading the fields…",
-    "editTitle": "Edit item"
+    "editTitle": "Edit item",
+    "titlesHint": "Titles in the library already are skipped.",
+    "titlesRequired": "Type at least one title.",
+    "titlesTooMany": "At most {max} titles at a time.",
+    "addMany": "Add {count, plural, one {# item} other {# items}}",
+    "bulkNotice": "{added, plural, =0 {Nothing added} one {# added} other {# added}}{skipped, plural, =0 {} other {, # in the library already}}.",
+    "anotherItem": "+ One more item",
+    "itemNumber": "Item {number}",
+    "removeItem": "Remove this item"
   },
   "sharedResponses": {
     "badge": "Shared",

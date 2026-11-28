@@ -82,6 +82,7 @@ export const API_PATHS = {
     `/api/catalog/libraries/${encodeURIComponent(libraryId)}/properties/${encodeURIComponent(key)}`,
   catalogWorkspace: (scope: "personal" | { groupId: Id }) => ({
     items: scope === "personal" ? "/api/personal/catalog/items" : `/api/groups/${encodeURIComponent(scope.groupId)}/catalog/items`,
+    bulk: scope === "personal" ? "/api/personal/catalog/items/bulk" : `/api/groups/${encodeURIComponent(scope.groupId)}/catalog/items/bulk`,
     remove: scope === "personal" ? "/api/personal/catalog/remove" : `/api/groups/${encodeURIComponent(scope.groupId)}/catalog/remove`,
     list: scope === "personal" ? "/api/personal/catalog" : `/api/groups/${encodeURIComponent(scope.groupId)}/catalog`,
     libraries: scope === "personal" ? "/api/personal/catalog/libraries" : `/api/groups/${encodeURIComponent(scope.groupId)}/catalog/libraries`,

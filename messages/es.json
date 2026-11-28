@@ -1837,12 +1837,19 @@
     "titleLabel": "Título",
     "titlePlaceholder": "¿Qué estás añadiendo?",
     "titleRequired": "Escribe un título.",
-    "matchesTitle": "¿Ya está en esta biblioteca?",
-    "matchesBody": "Títulos parecidos. Usa uno o crea uno nuevo.",
+    "matchesTitle": "¿Ya en la biblioteca?",
     "useThis": "Usar este",
     "orCreateNew": "Si no, completa el resto y añádelo como un ítem nuevo.",
     "loadingProperties": "Cargando los campos…",
-    "editTitle": "Editar ítem"
+    "editTitle": "Editar ítem",
+    "titlesHint": "Los títulos ya en la biblioteca se saltan.",
+    "titlesRequired": "Escribe al menos un título.",
+    "titlesTooMany": "Como máximo {max} títulos a la vez.",
+    "addMany": "Añadir {count, plural, one {# ítem} other {# ítems}}",
+    "bulkNotice": "{added, plural, =0 {Nada añadido} one {# añadido} other {# añadidos}}{skipped, plural, =0 {} other {, # ya en la biblioteca}}.",
+    "anotherItem": "+ Un ítem más",
+    "itemNumber": "Ítem {number}",
+    "removeItem": "Quitar este ítem"
   },
   "sharedResponses": {
     "badge": "Compartida",
