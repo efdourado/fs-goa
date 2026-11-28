@@ -156,6 +156,18 @@ export function CircleMinusIcon({ className }: { className?: string }) {
   );
 }
 
+/** The plain x every modal closes with, top right. */
+export function CloseIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
+    </svg>
+  );
+}
+
+/** A modal's corner icon buttons (close, remove): no fill on hover, the icon just darkens. */
+export const modalIconButtonClass = "cursor-pointer text-[var(--muted)] opacity-80 transition hover:text-[var(--ink)] hover:opacity-100 disabled:cursor-default disabled:opacity-40";
+
 /** Pin state as a circle — filled disc when pinned, plain ring when not. No pushpin. */
 export function CirclePinIcon({ className, filled = false }: { className?: string; filled?: boolean }) {
   return (

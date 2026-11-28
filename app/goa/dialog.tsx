@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { useGoaFormat } from "./format";
-import { Button, cx, InModal, StatusMessage } from "./ui";
+import { Button, CloseIcon, cx, modalIconButtonClass, InModal, StatusMessage } from "./ui";
 
 /** Native modal supplies background inertness, focus containment and restoration. */
 export function Dialog({ title, children, onClose, busy = false, wide = false, narrow = false, stickyActions = false, storyWidth }: {
@@ -52,10 +52,10 @@ export function Dialog({ title, children, onClose, busy = false, wide = false, n
           onClick={() => { if (!busy) onClose(); }}
           disabled={busy}
           aria-label={tc("close")}
-          className={cx("grid flex-none items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--wash)] hover:text-[var(--ink)] disabled:opacity-40", story ? "size-11 justify-items-end" : "-mr-1.5 size-8 justify-items-center")}
+          className={cx("grid flex-none items-center", modalIconButtonClass, story ? "size-11 justify-items-end" : "-mr-1.5 size-8 justify-items-center")}
         >
-          {/* Every modal closes with the circled minus. */}
-          <svg viewBox="0 0 20 20" className={cx("size-5", story && "translate-x-0.5")} fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M6.75 10h6.5" strokeLinecap="round" /></svg>
+          {/* Every modal closes with a plain x. */}
+          <CloseIcon className={cx("size-5", story && "translate-x-0.5")} />
         </StateButton>
       </div>
       <div className={story ? "flex min-h-0 flex-1 flex-col" : "p-6"}><InModal.Provider value>{children}</InModal.Provider></div>
@@ -73,8 +73,8 @@ export function ModalActions({ children, className, sticky = false }: { children
  * The shared shell for every editing modal (field, item, metric, correction, …):
  * a `Dialog`, the "unsaved changes" guard, a `<form>` with a disabled-while-busy
  * `<fieldset>`, an inline error, and equal-width actions (Save plus an optional
- * `footerStart` action or Delete). No Cancel: the circled
- * minus in the corner closes every modal. A caller passes only the fields and
+ * `footerStart` action or Delete). No Cancel: the x in
+ * the corner closes every modal. A caller passes only the fields and
  * the save action.
  */
 export function FormDialog({

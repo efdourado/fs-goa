@@ -2,7 +2,7 @@
 
 import { StateButton } from "./state-button";
 
-import { cx, InModal } from "./ui";
+import { CloseIcon, cx, InModal, modalIconButtonClass } from "./ui";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -82,9 +82,9 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label={title}
-            className="grid h-9 w-9 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--wash)] hover:text-[var(--ink)]"
+            className={cx("grid h-9 w-9 place-items-center", modalIconButtonClass)}
           >
-            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M6.75 10h6.5" strokeLinecap="round" /></svg>
+            <CloseIcon className="size-5" />
           </StateButton>
         </div>
         <InModal.Provider value>{children}</InModal.Provider>

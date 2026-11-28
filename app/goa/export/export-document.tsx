@@ -6,7 +6,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { monthCells } from "../checkin-days";
-import { CircleMinusIcon, cx } from "../ui";
+import { CloseIcon, cx, modalIconButtonClass } from "../ui";
 import type { ChallengeDetail, Entry, Id } from "../types";
 import { dateKeyInSaoPaulo, parseCommentBlocks } from "../utils";
 import {
@@ -606,8 +606,8 @@ export function ExportDocument({ challenge, entries, userId, fontClassName = "",
                 {doc.t("download")}
               </StateButton>
               {onClose ? (
-                <StateButton type="button" onClick={onClose} aria-label={tc("close")} title={tc("close")} className="grid h-10 w-10 flex-none cursor-pointer place-items-center rounded-full text-[var(--muted)] transition hover:bg-[var(--wash)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25">
-                  <CircleMinusIcon className="h-5 w-5" />
+                <StateButton type="button" onClick={onClose} aria-label={tc("close")} title={tc("close")} className={cx("grid h-10 w-10 flex-none place-items-center rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25", modalIconButtonClass)}>
+                  <CloseIcon className="h-5 w-5" />
                 </StateButton>
               ) : null}
             </div>
