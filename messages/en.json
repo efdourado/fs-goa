@@ -199,7 +199,14 @@
       "network_write": "The connection dropped before the answer came back. It may have saved, so check before trying again.",
       "bad_response": "The server sent an unexpected answer. Try again.",
       "bad_response_write": "The server sent an unexpected answer. It may have saved, so check before trying again.",
-      "copy_library_required": "Choose the library where the copy's items are kept."
+      "copy_library_required": "Choose the library where the copy's items are kept.",
+      "oauth_expired": "This sign-in has expired. Sign in again.",
+      "identity_taken": "That account is already linked to another Goa profile.",
+      "username_taken": "That username is already taken.",
+      "email_taken": "That email is already in use.",
+      "invalid_username": "Use 3 to 32 lowercase letters, numbers, dot, hyphen, or underscore.",
+      "invalid_current_password": "Wrong password.",
+      "login_limited": "Too many attempts. Wait 15 minutes."
     },
     "byStatus": {
       "401": "Your session expired. Sign in again.",
@@ -249,11 +256,6 @@
     "groupWithoutId": "The group was created, but we lost track of it."
   },
   "auth": {
-    "heroKicker": "Private challenges, lasting stories",
-    "heroTitleLine1": "You log it.",
-    "heroTitleLine2": "Goa organises it.",
-    "heroBody": "Create challenges with your group, track what matters, and turn the result into a beautiful memory.",
-    "heroFootnote": "Private by default · no fragile spreadsheets",
     "invitePendingTitle": "You have a pending invitation.",
     "invitePendingBody": " Sign in or create your account; it will be accepted automatically.",
     "passwordsDontMatch": "The passwords don't match.",
@@ -283,7 +285,40 @@
     "back": "Back",
     "reassure": "Go ahead and create an account, there's already a delete-account button in settings (heh). Kick the tyres.",
     "browseFirst": "Want a peek before you decide? ",
-    "showTemplates": "Browse the ready-made templates"
+    "showTemplates": "Go to the ready-made templates",
+    "or": "or",
+    "providers": {
+      "google": "Google",
+      "apple": "Apple",
+      "continueWith": "Continue with {provider}",
+      "leaving": "Opening {provider}…"
+    },
+    "oauthErrors": {
+      "provider_unavailable": "Signing in with this provider isn't set up on this server yet.",
+      "oauth_failed": "We couldn't sign you in with that provider. Try again.",
+      "account_disabled": "This account is blocked.",
+      "expired": "The sign-in took too long or was opened in another tab. Try again.",
+      "email_linked_elsewhere": "The Goa account with this email is already linked to a different account from this provider."
+    },
+    "finish": {
+      "loading": "Loading…",
+      "expiredHeading": "This sign-in has expired",
+      "backToLogin": "Back to sign in",
+      "signupHeading": "Almost there",
+      "signupBody": "Choose how people will find you on Goa.",
+      "linkHeading": "You already have an account",
+      "linkBody": "This email already belongs to @{username}. Enter that account's password once and from then on you can also sign in with {provider}.",
+      "connectedWith": "Connected with {provider}",
+      "noEmail": "No email shared",
+      "nameLabel": "Your name",
+      "usernameLabel": "Username",
+      "usernameHint": "Letters, numbers, dot, hyphen, or underscore. It can't be changed later.",
+      "passwordLabel": "Password for @{username}",
+      "passwordHint": "Just this once. After that, {provider} is enough.",
+      "signupSubmit": "Create account",
+      "linkSubmit": "Connect and sign in",
+      "wait": "Please wait…"
+    }
   },
   "dashboard": {
     "emptyGroupsTitle": "Create a group",
@@ -1315,7 +1350,8 @@
     "whereExisting": "A group of mine",
     "whereMine": "Personal",
     "whereMineHint": "A personal challenge.",
-    "whereExistingHint": "Shared with a group you run."
+    "whereExistingHint": "Shared with a group you run.",
+    "createAccount": "Create account"
   },
   "invite": {
     "verifying": "Checking the invite…",
@@ -1387,7 +1423,10 @@
     "consequencesLoading": "Working out what gets deleted…",
     "consequencesFailed": "Couldn't work out what gets deleted. Deletion only continues once this list loads.",
     "consequenceContributions": "Your ratings and comments are erased from your groups.",
-    "deleteDialogTitle": "Permanently delete your account?"
+    "deleteDialogTitle": "Permanently delete your account?",
+    "setPasswordSubtitle": "Your account signs in with Google or Apple. Create a password if you also want to sign in with your username.",
+    "setPassword": "Create password",
+    "deleteUsernameLabel": "Confirm by typing your username ({username})"
   },
   "publicResults": {
     "footer": "Memory published by the group on Goa."
@@ -2213,7 +2252,6 @@
       "latest": "Latest",
       "previous": "Previous session",
       "atContext": "At {field}: {value} {unit}",
-      "newBest": "New personal best",
       "firstContext": "First record at this value",
       "noComparison": "First recorded session",
       "absoluteChange": "Change: {value}",

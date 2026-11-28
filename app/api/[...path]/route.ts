@@ -13,6 +13,7 @@ import {
   sessionFromRequest,
   updateAccount,
 } from "@/lib/auth";
+import { cancelOAuth, completeOAuth, finishOAuth, oauthPendingInfo, parseProvider, startOAuth } from "@/lib/oauth";
 import {
   adminAudit,
   adminInsights,
@@ -170,6 +171,13 @@ export async function GET(request: Request): Promise<Response> {
       return json({ ok: true, database: database.rows[0]?.now?.toISOString() ?? null });
     }
     if (isPath(path, "bootstrap")) return json(await bootstrap(await sessionFromRequest(request)));
+    if (isPath(path, "auth", "oauth", "pending")) return json(await oauthPendingInfo(request));
+    if (path[0] === "auth" && path[1] === "oauth" && (path.length === 3 || (path.length === 4 && path[3] === "callback"))) {
+      const provider = parseProvider(path[2]);
+      if (!provider) notFound();
+      await rateLimit("login", clientIp(request));
+      return path.length === 3 ? startOAuth(request, provider) : finishOAuth(request, provider);
+    }
     if (path[0] === "admin") {
       await requirePlatformAdminSession(request);
       if (isPath(path, "admin", "overview")) return json(await adminOverview());
@@ -281,6 +289,23 @@ export async function POST(request: Request): Promise<Response> {
       await rateLimit("login", clientIp(request));
       const result = await loginAccount(await readJsonObject(request), clientIp(request));
       return json({ user: result.user, csrfToken: result.csrfToken }, 200, { "set-cookie": result.setCookie });
+    }
+    // Apple answers with a cross-site form POST: no Origin check here, the state in the flow cookie stands in.
+    if (path[0] === "auth" && path[1] === "oauth" && path[3] === "callback" && path.length === 4) {
+      const provider = parseProvider(path[2]);
+      if (!provider) notFound();
+      await rateLimit("login", clientIp(request));
+      return finishOAuth(request, provider);
+    }
+    if (isPath(path, "auth", "oauth", "complete")) {
+      requireMutationOrigin(request);
+      await rateLimit("login", clientIp(request));
+      const result = await completeOAuth(request, await readJsonObject(request), clientIp(request));
+      return json({ user: result.user, csrfToken: result.csrfToken }, 200, result.cookies.map((cookie): [string, string] => ["set-cookie", cookie]));
+    }
+    if (isPath(path, "auth", "oauth", "cancel")) {
+      requireMutationOrigin(request);
+      return json({ ok: true }, 200, { "set-cookie": await cancelOAuth(request) });
     }
     if (isPath(path, "auth", "logout")) {
       const session = await requireMutationSession(request, { allowDeactivated: true });

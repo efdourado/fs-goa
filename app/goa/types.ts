@@ -39,7 +39,16 @@ export interface User {
   platformAdmin?: boolean;
   /** Reversible "deactivate account" — the SPA shows only the reactivate screen. */
   deactivated?: boolean;
+  /** False for an account born from Google / Apple that never set a password. */
+  hasPassword?: boolean;
 }
+
+export type AuthProvider = "google" | "apple";
+
+/** A Google / Apple sign-in waiting on the person (from `GET /api/auth/oauth/pending`). */
+export type OAuthPending =
+  | { kind: "signup"; provider: AuthProvider; email: string | null; name: string; suggestedUsername: string }
+  | { kind: "link"; provider: AuthProvider; email: string | null; username: string; name: string };
 
 export interface TrashDependency {
   type: string;
@@ -580,6 +589,8 @@ export interface BootstrapData {
   groups: GroupSummary[];
   challenges: ChallengeSummary[];
   memberRequests: MemberRequest[];
+  /** Which sign-in buttons to show (signed out only). */
+  authProviders?: Record<AuthProvider, boolean>;
 }
 
 export const DEFAULT_LIMITS: Limits = {

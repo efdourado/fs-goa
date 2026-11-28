@@ -9628,3 +9628,124 @@ test('the only check-in note can be removed while workout fields and saved exerc
  assert.deepEqual((await entries()).filter((entry)=>entry.entryTypeId===child.id),before.filter((entry)=>entry.entryTypeId===child.id));
  assert.equal((await entries()).filter((entry)=>entry.entryTypeId===parent.id).length,1,'the dated check-in itself is retained');
 });
+
+test("Google sign-in: one account per e-mail, a typed e-mail joins only with its password", async () => {
+  process.env.GOOGLE_CLIENT_ID = "goa-test-client";
+  process.env.GOOGLE_CLIENT_SECRET = "goa-test-secret";
+  const realFetch = globalThis.fetch;
+  const cookieOf = (response: Response, name: string) =>
+    response.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`) && !cookie.includes("Max-Age=0"))?.split(";", 1)[0] ?? null;
+  // A round trip to Google: start, then the callback with the claims Google's token endpoint would sign.
+  async function google(claims: { sub: string; email?: string; email_verified?: boolean; name?: string }, tamperState = false) {
+    const start = await GET(new Request("http://goa.test/api/auth/oauth/google"));
+    assert.equal(start.status, 303);
+    const location = new URL(start.headers.get("location")!);
+    assert.equal(location.origin, "https://accounts.google.com");
+    assert.equal(location.searchParams.get("redirect_uri"), "http://goa.test/api/auth/oauth/google/callback");
+    const flow = cookieOf(start, "__Host-goa_oauth")!;
+    assert.ok(flow, "the flow cookie is set");
+    const nonce = location.searchParams.get("nonce")!;
+    const payload = Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: "goa-test-client", exp: Math.floor(Date.now() / 1000) + 600, nonce, ...claims })).toString("base64url");
+    globalThis.fetch = (async (url: string | URL | Request) => {
+      assert.equal(String(url), "https://oauth2.googleapis.com/token");
+      return new Response(JSON.stringify({ id_token: `e30.${payload}.sig` }), { headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const state = tamperState ? "forged" : location.searchParams.get("state")!;
+      return await GET(new Request(`http://goa.test/api/auth/oauth/google/callback?code=abc&state=${state}`, { headers: { cookie: flow } }));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+  const asCookieHeader = (...cookies: (string | null)[]) => cookies.filter(Boolean).join("; ");
+  async function api(method: "GET" | "POST", path: string, cookie: string, body?: unknown) {
+    const request = new Request(`http://goa.test${path}`, {
+      method,
+      headers: { cookie, origin: "http://goa.test", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const response = method === "GET" ? await GET(request) : await POST(request);
+    return { response, body: await response.json() as Record<string, unknown> };
+  }
+  const usersWithEmail = async (email: string) =>
+    (await adminPool.query<{ id: string; email_verified_at: Date | null; password_hash: string | null }>(
+      "SELECT id, email_verified_at, password_hash FROM users WHERE email_normalized = $1", [email])).rows;
+
+  // A forged state never signs in.
+  const forged = await google({ sub: "g-forged", email: "x@example.com", email_verified: true }, true);
+  assert.equal(forged.headers.get("location"), "/?auth=login&auth_error=expired");
+
+  // New person: picks a username, the verified e-mail comes along.
+  const first = await google({ sub: "g-new", email: "Nova.Pessoa@example.com", email_verified: true, name: "Nova Pessoa" });
+  assert.equal(first.headers.get("location"), "/?oauth=finish");
+  const pending = cookieOf(first, "__Host-goa_oauth_pending")!;
+  const info = await api("GET", "/api/auth/oauth/pending", pending);
+  assert.equal(info.body.kind, "signup");
+  assert.equal(info.body.suggestedUsername, "nova.pessoa");
+  assert.equal(info.body.name, "Nova Pessoa");
+  const created = await api("POST", "/api/auth/oauth/complete", pending, { name: "Nova Pessoa", username: "novapessoa" });
+  assert.equal(created.response.status, 200, JSON.stringify(created.body));
+  assert.ok(cookieOf(created.response, "__Host-goa_session"));
+  assert.equal((created.body.user as { hasPassword: boolean }).hasPassword, false);
+  const [born] = await usersWithEmail("nova.pessoa@example.com");
+  assert.ok(born.email_verified_at, "a provider's e-mail is verified");
+  assert.equal(born.password_hash, null);
+  assert.equal((await api("GET", "/api/auth/oauth/pending", pending)).response.status, 404, "the pending step is spent");
+
+  // The same Google account again: straight in, no second account.
+  const again = await google({ sub: "g-new", email: "nova.pessoa@example.com", email_verified: true });
+  assert.equal(again.headers.get("location"), "/");
+  assert.ok(cookieOf(again, "__Host-goa_session"));
+  assert.equal((await usersWithEmail("nova.pessoa@example.com")).length, 1);
+
+  // Signing up with a password and that e-mail is refused.
+  const dup = await call("POST", "/api/auth/register", { body: { name: "Outra", username: "outra.pessoa", email: "nova.pessoa@example.com", password: "uma senha segura 123" } });
+  assert.equal(dup.response.status, 409);
+  assert.equal((dup.body as { error: string }).error, "email_taken");
+
+  // A different Google account claiming the same e-mail can't take over the account.
+  const other = await google({ sub: "g-other", email: "nova.pessoa@example.com", email_verified: true });
+  assert.equal(other.headers.get("location"), "/?auth=login&auth_error=email_linked_elsewhere");
+
+  // A password account whose e-mail was only typed: Google joins it once its password is given.
+  const typed = await call("POST", "/api/auth/register", { body: { name: "Ana Senha", username: "ana.senha", email: "ana@example.com", password: "uma senha segura 123" } });
+  assert.equal(typed.response.status, 201);
+  const anaId = (typed.body as { user: { id: string } }).user.id;
+  const linkTrip = await google({ sub: "g-ana", email: "ana@example.com", email_verified: true });
+  assert.equal(linkTrip.headers.get("location"), "/?oauth=finish");
+  const linkCookie = cookieOf(linkTrip, "__Host-goa_oauth_pending")!;
+  const linkInfo = await api("GET", "/api/auth/oauth/pending", linkCookie);
+  assert.equal(linkInfo.body.kind, "link");
+  assert.equal(linkInfo.body.username, "ana.senha");
+  const wrong = await api("POST", "/api/auth/oauth/complete", linkCookie, { password: "nao e essa senha" });
+  assert.equal(wrong.response.status, 403);
+  assert.equal(wrong.body.error, "invalid_current_password");
+  const joined = await api("POST", "/api/auth/oauth/complete", linkCookie, { password: "uma senha segura 123" });
+  assert.equal(joined.response.status, 200, JSON.stringify(joined.body));
+  assert.equal((joined.body.user as { id: string }).id, anaId, "same account, not a new one");
+  const ana = await usersWithEmail("ana@example.com");
+  assert.equal(ana.length, 1);
+  assert.ok(ana[0].email_verified_at, "the e-mail is verified once Google vouched for it");
+  const anaAgain = await google({ sub: "g-ana", email: "ana@example.com", email_verified: true });
+  assert.equal(anaAgain.headers.get("location"), "/");
+
+  // An unverified Google e-mail never matches anyone: it starts a fresh account with no e-mail.
+  const unverified = await google({ sub: "g-unverified", email: "ana@example.com", email_verified: false });
+  const unverifiedInfo = await api("GET", "/api/auth/oauth/pending", cookieOf(unverified, "__Host-goa_oauth_pending")!);
+  assert.equal(unverifiedInfo.body.kind, "signup");
+  assert.equal(unverifiedInfo.body.email, null);
+
+  // A password-less account deletes itself by typing its username, and its Google link goes with it.
+  const session = cookieOf(again, "__Host-goa_session")!;
+  const boot = await api("GET", "/api/bootstrap", session);
+  const csrf = boot.body.csrfToken as string;
+  const del = await POST(new Request("http://goa.test/api/account/delete", {
+    method: "POST",
+    headers: { cookie: asCookieHeader(session), origin: "http://goa.test", "content-type": "application/json", "x-csrf-token": csrf },
+    body: JSON.stringify({ password: "@NovaPessoa" }),
+  }));
+  assert.equal(del.status, 200, await del.clone().text());
+  assert.equal((await adminPool.query("SELECT 1 FROM user_identities WHERE subject = 'g-new'")).rowCount, 0);
+  delete process.env.GOOGLE_CLIENT_ID;
+  delete process.env.GOOGLE_CLIENT_SECRET;
+});

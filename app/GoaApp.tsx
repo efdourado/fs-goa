@@ -18,7 +18,8 @@ import { QuickCreateScreen } from "./goa/screens/quick-create";
 import { AccountScreen } from "./goa/screens/account";
 import { AccountDeactivatedScreen } from "./goa/screens/account-deactivated";
 import { AdminScreen } from "./goa/screens/admin";
-import { AuthScreen } from "./goa/screens/auth";
+import { AuthDialog } from "./goa/screens/auth";
+import { OAuthFinishScreen } from "./goa/screens/oauth-finish";
 import { CreateChallengeScreen, type LeaveGuard } from "./goa/screens/create-challenge";
 import { type ChallengeDraft, type ChallengeDraftForm, clearChallengeDraft, saveChallengeDraft, useChallengeDraft } from "./goa/challenge-draft";
 import { DraftResume } from "./goa/draft-resume";
@@ -108,6 +109,12 @@ function GoaAppContent() {
   }
   const [pendingInviteToken, setPendingInviteToken] = useState<string | null>(null);
   const [pendingRoute, setPendingRoute] = useState<Screen | null>(null);
+  // Back from Google / Apple: why it didn't sign in (`?auth_error=`), or a last step to take (`?oauth=finish`).
+  const [authError, setAuthError] = useState<string | null>(null);
+  // Sign in / create account open as a modal over the signed-out page.
+  const [authDialog, setAuthDialog] = useState<"login" | "register" | null>(null);
+  const [oauthFinish, setOAuthFinish] = useState<{ returnTo: string } | null>(null);
+  const oauthBoot = useRef<{ error: string | null; finishing: boolean; returnTo: string } | null>(null);
   const [resumeTemplateCopy, setResumeTemplateCopy] = useState<Id | null>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<ChallengeDetail | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -131,6 +138,30 @@ function GoaAppContent() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
+    // The provider round trip leaves its outcome in the query: read it once (a ref, so StrictMode's second run of
+    // this effect sees it too), take it off the address bar, and act on it.
+    if (!oauthBoot.current) {
+      const params = new URLSearchParams(window.location.search);
+      const finishReturn = params.get("return");
+      oauthBoot.current = {
+        error: params.get("auth_error"),
+        finishing: params.get("oauth") === "finish",
+        returnTo: finishReturn?.startsWith("/") && !finishReturn.startsWith("//") ? finishReturn : "/",
+      };
+      if (oauthBoot.current.error || oauthBoot.current.finishing || params.get("auth")) {
+        for (const key of ["auth", "auth_error", "oauth", "return"]) params.delete(key);
+        const rest = params.toString();
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+      }
+    }
+    const { error: oauthError, finishing, returnTo: finishReturnTo } = oauthBoot.current;
+    if (oauthError || finishing) {
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        if (oauthError) setAuthError(oauthError);
+        if (finishing) setOAuthFinish({ returnTo: finishReturnTo });
+      });
+    }
     const queryToken = new URLSearchParams(window.location.search).get("invite");
     const pathMatch = window.location.pathname.match(/\/invites?\/([^/]+)/);
     const inviteToken = queryToken || (pathMatch ? decodeURIComponent(pathMatch[1]) : null);
@@ -142,6 +173,7 @@ function GoaAppContent() {
 
     const PUBLIC_KINDS = new Set<Screen["kind"]>(["templates", "template", "about"]);
     const resolveScreen = (data: BootstrapData): Screen => {
+      if ((oauthError || finishing) && !data.user) return { kind: "auth", mode: "login" };
       if (inviteToken) return { kind: "invite", token: inviteToken };
       // A public page (gallery, template, about) opens for a logged-out visitor
       // straight from its URL — the session check comes after.
@@ -333,6 +365,8 @@ function GoaAppContent() {
     });
     const data = await refreshBootstrap();
     if (!data.user) throw new Error(t("sessionNotCreated"));
+    setAuthDialog(null);
+    setAuthError(null);
     if (pendingInviteToken) {
       try {
         const invitation = await apiRequest<InviteAcceptance>(API_PATHS.invite(pendingInviteToken), {
@@ -421,7 +455,7 @@ function GoaAppContent() {
   function goToAuthFrom(next: Screen) {
     setPendingRoute(next);
     if (next.kind === "template") setResumeTemplateCopy(next.challengeId);
-    setScreen({ kind: "auth", mode: "login" });
+    setAuthDialog("login");
   }
 
   /** Makes the group and hands back its id, refreshed bootstrap included — no navigation, for a caller with its own next step (quick-create). */
@@ -658,19 +692,37 @@ function GoaAppContent() {
   if (!bootstrap || screen.kind === "loading") return <LoadingView />;
 
   if (!bootstrap.user) {
+    // Signed out, sign in / create account is a modal over the page the person is on (the gallery when the
+    // address itself needs an account).
+    const openAuth = (mode: "login" | "register") => setAuthDialog(mode);
+    let page: ReactNode;
     if (screen.kind === "invite") {
-      return <InviteScreen token={screen.token} user={null} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onNeedAuth={() => setScreen({ kind: "auth", mode: "login" })} onAccepted={async () => undefined} />;
+      page = <InviteScreen token={screen.token} user={null} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onNeedAuth={() => openAuth("login")} onAccepted={async () => undefined} />;
+    } else if (screen.kind === "template") {
+      page = <TemplateDetailScreen user={null} challengeId={screen.challengeId} groups={[]} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onSignIn={() => goToAuthFrom(screen)} onRegister={() => openAuth("register")} onDuplicated={() => undefined} />;
+    } else if (screen.kind === "about") {
+      page = <AboutScreen onBack={goUp} backLabel={backLabel} />;
+    } else {
+      page = <TemplatesScreen user={null} onOpen={(id) => setScreen({ kind: "template", challengeId: id })} onBack={goUp} backLabel={backLabel} onSignIn={() => openAuth("login")} onRegister={() => openAuth("register")} onEmpty={() => setAuthDialog((open) => open ?? "login")} />;
     }
-    if (screen.kind === "templates") {
-      return <TemplatesScreen user={null} onOpen={(id) => setScreen({ kind: "template", challengeId: id })} onBack={goUp} backLabel={backLabel} onSignIn={() => setScreen({ kind: "auth", mode: "login" })} onEmpty={() => replaceScreen({ kind: "auth", mode: "login" })} />;
-    }
-    if (screen.kind === "template") {
-      return <TemplateDetailScreen user={null} challengeId={screen.challengeId} groups={[]} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onSignIn={() => goToAuthFrom(screen)} onDuplicated={() => undefined} />;
-    }
-    if (screen.kind === "about") {
-      return <AboutScreen onBack={goUp} backLabel={backLabel} />;
-    }
-    return <AuthScreen initialMode={screen.kind === "auth" ? screen.mode : "login"} invitePending={Boolean(pendingInviteToken)} onAuthenticated={authenticate} onShowInvite={pendingInviteToken ? () => setScreen({ kind: "invite", token: pendingInviteToken }) : undefined} onShowTemplates={() => setScreen({ kind: "templates" })} />;
+    const authMode = authDialog ?? (screen.kind === "auth" ? screen.mode : null);
+    const closeAuth = () => {
+      setAuthDialog(null);
+      setAuthError(null);
+      if (screen.kind === "auth") replaceScreen({ kind: "templates" });
+    };
+    const providers = (["google", "apple"] as const).filter((provider) => bootstrap.authProviders?.[provider]);
+    const oauthReturn = pendingInviteToken ? `/invites/${encodeURIComponent(pendingInviteToken)}` : (pendingRoute && urlForScreen(pendingRoute)) || "/";
+    return (
+      <>
+        {page}
+        {oauthFinish ? (
+          <OAuthFinishScreen returnTo={oauthFinish.returnTo} onCancel={() => { setOAuthFinish(null); setAuthDialog("login"); }} />
+        ) : authMode ? (
+          <AuthDialog key={`${authMode}:${authError ?? ""}`} initialMode={authMode} initialError={authError} providers={providers} returnTo={oauthReturn} invitePending={Boolean(pendingInviteToken)} onAuthenticated={authenticate} onClose={closeAuth} onShowInvite={pendingInviteToken ? () => { setAuthDialog(null); setScreen({ kind: "invite", token: pendingInviteToken }); } : undefined} onShowTemplates={() => { setAuthDialog(null); setAuthError(null); setScreen({ kind: "templates" }); }} />
+        ) : null}
+      </>
+    );
   }
 
   const user = bootstrap.user;

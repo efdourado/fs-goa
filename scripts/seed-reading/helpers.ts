@@ -62,6 +62,7 @@ export function sessionFor(account: SeedAccount): SessionContext {
       email: account.email,
       platformAdmin: account.platformAdmin,
       deactivated: false,
+      hasPassword: true,
     },
   };
 }

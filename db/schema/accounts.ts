@@ -22,7 +22,10 @@ export const users = pgTable(
     usernameNormalized: text("username_normalized").notNull(),
     email: text("email"),
     emailNormalized: text("email_normalized"),
-    passwordHash: text("password_hash").notNull(),
+    // Set when a sign-in provider vouched for the e-mail; only then may another provider join on the e-mail alone.
+    emailVerifiedAt: timestamptz("email_verified_at"),
+    // Null for an account born from Google / Apple that never set a password.
+    passwordHash: text("password_hash"),
     passwordChangedAt: timestamptz("password_changed_at").defaultNow().notNull(),
     platformAdmin: boolean("platform_admin").notNull().default(false),
     disabledAt: timestamptz("disabled_at"),
@@ -47,6 +50,48 @@ export const users = pgTable(
       sql`char_length(btrim(${table.displayName})) between 1 and 80`,
     ),
     check("users_username_check", sql`char_length(${table.username}) between 3 and 32`),
+  ],
+);
+
+/** A Google / Apple account joined to a Goa account: (provider, subject) is the provider's stable user id. */
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    email: text("email"),
+    createdAt: timestamptz("created_at").defaultNow().notNull(),
+    lastUsedAt: timestamptz("last_used_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("user_identities_provider_subject_uidx").on(table.provider, table.subject),
+    uniqueIndex("user_identities_user_provider_uidx").on(table.userId, table.provider),
+    check("user_identities_provider_check", sql`${table.provider} in ('google', 'apple')`),
+    check("user_identities_subject_check", sql`char_length(${table.subject}) between 1 and 255`),
+  ],
+);
+
+/** A provider sign-in waiting on the person: a username to pick, or the password of the account holding the e-mail. */
+export const oauthPending = pgTable(
+  "oauth_pending",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    email: text("email"),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    name: text("name"),
+    linkUserId: text("link_user_id").references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamptz("created_at").defaultNow().notNull(),
+    expiresAt: timestamptz("expires_at").notNull(),
+  },
+  (table) => [
+    index("oauth_pending_expires_at_idx").on(table.expiresAt),
+    check("oauth_pending_provider_check", sql`${table.provider} in ('google', 'apple')`),
   ],
 );
 

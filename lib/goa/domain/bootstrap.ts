@@ -1,6 +1,7 @@
 import { csrfForSession, type GroupRole, type SessionContext } from "../../auth";
 import { getPool } from "../../db";
 import { LIMITS } from "../../limits";
+import { authProviders } from "../../oauth";
 import type { ChallengeStatus } from "./access";
 
 export async function bootstrap(session: SessionContext | null): Promise<Record<string, unknown>> {
@@ -8,6 +9,7 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
     return {
       csrfToken: "",
       user: null,
+      authProviders: authProviders(),
       limits: {
         groupsPerOwner: LIMITS.groupsPerOwner,
         challengesPerGroup: LIMITS.challengesPerGroup,

@@ -68,6 +68,10 @@
   --tag-coral: #af674e;
   --tag-amber: #a87829;
   --tag-rose: #a65e79;
+
+  /* "Continue with Apple" keeps Apple's own colours: black, white in dark mode. */
+  --apple-bg: #000000;
+  --apple-ink: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -126,6 +130,9 @@
     --tag-coral: #dfa08b;
     --tag-amber: #d8b277;
     --tag-rose: #cf94aa;
+
+    --apple-bg: #ffffff;
+    --apple-ink: #000000;
   }
 }
 
@@ -184,6 +191,9 @@
   --tag-coral: #dfa08b;
   --tag-amber: #d8b277;
   --tag-rose: #cf94aa;
+
+  --apple-bg: #ffffff;
+  --apple-ink: #000000;
 }
 
 * { box-sizing: border-box; }

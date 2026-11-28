@@ -47,6 +47,8 @@ export function AccountScreen({
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ error?: string; success?: string }>({});
 
+  // An account born from Google / Apple has no password yet: it sets one, and confirms deletion with its username.
+  const hasPassword = user.hasPassword !== false;
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ error?: string; success?: string }>({});
 
@@ -200,15 +202,15 @@ export function AccountScreen({
 
       <div className="mt-9 border-t border-[var(--line)]">
         <Disclosure summary={t("passwordTitle")}>
-          <p className="mb-4 text-xs leading-5 text-[var(--muted)]">{t("passwordSubtitle")}</p>
+          <p className="mb-4 text-xs leading-5 text-[var(--muted)]">{hasPassword ? t("passwordSubtitle") : t("setPasswordSubtitle")}</p>
           <form className="space-y-4" onSubmit={changePassword}>
-            <Field label={t("currentPassword")}><input className={inputClass} name="currentPassword" type="password" autoComplete="current-password" required disabled={pwBusy} /></Field>
+            {hasPassword ? <Field label={t("currentPassword")}><input className={inputClass} name="currentPassword" type="password" autoComplete="current-password" required disabled={pwBusy} /></Field> : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("newPassword")}><input className={inputClass} name="newPassword" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} disabled={pwBusy} /></Field>
               <Field label={t("confirmNewPassword")}><input className={inputClass} name="confirmation" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} disabled={pwBusy} /></Field>
             </div>
             <StatusMessage error={pwMsg.error} success={pwMsg.success} />
-            <Button type="submit" disabled={pwBusy}>{pwBusy ? t("changingPassword") : t("changePassword")}</Button>
+            <Button type="submit" disabled={pwBusy}>{pwBusy ? t("changingPassword") : hasPassword ? t("changePassword") : t("setPassword")}</Button>
           </form>
         </Disclosure>
 
@@ -282,8 +284,10 @@ export function AccountScreen({
               ) : (
                 <p className="text-sm text-[var(--muted)]" role="status">{t("consequencesLoading")}</p>
               )}
-              <Field label={t("deletePasswordLabel")}>
-                <input className={inputClass} type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+              <Field label={hasPassword ? t("deletePasswordLabel") : t("deleteUsernameLabel", { username: user.username })}>
+                {hasPassword
+                  ? <input className={inputClass} type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                  : <input className={inputClass} autoComplete="off" spellCheck={false} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />}
               </Field>
               <StatusMessage error={deleteError} />
               <ModalActions className="border-t border-[var(--line)] pt-4">

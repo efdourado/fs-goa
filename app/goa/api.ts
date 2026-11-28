@@ -28,6 +28,11 @@ export const API_PATHS = {
     register: "/api/auth/register",
     login: "/api/auth/login",
     logout: "/api/auth/logout",
+    oauthStart: (provider: "google" | "apple", returnTo: string) =>
+      `/api/auth/oauth/${provider}${returnTo && returnTo !== "/" ? `?return=${encodeURIComponent(returnTo)}` : ""}`,
+    oauthPending: "/api/auth/oauth/pending",
+    oauthComplete: "/api/auth/oauth/complete",
+    oauthCancel: "/api/auth/oauth/cancel",
   },
   account: "/api/account",
   accountDeactivate: "/api/account/deactivate",
@@ -312,6 +317,7 @@ export function normalizeBootstrap(raw: BootstrapData | { bootstrap: BootstrapDa
     groups: data.groups ?? [],
     challenges: data.challenges ?? [],
     memberRequests: data.memberRequests ?? [],
+    authProviders: data.authProviders,
   };
 }
 

@@ -9,8 +9,8 @@ import { useGoaFormat } from "./format";
 import { Button, cx, InModal, StatusMessage } from "./ui";
 
 /** Native modal supplies background inertness, focus containment and restoration. */
-export function Dialog({ title, children, onClose, busy = false, wide = false, stickyActions = false, storyWidth }: {
-  title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; stickyActions?: boolean; storyWidth?: number | string;
+export function Dialog({ title, children, onClose, busy = false, wide = false, narrow = false, stickyActions = false, storyWidth }: {
+  title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; narrow?: boolean; stickyActions?: boolean; storyWidth?: number | string;
 }) {
   const story = storyWidth !== undefined;
   const tc = useTranslations("common");
@@ -39,7 +39,7 @@ export function Dialog({ title, children, onClose, busy = false, wide = false, s
         "fixed inset-0 m-auto bg-[var(--paper)] p-0 text-[var(--ink)] shadow-[var(--elevate-2)] backdrop:bg-[var(--scrim)]",
         story
           ? "h-dvh max-h-none w-full max-w-none overflow-hidden open:flex open:flex-col sm:h-[850px] sm:max-h-[calc(100dvh-2rem)] sm:max-w-[440px] sm:rounded-3xl sm:border sm:border-[var(--line)]"
-          : cx("max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border border-[var(--line)] [scrollbar-color:var(--control-line)_var(--paper)] [scrollbar-width:thin]", wide ? "max-w-3xl" : "max-w-xl", stickyActions && "scroll-pb-20"),
+          : cx("max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border border-[var(--line)] [scrollbar-color:var(--control-line)_var(--paper)] [scrollbar-width:thin]", wide ? "max-w-3xl" : narrow ? "max-w-md" : "max-w-xl", stickyActions && "scroll-pb-20"),
       )}
     >
       <div

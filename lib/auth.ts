@@ -28,6 +28,8 @@ interface AuthenticatedUser {
   platformAdmin: boolean;
   /** Reversible self-service "deactivate account" — the SPA shows only a reactivate screen. */
   deactivated: boolean;
+  /** False for an account born from Google / Apple that never set a password. */
+  hasPassword: boolean;
 }
 
 export interface SessionContext {
@@ -41,7 +43,7 @@ interface UserRow {
   display_name: string;
   username: string;
   email: string | null;
-  password_hash: string;
+  password_hash: string | null;
   platform_admin: boolean;
   deactivated_at?: Date | null;
 }
@@ -71,7 +73,7 @@ function resolveIdentifier(raw: unknown): { column: "username_normalized" | "ema
   }
 }
 
-function publicUser(row: UserRow): AuthenticatedUser {
+export function publicUser(row: UserRow): AuthenticatedUser {
   return {
     id: row.id,
     name: row.display_name,
@@ -79,10 +81,11 @@ function publicUser(row: UserRow): AuthenticatedUser {
     email: row.email,
     platformAdmin: row.platform_admin === true,
     deactivated: row.deactivated_at != null,
+    hasPassword: row.password_hash != null,
   };
 }
 
-function normalizeEmail(value: unknown): { email: string | null; normalized: string | null } {
+export function normalizeEmail(value: unknown): { email: string | null; normalized: string | null } {
   if (value === undefined || value === null || value === "") return { email: null, normalized: null };
   if (typeof value !== "string" || value.length > 254) {
     throw new ApiError(400, "invalid_email", "E-mail inválido.");
@@ -94,7 +97,7 @@ function normalizeEmail(value: unknown): { email: string | null; normalized: str
   return { email, normalized: email.normalize("NFKC").toLowerCase() };
 }
 
-function displayName(value: unknown): string {
+export function displayName(value: unknown): string {
   if (typeof value !== "string") throw new ApiError(400, "invalid_name", "Informe seu nome.");
   const name = value.trim();
   if (Array.from(name).length < 2 || Array.from(name).length > 80) {
@@ -103,7 +106,7 @@ function displayName(value: unknown): string {
   return name;
 }
 
-async function createSession(client: PoolClient, userId: string): Promise<{ rawToken: string; id: string }> {
+export async function createSession(client: PoolClient, userId: string): Promise<{ rawToken: string; id: string }> {
   const rawToken = generateOpaqueToken();
   const tokenHash = await hashToken(rawToken);
   const id = crypto.randomUUID();
@@ -212,6 +215,29 @@ async function recordLoginFailure(client: PoolClient, username: string): Promise
   );
 }
 
+/**
+ * Checks the password of a known account under the same lockout as the login form (keyed by its username),
+ * for steps that prove ownership without a login, such as joining Google / Apple to an existing account.
+ */
+export async function checkAccountPassword(
+  client: PoolClient,
+  account: { username_normalized: string; password_hash: string | null },
+  password: unknown,
+  ip: string | null,
+): Promise<boolean> {
+  const attemptKey = await loginAttemptKey(account.username_normalized, ip);
+  if (!(await loginAllowed(client, attemptKey))) {
+    throw new ApiError(429, "login_limited", "Muitas tentativas. Aguarde 15 minutos.");
+  }
+  const matches = await verifyPassword(password, account.password_hash ?? DUMMY_PASSWORD_HASH);
+  if (!matches || account.password_hash === null) {
+    await recordLoginFailure(client, attemptKey);
+    return false;
+  }
+  await client.query("DELETE FROM login_attempts WHERE username_normalized = $1", [attemptKey]);
+  return true;
+}
+
 export async function loginAccount(body: Record<string, unknown>, ip: string | null = null): Promise<{
   user: AuthenticatedUser;
   csrfToken: string;
@@ -284,12 +310,13 @@ export async function updateAccount(
 
   return inTransaction(async (client) => {
     if (wantsPassword) {
-      const current = await oneOrNull<{ password_hash: string }>(
+      const current = await oneOrNull<{ password_hash: string | null }>(
         client,
         "SELECT password_hash FROM users WHERE id = $1 FOR UPDATE",
         [session.user.id],
       );
-      if (!current || !(await verifyPassword(body.currentPassword, current.password_hash))) {
+      // An account born from Google / Apple has no password yet: its first one needs no current one.
+      if (!current || (current.password_hash !== null && !(await verifyPassword(body.currentPassword, current.password_hash)))) {
         throw new ApiError(403, "invalid_current_password", "Senha atual incorreta.");
       }
     }
@@ -422,11 +449,15 @@ export async function deleteOwnAccount(
   body: Record<string, unknown>,
 ): Promise<{ setCookie: string }> {
   await inTransaction(async (client) => {
-    const account = await oneOrNull<{ password_hash: string }>(
-      client, "SELECT password_hash FROM users WHERE id = $1 FOR UPDATE", [session.user.id],
+    const account = await oneOrNull<{ password_hash: string | null; username_normalized: string }>(
+      client, "SELECT password_hash, username_normalized FROM users WHERE id = $1 FOR UPDATE", [session.user.id],
     );
-    if (!account || !(await verifyPassword(body.password, account.password_hash))) {
-      throw new ApiError(403, "invalid_password", "Senha incorreta.");
+    // Without a password (a Google / Apple account) the person confirms by typing their username instead.
+    const confirmed = account && (account.password_hash === null
+      ? typeof body.password === "string" && body.password.trim().replace(/^@/u, "").toLowerCase() === account.username_normalized
+      : await verifyPassword(body.password, account.password_hash));
+    if (!confirmed) {
+      throw new ApiError(403, "invalid_password", account?.password_hash === null ? "Nome de usuário incorreto." : "Senha incorreta.");
     }
 
     // Groups already in this person's own bin are included on purpose: only the
@@ -487,10 +518,13 @@ export async function deleteOwnAccount(
               display_name = 'Conta removida', email = NULL, email_normalized = NULL,
               username = 'removida_' || substr(replace(id, '-', ''), 1, 16),
               username_normalized = 'removida_' || substr(replace(id, '-', ''), 1, 16),
-              password_hash = 'ACCOUNT-DELETED', updated_at = now()
+              password_hash = 'ACCOUNT-DELETED', email_verified_at = NULL, updated_at = now()
         WHERE id = $1`,
       [session.user.id],
     );
+    // The Google / Apple links go too: signing in with them again starts a brand new account.
+    await client.query("DELETE FROM user_identities WHERE user_id = $1", [session.user.id]);
+    await client.query("DELETE FROM oauth_pending WHERE link_user_id = $1", [session.user.id]);
     await client.query(
       "UPDATE sessions SET revoked_at = now(), revoke_reason = 'account_deleted' WHERE user_id = $1 AND revoked_at IS NULL",
       [session.user.id],

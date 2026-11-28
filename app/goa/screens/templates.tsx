@@ -22,7 +22,19 @@ import type {
 import { BackButton, Brand, Button, CircleMinusIcon, CirclePinIcon, labelClass, PageHeading, Select, SelectableCards, SlidersIcon, StatusMessage } from "../ui";
 import { ParticipantChallengeScreen } from "./participant-challenge";
 
-function PublicChrome({ user, onSignIn, children }: { user: User | null; onSignIn: () => void; children: ReactNode }) {
+function UserPlusIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-[18px] w-[18px] flex-none" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <circle cx="8" cy="6.75" r="3.25" />
+      <path d="M2.5 16.5c.6-3 2.8-4.75 5.5-4.75 1.35 0 2.55.43 3.5 1.2" />
+      <path d="M15.5 11.5v5M13 14h5" />
+    </svg>
+  );
+}
+
+const headerPill = "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25";
+
+function PublicChrome({ user, onSignIn, onRegister, children }: { user: User | null; onSignIn: () => void; onRegister?: () => void; children: ReactNode }) {
   const t = useTranslations("templates");
   if (user) return <>{children}</>;
   return (
@@ -32,7 +44,13 @@ function PublicChrome({ user, onSignIn, children }: { user: User | null; onSignI
           <Brand />
           <div className="flex items-center gap-2">
             <SettingsMenu />
-            <Button variant="secondary" onClick={onSignIn}>{t("signIn")}</Button>
+            <StateButton type="button" className={`${headerPill} border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--hover)]`} onClick={onSignIn}>{t("signIn")}</StateButton>
+            {onRegister ? (
+              <StateButton type="button" aria-label={t("createAccount")} className={`${headerPill} bg-[var(--main)] px-3 text-white shadow-[var(--elevate-1)] hover:opacity-90 sm:px-4`} onClick={onRegister}>
+                <UserPlusIcon />
+                <span className="hidden sm:inline">{t("createAccount")}</span>
+              </StateButton>
+            ) : null}
           </div>
         </div>
       </header>
@@ -47,6 +65,7 @@ export function TemplatesScreen({
   onBack,
   backLabel,
   onSignIn,
+  onRegister,
   onEmpty,
 }: {
   user: User | null;
@@ -55,6 +74,7 @@ export function TemplatesScreen({
   /** What the button says — the parent screen's name; falls back to plain "Back". */
   backLabel?: string;
   onSignIn: () => void;
+  onRegister?: () => void;
   /** Signed out and nothing published — the front door has nothing to show, so the caller sends them to sign in. */
   onEmpty?: () => void;
 }) {
@@ -79,7 +99,7 @@ export function TemplatesScreen({
     </main>
   );
 
-  return <PublicChrome user={user} onSignIn={onSignIn}>{body}</PublicChrome>;
+  return <PublicChrome user={user} onSignIn={onSignIn} onRegister={onRegister}>{body}</PublicChrome>;
 }
 
 export function TemplateDetailScreen({
@@ -89,6 +109,7 @@ export function TemplateDetailScreen({
   onBack,
   backLabel,
   onSignIn,
+  onRegister,
   onDuplicated,
   onUnpublished,
   csrfToken,
@@ -101,6 +122,7 @@ export function TemplateDetailScreen({
   /** What the button says — the parent screen's name; falls back to plain "Back". */
   backLabel?: string;
   onSignIn: () => void;
+  onRegister?: () => void;
   onDuplicated: (result: { challengeId: Id }) => void;
   onUnpublished?: () => void | Promise<void>;
   csrfToken: string;
@@ -285,5 +307,5 @@ export function TemplateDetailScreen({
     </>
   );
 
-  return <PublicChrome user={user} onSignIn={onSignIn}>{body}</PublicChrome>;
+  return <PublicChrome user={user} onSignIn={onSignIn} onRegister={onRegister}>{body}</PublicChrome>;
 }

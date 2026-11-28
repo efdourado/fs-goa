@@ -199,7 +199,14 @@
       "network_write": "La conexión se cortó antes de la respuesta. Puede que se haya guardado: compruébalo antes de volver a intentarlo.",
       "bad_response": "El servidor respondió de forma inesperada. Inténtalo de nuevo.",
       "bad_response_write": "El servidor respondió de forma inesperada. Puede que se haya guardado: compruébalo antes de volver a intentarlo.",
-      "copy_library_required": "Elige la biblioteca donde se guardan los ítems de la copia."
+      "copy_library_required": "Elige la biblioteca donde se guardan los ítems de la copia.",
+      "oauth_expired": "Este acceso caducó. Vuelve a iniciar sesión.",
+      "identity_taken": "Esa cuenta ya está vinculada a otro perfil de Goa.",
+      "username_taken": "Ese nombre de usuario ya está en uso.",
+      "email_taken": "Ese correo ya está en uso.",
+      "invalid_username": "Usa de 3 a 32 letras minúsculas, números, punto, guion o guion bajo.",
+      "invalid_current_password": "Contraseña incorrecta.",
+      "login_limited": "Demasiados intentos. Espera 15 minutos."
     },
     "byStatus": {
       "401": "Tu sesión expiró. Vuelve a entrar.",
@@ -249,11 +256,6 @@
     "groupWithoutId": "Se creó el grupo, pero perdimos su rastro."
   },
   "auth": {
-    "heroKicker": "Desafíos privados, historias duraderas",
-    "heroTitleLine1": "Tú registras.",
-    "heroTitleLine2": "Goa lo organiza.",
-    "heroBody": "Crea desafíos con tu grupo, sigue lo que importa y convierte el resultado en un recuerdo bonito.",
-    "heroFootnote": "Privado por defecto · sin planillas frágiles",
     "invitePendingTitle": "Tienes una invitación pendiente.",
     "invitePendingBody": " Entra o crea tu cuenta; se aceptará automáticamente.",
     "passwordsDontMatch": "Las contraseñas no coinciden.",
@@ -283,7 +285,40 @@
     "back": "Volver",
     "reassure": "Puedes crear la cuenta sin miedo: hay un botón para borrar la cuenta en los ajustes (je). Pruébalo a gusto.",
     "browseFirst": "¿Quieres echar un vistazo antes de decidir? ",
-    "showTemplates": "Ver las plantillas listas"
+    "showTemplates": "Ir a las plantillas listas",
+    "or": "o",
+    "providers": {
+      "google": "Google",
+      "apple": "Apple",
+      "continueWith": "Continuar con {provider}",
+      "leaving": "Abriendo {provider}…"
+    },
+    "oauthErrors": {
+      "provider_unavailable": "El inicio de sesión con este proveedor aún no está configurado en este servidor.",
+      "oauth_failed": "No pudimos iniciar sesión con ese proveedor. Inténtalo de nuevo.",
+      "account_disabled": "Esta cuenta está bloqueada.",
+      "expired": "El acceso tardó demasiado o se abrió en otra pestaña. Inténtalo de nuevo.",
+      "email_linked_elsewhere": "La cuenta de Goa con este correo ya está vinculada a otra cuenta de este proveedor."
+    },
+    "finish": {
+      "loading": "Cargando…",
+      "expiredHeading": "Este acceso caducó",
+      "backToLogin": "Volver a iniciar sesión",
+      "signupHeading": "Casi listo",
+      "signupBody": "Elige cómo te encontrarán las personas en Goa.",
+      "linkHeading": "Ya tienes una cuenta",
+      "linkBody": "Este correo ya pertenece a @{username}. Escribe la contraseña de esa cuenta una vez y, a partir de ahí, también podrás entrar con {provider}.",
+      "connectedWith": "Conectado con {provider}",
+      "noEmail": "Sin correo compartido",
+      "nameLabel": "Tu nombre",
+      "usernameLabel": "Nombre de usuario",
+      "usernameHint": "Letras, números, punto, guion o guion bajo. No se puede cambiar después.",
+      "passwordLabel": "Contraseña de @{username}",
+      "passwordHint": "Solo esta vez. Después, basta con {provider}.",
+      "signupSubmit": "Crear cuenta",
+      "linkSubmit": "Conectar y entrar",
+      "wait": "Espera…"
+    }
   },
   "dashboard": {
     "emptyGroupsTitle": "Crear un grupo",
@@ -1320,7 +1355,8 @@
     "whereExisting": "Un grupo mío",
     "whereMine": "Personal",
     "whereMineHint": "Un desafío personal.",
-    "whereExistingHint": "Compartido con un grupo que administras."
+    "whereExistingHint": "Compartido con un grupo que administras.",
+    "createAccount": "Crear cuenta"
   },
   "invite": {
     "verifying": "Verificando invitación…",
@@ -1392,7 +1428,10 @@
     "consequencesLoading": "Calculando lo que se borrará…",
     "consequencesFailed": "No se pudo calcular lo que se borrará. La eliminación solo continúa después de que aparezca esta lista.",
     "consequenceContributions": "Tus notas y comentarios se borran de los grupos.",
-    "deleteDialogTitle": "¿Eliminar tu cuenta permanentemente?"
+    "deleteDialogTitle": "¿Eliminar tu cuenta permanentemente?",
+    "setPasswordSubtitle": "Tu cuenta entra con Google o Apple. Crea una contraseña si también quieres entrar con tu nombre de usuario.",
+    "setPassword": "Crear contraseña",
+    "deleteUsernameLabel": "Confirma escribiendo tu nombre de usuario ({username})"
   },
   "publicResults": {
     "footer": "Recuerdo publicado por el grupo en Goa."
@@ -2218,7 +2257,6 @@
       "latest": "Más reciente",
       "previous": "Sesión anterior",
       "atContext": "Con {field}: {value} {unit}",
-      "newBest": "Nuevo récord personal",
       "firstContext": "Primer registro con este valor",
       "noComparison": "Primera sesión registrada",
       "absoluteChange": "Cambio: {value}",
