@@ -88,7 +88,7 @@ export function OAuthFinishScreen({ returnTo, onCancel }: { returnTo: string; on
               : t("signupBody")}
           </p>
 
-          <div className="mt-5 flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-4 py-3">
+          <div className="mt-5 flex items-center gap-3 rounded-full border border-[var(--line)] bg-[var(--paper)] py-2 pr-5 pl-2">
             <span className="grid h-9 w-9 flex-none place-items-center rounded-full border border-[var(--line)] bg-white text-black">
               <ProviderMark provider={pending.provider} />
             </span>
