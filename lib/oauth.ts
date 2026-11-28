@@ -56,7 +56,11 @@ function appleClientSecret(): string {
   return `${input}.${signature.toString("base64url")}`;
 }
 
+/** Providers kept in the code but not offered: Apple needs a paid developer account, so it waits. Remove to bring it back. */
+const ARCHIVED_PROVIDERS: ReadonlySet<Provider> = new Set(["apple"]);
+
 function providerConfig(provider: Provider): ProviderConfig | null {
+  if (ARCHIVED_PROVIDERS.has(provider)) return null;
   if (provider === "google") {
     const clientId = env("GOOGLE_CLIENT_ID");
     const secret = env("GOOGLE_CLIENT_SECRET");
@@ -88,10 +92,11 @@ export function parseProvider(value: string | undefined): Provider | null {
 
 /**
  * Which buttons the sign-in screen shows. Outside production an unconfigured provider still shows (so the screen
- * can be worked on), and pressing it explains that the server has no keys for it.
+ * can be worked on), and pressing it explains that the server has no keys for it. Archived ones never show.
  */
 export function authProviders(): Record<Provider, boolean> {
-  const show = (provider: Provider) => providerConfig(provider) !== null || process.env.NODE_ENV !== "production";
+  const show = (provider: Provider) =>
+    !ARCHIVED_PROVIDERS.has(provider) && (providerConfig(provider) !== null || process.env.NODE_ENV !== "production");
   return { google: show("google"), apple: show("apple") };
 }
 
