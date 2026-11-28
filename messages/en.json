@@ -13,7 +13,8 @@
     "menuDeleteHint": "Goes to the bin with its entries. Items only it uses leave your catalogue. All of it comes back if you restore it.",
     "settingsTitle": "Settings",
     "settingsDeleteAction": "Delete",
-    "publicLinkWarning": "Turning it off or making a new link stops this one working."
+    "publicLinkWarning": "Turning it off or making a new link stops this one working.",
+    "copyDialogTitle": "Copy challenge"
   },
   "common": {
     "home": "Home",

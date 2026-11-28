@@ -13,7 +13,8 @@
     "menuDeleteHint": "Va a la papelera con sus registros. Los ítems que solo él usa salen de la colección. Todo vuelve si lo restauras.",
     "settingsTitle": "Configuración",
     "settingsDeleteAction": "Eliminar",
-    "publicLinkWarning": "Si lo apagas o generas un enlace nuevo, este deja de funcionar."
+    "publicLinkWarning": "Si lo apagas o generas un enlace nuevo, este deja de funcionar.",
+    "copyDialogTitle": "Copiar desafío"
   },
   "common": {
     "home": "Inicio",

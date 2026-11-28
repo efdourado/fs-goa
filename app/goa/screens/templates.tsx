@@ -3,13 +3,12 @@
 import { StateButton } from "../state-button";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { API_PATHS, apiRequest } from "../api";
+import { CopyChallengeDialog, type CopyDestination } from "../copy-challenge-dialog";
 import { Dialog, ModalActions } from "../dialog";
 import { useGoaFormat } from "../format";
-import { type CatalogScope, useCatalogLibraries } from "../libraries";
-import { LibraryChoiceField } from "../library-choice";
 import { SettingsMenu } from "../SettingsMenu";
 import { PublishedTemplates } from "../template-gallery";
 import type {
@@ -19,7 +18,7 @@ import type {
   LibraryPick,
   User,
 } from "../types";
-import { BackButton, Brand, Button, CircleMinusIcon, CirclePinIcon, labelClass, PageHeading, Select, SelectableCards, SlidersIcon, StatusMessage } from "../ui";
+import { BackButton, Brand, Button, CircleMinusIcon, CirclePinIcon, PageHeading, SlidersIcon, StatusMessage } from "../ui";
 import { ParticipantChallengeScreen } from "./participant-challenge";
 
 function UserPlusIcon() {
@@ -135,8 +134,6 @@ export function TemplateDetailScreen({
   const [detail, setDetail] = useState<ChallengeDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCopy, setShowCopy] = useState(Boolean(autoCopy && user));
-  const [busy, setBusy] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
   const [showManage, setShowManage] = useState(false);
   const [managementBusy, setManagementBusy] = useState(false);
   const [managementError, setManagementError] = useState<string | null>(null);
@@ -154,38 +151,14 @@ export function TemplateDetailScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challengeId]);
 
-  // The copy dialog: what comes along (the structure, never the items), then where it lands (a group you run, or just you).
-  const [where, setWhere] = useState<"personal" | "existing">("personal");
-  const [targetId, setTargetId] = useState<Id>(manageable[0]?.id ?? "");
-  // Where the copy's items go: always asked, among the destination's libraries (read only while the dialog is open).
-  const source = detail?.templateLibrary ?? null;
-  const scope: CatalogScope | null = !source || !user || !showCopy ? null : where === "personal" ? "personal" : targetId ? { groupId: targetId } : null;
-  const libraries = useCatalogLibraries(scope);
-  const scopeKey = JSON.stringify(scope);
-  const [picked, setPicked] = useState<{ scope: string; pick: LibraryPick } | null>(null);
-  const library = picked?.scope === scopeKey ? picked.pick : null;
-  const ready = (where === "personal" || Boolean(targetId)) && (!source || Boolean(library));
-
-  async function duplicate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !ready) return;
-    setBusy(true);
-    setCopyError(null);
-    try {
-      const targetGroupId = where === "existing" ? targetId : null;
-      if (where === "existing" && !targetGroupId) throw new Error(t("errPickGroup"));
-      const result = await apiRequest<{ challengeId: Id }>(API_PATHS.templateDuplicate(challengeId), {
-        method: "POST",
-        // "Just me": the server puts it in your own space (no group, no invites).
-        body: { ...(where === "personal" ? { target: "personal" } : { targetGroupId }), ...(library ? { library } : {}) },
-        csrfToken,
-      });
-      onDuplicated(result);
-    } catch (cause) {
-      setCopyError(f.error(cause));
-    } finally {
-      setBusy(false);
-    }
+  async function duplicate(destination: CopyDestination, library: LibraryPick | null) {
+    const result = await apiRequest<{ challengeId: Id }>(API_PATHS.templateDuplicate(challengeId), {
+      method: "POST",
+      // "Just me": the server puts it in your own space (no group, no invites).
+      body: { ...destination, ...(library ? { library } : {}) },
+      csrfToken,
+    });
+    onDuplicated(result);
   }
 
   async function manage(action: "feature" | "unpublish") {
@@ -274,35 +247,14 @@ export function TemplateDetailScreen({
         </Dialog>
       ) : null}
       {user && showCopy ? (
-        <Dialog title={t("duplicateAria")} onClose={() => setShowCopy(false)} busy={busy}>
-          <form className="space-y-6" onSubmit={duplicate}>
-            <p className="text-sm leading-6 text-[var(--muted)]">{t("copyWhat")}</p>
-            <div>
-              <p className={labelClass}>{t("whereLabel")}</p>
-              <SelectableCards
-                value={where}
-                onChange={setWhere}
-                disabled={busy}
-                options={[
-                  // Just you first (and picked); a group only when you run one.
-                  { value: "personal" as const, label: t("whereMine"), hint: t("whereMineHint") },
-                  ...(manageable.length ? [{ value: "existing" as const, label: t("whereExisting"), hint: t("whereExistingHint") }] : []),
-                ]}
-              />
-              {where === "existing" ? (
-                <Select className="mt-3" value={targetId} onChange={setTargetId} ariaLabel={t("whereExisting")} disabled={busy}
-                  options={manageable.map((group) => ({ value: group.id, label: group.kind === "personal" ? tm("personal") : group.name }))} />
-              ) : null}
-            </div>
-            {source && scope ? (
-              <LibraryChoiceField origin={source} libraries={libraries.data} value={library} onChange={(pick) => setPicked({ scope: scopeKey, pick })} />
-            ) : null}
-            <StatusMessage error={copyError ?? libraries.error} />
-            <ModalActions className="border-t border-[var(--line)] pt-4">
-              <Button type="submit" disabled={busy || !ready}>{busy ? t("duplicating") : t("duplicateSubmit")}</Button>
-            </ModalActions>
-          </form>
-        </Dialog>
+        <CopyChallengeDialog
+          title={t("duplicateAria")}
+          submitLabel={t("duplicateSubmit")}
+          origin={detail.templateLibrary ?? null}
+          groups={manageable.map((group) => ({ id: group.id, label: group.kind === "personal" ? tm("personal") : group.name }))}
+          onClose={() => setShowCopy(false)}
+          onCopy={duplicate}
+        />
       ) : null}
     </>
   );

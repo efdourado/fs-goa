@@ -13,7 +13,8 @@
     "menuDeleteHint": "Vai para a lixeira com os registros. Os itens que só ele usa saem da coleção. Tudo volta se você restaurar.",
     "settingsTitle": "Configurações",
     "settingsDeleteAction": "Excluir",
-    "publicLinkWarning": "Se você desligar ou gerar um novo link, este para de funcionar."
+    "publicLinkWarning": "Se você desligar ou gerar um novo link, este para de funcionar.",
+    "copyDialogTitle": "Copiar desafio"
   },
   "common": {
     "home": "Início",

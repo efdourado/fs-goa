@@ -3,13 +3,12 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PreflightIssue } from "../../../lib/goa/challenges/preflight";
+import { CopyChallengeDialog } from "../copy-challenge-dialog";
 import { ConfirmDialog } from "../dialog";
 import { useGoaFormat } from "../format";
-import { type CatalogScope, useCatalogLibraries } from "../libraries";
-import { LibraryChoiceField } from "../library-choice";
 import { SetupBlockerList } from "../setup-progress";
-import type { ChallengeDetail, CopyResult, DuplicatePayload, Id, LibraryPick } from "../types";
-import { BoxSection, Button, ChallengeStatusBadge, labelClass, PageHeading, Select, SelectableCards, StatusMessage, Toggle } from "../ui";
+import type { ChallengeDetail, CopyResult, DuplicatePayload, Id } from "../types";
+import { BoxSection, Button, ChallengeStatusBadge, PageHeading, StatusMessage, Toggle } from "../ui";
 import { isChallengeScheduled, isLivingList } from "../utils";
 import { PublicationPanel } from "./publication";
 
@@ -110,77 +109,6 @@ function TemplatePanel({ challenge, onPublish, onUnpublish }: {
 }
 
 /**
- * Copy the challenge, drawn like a template's copy dialog: what comes along (the structure, never the items), then
- * where it lands (just you, or a group you run). The copy keeps the name.
- */
-function CopyChallengePanel({ challenge, duplicateTargets, onDuplicate, onOpenCopy }: {
-  challenge: ChallengeDetail; duplicateTargets: Target[];
-  onDuplicate: (payload: DuplicatePayload) => Promise<CopyResult>;
-  onOpenCopy: (challengeId: Id) => void;
-}) {
-  const t = useTranslations("adminChallenge");
-  const tt = useTranslations("templates");
-  const f = useGoaFormat();
-  const [where, setWhere] = useState<"personal" | "existing">("personal");
-  const availableTargets = duplicateTargets.filter((target) => target.challengeCount < target.challengeLimit);
-  const [targetId, setTargetId] = useState<Id>(availableTargets[0]?.id ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Where the copy's items go: always asked, among the destination's libraries (see LibraryChoiceField).
-  const source = challenge.libraries?.[0] ?? null;
-  const scope: CatalogScope | null = !source ? null : where === "personal" ? "personal" : targetId ? { groupId: targetId } : null;
-  const libraries = useCatalogLibraries(scope);
-  // Per destination: a pick made for one group doesn't follow to another, whose libraries differ.
-  const scopeKey = JSON.stringify(scope);
-  const [picked, setPicked] = useState<{ scope: string; pick: LibraryPick } | null>(null);
-  const library = picked?.scope === scopeKey ? picked.pick : null;
-  const ready = (where === "personal" || Boolean(targetId)) && (!source || Boolean(library));
-
-  async function copy() {
-    if (busy || !ready) return;
-    setBusy(true); setError(null);
-    try {
-      const result = await onDuplicate({
-        title: challenge.title,
-        ...(where === "personal" ? { target: "personal" as const } : { targetGroupId: targetId }),
-        ...(library ? { library } : {}),
-      });
-      if (result.challengeId) onOpenCopy(result.challengeId);
-    } catch (cause) { setError(f.error(cause)); } finally { setBusy(false); }
-  }
-
-  return (
-    <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); void copy(); }}>
-      <p className="text-sm leading-6 text-[var(--muted)]">{tt("copyWhat")}</p>
-      <div>
-        <p className={labelClass}>{tt("whereLabel")}</p>
-        <SelectableCards
-          value={where}
-          onChange={setWhere}
-          disabled={busy}
-          options={[
-            { value: "personal" as const, label: tt("whereMine"), hint: tt("whereMineHint") },
-            ...(duplicateTargets.length ? [{ value: "existing" as const, label: tt("whereExisting"), hint: tt("whereExistingHint") }] : []),
-          ]}
-        />
-        {where === "existing" ? (
-          <Select className="mt-3" value={targetId} onChange={setTargetId} ariaLabel={tt("whereExisting")} disabled={busy} placeholder={t("reuseTargetPlaceholder")}
-            options={duplicateTargets.map((target) => {
-              const full = target.challengeCount >= target.challengeLimit;
-              return { value: target.id, disabled: full, label: t("reuseTargetOption", { name: target.name, count: target.challengeCount, limit: target.challengeLimit }) + (full ? t("reuseTargetFull") : "") };
-            })} />
-        ) : null}
-      </div>
-      {source && scope ? (
-        <LibraryChoiceField origin={source} libraries={libraries.data} value={library} onChange={(pick) => setPicked({ scope: scopeKey, pick })} />
-      ) : null}
-      <StatusMessage error={error ?? libraries.error} />
-      <Button type="submit" className="w-full" disabled={busy || !ready}>{busy ? t("reuseCreating") : t("reuseSubmit")}</Button>
-    </form>
-  );
-}
-
-/**
  * Manage's Settings tab: what applies to the challenge as a whole, each with its controls in place — the public
  * page, copying it to another group, the template gallery (platform admins) and, last, deleting it (which still
  * asks once, since it takes the challenge away).
@@ -199,13 +127,14 @@ export function ChallengeSettings({ challenge, duplicateTargets, onDuplicate, on
   const t = useTranslations("adminChallenge");
   const tx = useTranslations("managementUX");
   const [deleting, setDeleting] = useState(false);
+  const [copying, setCopying] = useState(false);
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeading title={tx("settingsTitle")} />
       <div className="space-y-4">
         <PublicationPanel challenge={challenge} onPublish={onPublish} onUnpublish={onUnpublish} />
         <BoxSection title={tx("menuCopyTitle")} hint={tx("menuCopyHint")}>
-          <CopyChallengePanel challenge={challenge} duplicateTargets={duplicateTargets} onDuplicate={onDuplicate} onOpenCopy={onOpenCopy} />
+          <Button variant="secondary" className="w-full" onClick={() => setCopying(true)}>{t("reuseSubmit")}</Button>
         </BoxSection>
         {isPlatformAdmin ? (
           <TemplatePanel challenge={challenge} onPublish={onPublishTemplate} onUnpublish={onUnpublishTemplate} />
@@ -216,6 +145,24 @@ export function ChallengeSettings({ challenge, duplicateTargets, onDuplicate, on
           </BoxSection>
         ) : null}
       </div>
+      {copying ? (
+        // The same dialog a template's copy opens (see templates.tsx).
+        <CopyChallengeDialog
+          title={tx("copyDialogTitle")}
+          submitLabel={t("reuseSubmit")}
+          origin={challenge.libraries?.[0] ?? null}
+          groups={duplicateTargets.map((target) => {
+            const full = target.challengeCount >= target.challengeLimit;
+            return { id: target.id, disabled: full, label: t("reuseTargetOption", { name: target.name, count: target.challengeCount, limit: target.challengeLimit }) + (full ? t("reuseTargetFull") : "") };
+          })}
+          onClose={() => setCopying(false)}
+          onCopy={async (destination, library) => {
+            const result = await onDuplicate({ title: challenge.title, ...destination, ...(library ? { library } : {}) });
+            setCopying(false);
+            if (result.challengeId) onOpenCopy(result.challengeId);
+          }}
+        />
+      ) : null}
       {deleting && onDelete ? (
         <ConfirmDialog
           title={t("deleteTitle")}
