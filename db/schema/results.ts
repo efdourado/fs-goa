@@ -185,9 +185,5 @@ export const challengeDuplications = pgTable(
       "challenge_duplications_distinct_check",
       sql`${table.sourceChallengeId} <> ${table.targetChallengeId}`,
     ),
-    check(
-      "challenge_duplications_group_distinct_check",
-      sql`${table.sourceGroupId} <> ${table.targetGroupId}`,
-    ),
   ],
 );
