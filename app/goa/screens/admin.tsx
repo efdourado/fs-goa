@@ -109,8 +109,8 @@ function AdminGeneral({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const livingList = isLivingList(challenge);
-  // Already under way with no dates (a personal list, an open-ended round): it can be given an end, and only
-  // an end — its start is the first day it has, which the server fills in.
+  // Already under way with no dates (a personal list, an open-ended round): it can be given a period. The end is
+  // required; the start is optional, and left empty it is the first day the challenge has (the server fills it in).
   const endOnly = challenge.status === "active" && !challenge.startsOn;
   const locked = challenge.status === "closed";
   const saving = busy;
@@ -143,7 +143,7 @@ function AdminGeneral({
       setError(t("errPeriod"));
       return;
     }
-    if (basicsDirty && scheduleMode === "period" && !endOnly && endsOn < startsOn) {
+    if (basicsDirty && scheduleMode === "period" && startsOn && endsOn && endsOn < startsOn) {
       setError(t("errEndBeforeStart"));
       return;
     }
@@ -158,7 +158,7 @@ function AdminGeneral({
           title: title.trim(),
           description: description.trim(),
           ruleSections: rulesPayload(ruleSections),
-          startsOn: scheduleMode === "period" && !endOnly ? startsOn : null,
+          startsOn: scheduleMode === "period" && startsOn ? startsOn : null,
           endsOn: scheduleMode === "period" ? endsOn : null,
         });
         linkRotated = saved?.linkRotated === true;
@@ -201,15 +201,16 @@ function AdminGeneral({
                   onChange={setScheduleMode}
                   options={[
                     { value: "none", label: t("scheduleNone"), hint: livingList ? t("livingListBody") : t("scheduleNoneHint") },
-                    { value: "period", label: t("scheduleEnd"), hint: t("scheduleEndHint") },
+                    { value: "period", label: t("schedulePeriod"), hint: t("schedulePeriodHint") },
                   ]}
                 />
                 {scheduleMode === "period" ? (
-                  <div className="mt-3">
-                    <Field label={t("scheduleEndLabel")}>
-                      <input className={inputClass} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} />
-                    </Field>
-                  </div>
+                  <>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <SchedulePeriodFields startsOn={startsOn} endsOn={endsOn} onStartsOn={setStartsOn} onEndsOn={setEndsOn} />
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{t("scheduleActiveNote")}</p>
+                  </>
                 ) : null}
               </>
             ) : (
