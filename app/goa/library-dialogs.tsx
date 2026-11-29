@@ -421,7 +421,7 @@ export function LibraryPropertiesDialog({
                     <div className="flex flex-none items-center">
                       <ArrowButton dir="up" label={t("moveUp")} disabled={index === 0 || busyKey !== null} onClick={() => void move(index, -1)} />
                       <ArrowButton dir="down" label={t("moveDown")} disabled={index === (properties?.length ?? 0) - 1 || busyKey !== null} onClick={() => void move(index, 1)} />
-                      {property.canHide ? <StateButton type="button" aria-label={t("removeProperty")} title={t("removeProperty")} disabled={busyKey !== null} onClick={() => askRemove(property)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] disabled:opacity-25"><CircleMinusIcon className="h-4 w-4" /></StateButton> : null}
+                      {property.canHide ? <StateButton type="button" aria-label={t("removeProperty")} title={t("removeProperty")} disabled={busyKey !== null} onClick={() => askRemove(property)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-[var(--muted)] transition hover:text-[var(--danger)] disabled:opacity-25"><CircleMinusIcon className="h-4 w-4" /></StateButton> : null}
                     </div>
                   ) : null}
                 </div>
