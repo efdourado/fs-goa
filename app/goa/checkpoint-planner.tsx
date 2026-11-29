@@ -11,6 +11,9 @@ import { ItemEditorDialog } from "./item-editor-dialog";
 import type { CatalogScope } from "./libraries";
 import { applyOrder, type DistributeMode, type OrderStrategy } from "./ordering";
 import { canOrganise, OrganiseDialog, organiseFromItems } from "./organize-panel";
+import { CheckinGroupsDialog, groupableProperties } from "./checkin-groups-dialog";
+import { sessionSpecOf } from "./session-log";
+import { parseProgressTracking, type CheckinPicker } from "../../lib/progress-tracking";
 import { useLibrariesProperties, useNativePropertyName } from "./property-inputs";
 import type { ChallengeDetail, ChallengeItem, ChallengeItemInput, CheckpointInput, Entry, Id, Member } from "./types";
 import { itemIdForEntry, formatRuntime, withUnit } from "./utils";
@@ -31,8 +34,10 @@ export interface ChallengeItemTools {
 }
 const stageInput = (stage: Stage): CheckpointInput => ({id: stage.id, title: stage.title, kind: stage.kind ?? "session", startsAt: stage.opensAt ?? null, dueAt: stage.dueAt ?? null, description: stage.description ?? null});
 
-export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCheckpoints, onAssign }: {
+export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCheckpoints, onAssign, onSaveSettings }: {
   challenge: ChallengeDetail; entries?: Entry[]; itemTools?: ChallengeItemTools;
+  /** Saves challenge settings (the check-in grouping lives in `trackingSettings.picker`). */
+  onSaveSettings?: (payload: Record<string, unknown>) => Promise<unknown>;
   onSaveCheckpoints: (checkpoints: CheckpointInput[]) => Promise<void>;
   onAssign: (assignments: Array<{itemId: Id; checkpointId: Id | null; position: number}>) => Promise<void>;
 }) {
@@ -40,6 +45,7 @@ export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCh
   const ta = useTranslations("adminChallenge");
   const ti = useTranslations("cineItems");
   const to = useTranslations("organise");
+  const tg = useTranslations("checkinGroups");
   const propertyName = useNativePropertyName();
   const f = useGoaFormat();
   const locked = challenge.status === "closed";
@@ -59,9 +65,13 @@ export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCh
   const [success, setSuccess] = useState<string | null>(null);
   // Distributing and emptying change every stage at once, so each first says what it does.
   const [asking, setAsking] = useState<"distribute" | "empty" | null>(null);
-  const organiseLibraries = !locked && challenge.submissionMode === "item" ? challenge.libraries ?? [] : [];
-  const propertiesByKind = useLibrariesProperties(organiseLibraries);
-  const organiseInput = propertiesByKind.size ? organiseFromItems(
+  // A check-in with items can have its picker grouped by a library property ("Group in the check-in").
+  const checkin = Boolean(challenge.entryTypes && sessionSpecOf(challenge));
+  const [groupingOpen, setGroupingOpen] = useState(false);
+  const propertyLibraries = !locked && (challenge.submissionMode === "item" || checkin) ? challenge.libraries ?? [] : [];
+  const propertiesByKind = useLibrariesProperties(propertyLibraries);
+  const showGrouping = checkin && !locked && Boolean(onSaveSettings) && items.length > 0 && Boolean(challenge.libraries?.length);
+  const organiseInput = propertiesByKind.size && challenge.submissionMode === "item" ? organiseFromItems(
     items,
     propertiesByKind,
     // Every item takes part, logged or not: a new order never touches what was recorded for an item.
@@ -165,8 +175,9 @@ export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCh
         </section>;
       })}
       {!locked && !autoDays ? <AddRow label={t("stageWord")} ariaLabel={t("addCheckpoint")} onClick={() => setEditingStage("new")} /> : null}
-      {showOrganise || canDistribute || canEmpty ? <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
+      {showOrganise || showGrouping || canDistribute || canEmpty ? <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
         {showOrganise ? <StateButton type="button" disabled={busy} className={toolClass} onClick={() => setOrganising(true)}>{to("button")}</StateButton> : null}
+        {showGrouping ? <StateButton type="button" disabled={busy} className={toolClass} onClick={() => setGroupingOpen(true)}>{challenge.trackingSettings?.picker ? tg("buttonOn") : tg("button")}</StateButton> : null}
         {canDistribute ? <StateButton type="button" disabled={busy} className={toolClass} onClick={() => setAsking("distribute")}>{t("distribute")}</StateButton> : null}
         {canEmpty ? <StateButton type="button" disabled={busy || !items.some((item) => item.checkpointId && stageIds.has(item.checkpointId))} className={toolClass} onClick={() => setAsking("empty")}>{t("emptyStages")}</StateButton> : null}
       </div> : null}
@@ -191,6 +202,20 @@ export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCh
         danger
         onClose={() => setAsking(null)}
         onConfirm={async () => { await emptyStages(); setAsking(null); }}
+      />
+    ) : null}
+    {groupingOpen && onSaveSettings ? (
+      <CheckinGroupsDialog
+        items={items}
+        properties={groupableProperties(propertiesByKind)}
+        picker={challenge.trackingSettings?.picker}
+        onClose={() => setGroupingOpen(false)}
+        onSave={async (picker: CheckinPicker | null) => {
+          const { picker: _previous, ...rest } = challenge.trackingSettings ?? {};
+          void _previous;
+          await onSaveSettings({ trackingSettings: parseProgressTracking(picker ? { ...rest, picker } : rest) });
+          setSuccess(picker ? tg("saved") : tg("savedOff"));
+        }}
       />
     ) : null}
     {organising && showOrganise && organiseInput ? (

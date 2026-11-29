@@ -1086,7 +1086,12 @@
     "visitNumbered": "Answers {number}",
     "visitCount": "{count, plural, =0 {No items} one {# item} other {# items}}",
     "openVisit": "Open answers",
-    "answers": "Answers"
+    "answers": "Answers",
+    "groupsLabel": "Groups",
+    "groupAll": "All",
+    "groupOther": "Other",
+    "addAllOf": "Add all of {group} ({count})",
+    "addAllOther": "Add all without a group ({count})"
   },
   "checkinLog": {
     "title": "Your check-ins",
@@ -2639,5 +2644,22 @@
     ],
     "contactTitle": "Get in touch",
     "contactBody": "Questions or requests about your data:"
+  },
+  "checkinGroups": {
+    "button": "Split into groups",
+    "buttonOn": "Split into groups: on",
+    "title": "Split into groups",
+    "intro": "Split each check-in's list by the values of a library property, like the workout day. With Follow the order on, each new check-in opens on the group after the last one; leave it off when a check-in mixes groups.",
+    "propertyGone": "The property this used is no longer in the library, so the check-in shows the plain list. Pick another one.",
+    "noProperty": "The library has no text property yet. Add one (for example \"Workout day\") and fill it in on the items, then come back.",
+    "property": "Property",
+    "order": "Group order",
+    "moveUp": "Move {group} up",
+    "moveDown": "Move {group} down",
+    "noValues": "No item has a value for this property yet.",
+    "ungrouped": "{count, plural, one {# item has no value and will show} other {# items have no value and will show}} under Other.",
+    "rotate": "Follow the order",
+    "saved": "The check-in is split into groups.",
+    "savedOff": "The check-in shows the plain list again."
   }
 }

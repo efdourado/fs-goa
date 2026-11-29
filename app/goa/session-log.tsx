@@ -6,6 +6,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { logRange } from "./checkin-days";
+import { checkinGroups, mainGroupOf, nextGroupKey } from "./checkin-groups";
 import { CheckinLog, type LogRecord } from "./checkin-log";
 
 import { BottomSheet } from "./bottom-sheet";
@@ -75,6 +76,9 @@ function ratingChoices(config?: FieldConfig): number[] {
 
 /** How many items the tray shows before "Show more". */
 const TRAY_LIMIT = 8;
+/** The picker's chips: every item, and the items with no value for the grouping property. */
+const ALL_CHIP = "*";
+const OTHER_CHIP = "~";
 
 /** One field of one record, sized for a card. */
 function CellInput({ field, value, disabled, id, onChange, className }: {
@@ -227,6 +231,10 @@ export function SessionLog({
   const visitFields = useMemo(() => spec.visit.fields.filter((field) => field.id), [spec.visit.fields]);
   const items = useMemo(() => [...challenge.items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), [challenge.items]);
   const itemTitle = (id: Id | null | undefined) => items.find((item) => item.id === id)?.title ?? "—";
+  // "Group in the check-in": the picker split by a library property (a plain list when it's off or nothing has a value).
+  const picker = challenge.trackingSettings?.picker;
+  const groups = useMemo(() => (picker ? checkinGroups(items, picker) : []), [items, picker]);
+  const grouped = groups.some((group) => group.key !== null);
   const itemsHeading = challenge.libraries?.length === 1 ? libraryName(challenge.libraries[0]) : t("itemColumn");
 
   // The person's own history — a group challenge lists everyone's entries, but a log is one person's.
@@ -282,8 +290,25 @@ export function SessionLog({
     [today, challenge.startsOn, challenge.endsOn, visitsByDay],
   );
 
+  /**
+   * The chip the picker opens on: a saved check-in shows its own group; a new one, when groups take turns, the
+   * group after the previous check-in's; otherwise everything.
+   */
+  function openingChip(visit: Entry | null, onDay: string): string {
+    if (!grouped) return ALL_CHIP;
+    const itemIdsOf = (id: Id) => (recordsByVisit.get(id) ?? []).flatMap((record) => (record.itemId ? [record.itemId] : []));
+    if (visit) {
+      const own = itemIdsOf(visit.id);
+      if (own.length) return mainGroupOf(own, groups) ?? ALL_CHIP;
+    }
+    if (!picker?.rotate) return ALL_CHIP;
+    const previous = ownVisits.find((candidate) => candidate.id !== visit?.id && (candidate.occurredOn ?? "") <= onDay && itemIdsOf(candidate.id).length);
+    return nextGroupKey(groups, previous ? itemIdsOf(previous.id) : null) ?? ALL_CHIP;
+  }
+
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Entry | null>(() => visitsByDay.get(today)?.[0] ?? null);
+  const [chip, setChip] = useState(() => openingChip(visitsByDay.get(today)?.[0] ?? null, today));
   const [occurredOn, setOccurredOn] = useState(today);
   const [visitValues, setVisitValues] = useState<Record<Id, unknown>>(() => (editing ? valuesAsRecord(editing.values) : {}));
   const [rows, setRows] = useState<SessionRow[]>(() => (editing ? sortedRecords(editing.id).map((record) => ({ key: newRowKey(), id: record.id, itemId: record.itemId ?? "", values: valuesAsRecord(record.values) })) : []));
@@ -302,6 +327,7 @@ export function SessionLog({
 
   function load(visit: Entry | null, onDay: string) {
     setEditing(visit);
+    setChip(openingChip(visit, visit?.occurredOn ?? onDay));
     setAdding(false);
     setRemoving(false);
     setOccurredOn(visit?.occurredOn ?? onDay);
@@ -431,6 +457,16 @@ export function SessionLog({
     addItemRow(itemId);
   }
 
+  /** "Add all of push": every item of the group not yet in the check-in, then on to logging them. */
+  function addAllItems(itemIds: Id[]) {
+    const missing = itemIds.filter((id) => !rows.some((row) => row.itemId === id));
+    if (!missing.length) return;
+    setRows((current) => [...current, ...missing.map((itemId) => ({ key: newRowKey(), itemId, values: {} }))]);
+    setAdding(false);
+    setError(null);
+    requestAnimationFrame(() => focusCard(missing[0]));
+  }
+
   const startCreating = () => setCreating({ title: "", busy: false, error: null });
 
   function addItemRow(itemId: Id) {
@@ -494,8 +530,12 @@ export function SessionLog({
   // The usual ones first; the rest behind "Show more". Whatever is already in this check-in stays in view
   // so it can be tapped back out.
   const picked = new Set(rows.map((row) => row.itemId));
-  const visibleTray = trayOpen ? trayItems : trayItems.filter((item, index) => index < TRAY_LIMIT || picked.has(item.id));
-  const hiddenTrayCount = trayItems.length - visibleTray.length;
+  // A group's chip lists all of its items, in list order; "All" keeps the usual-first list.
+  const chipGroup = grouped && chip !== ALL_CHIP ? groups.find((group) => (group.key ?? OTHER_CHIP) === chip) : undefined;
+  const chipItems = chipGroup ? items.filter((item) => chipGroup.itemIds.includes(item.id)) : null;
+  const chipMissing = chipGroup ? chipGroup.itemIds.filter((id) => !picked.has(id)) : [];
+  const visibleTray = chipItems ?? (trayOpen ? trayItems : trayItems.filter((item, index) => index < TRAY_LIMIT || picked.has(item.id)));
+  const hiddenTrayCount = chipItems ? 0 : trayItems.length - visibleTray.length;
 
   if (!items.length && !onAddItem) return <EmptyState title={t("noItems")} />;
 
@@ -662,6 +702,21 @@ export function SessionLog({
               // The items to pick from: one roomy row each (big enough for a thumb at the gym), the usual ones first.
               <section>
                 <h3 className="mb-2 text-xs font-medium text-[var(--muted)]">{itemsHeading}</h3>
+                {grouped ? (
+                  <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("groupsLabel")}>
+                    {[{ id: ALL_CHIP, label: t("groupAll") }, ...groups.map((group) => ({ id: group.key ?? OTHER_CHIP, label: group.label ?? t("groupOther") }))].map((option) => (
+                      <StateButton key={option.id} type="button" aria-pressed={(chipGroup ? chip : ALL_CHIP) === option.id} onClick={() => setChip(option.id)}
+                        className={cx("min-h-9 cursor-pointer rounded-full px-4 text-sm transition", (chipGroup ? chip : ALL_CHIP) === option.id ? "bg-[var(--main)] text-white" : "border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--wash)]")}>
+                        {option.label}
+                      </StateButton>
+                    ))}
+                  </div>
+                ) : null}
+                {chipGroup && chipMissing.length && !disabled ? (
+                  <Button variant="secondary" className="mb-3 w-full !rounded-full" onClick={() => addAllItems(chipMissing)}>
+                    {chipGroup.label ? t("addAllOf", { group: chipGroup.label, count: chipMissing.length }) : t("addAllOther", { count: chipMissing.length })}
+                  </Button>
+                ) : null}
                 <ul className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)]">
                   {visibleTray.map((item) => {
                     const inside = rows.some((row) => row.itemId === item.id);

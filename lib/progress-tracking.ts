@@ -23,6 +23,22 @@ export interface ProgressTracking {
     periodDays: number;
     count: "sessions" | "days";
   } | null;
+  /** A check-in with items: its picker grouped by one text property of the library (absent = a plain list). */
+  picker?: CheckinPicker;
+}
+
+export interface CheckinPicker {
+  /** The library property's key (its semantic key), as items carry it in `catalogItem.attributes`. */
+  attributeKey: string;
+  /** The groups' order, as the admin set it; values found later go after these. */
+  order: string[];
+  /** Groups take turns: a new check-in opens on the group after the last one's. */
+  rotate: boolean;
+}
+
+/** How a group's value is compared: "Push", "push" and " push " are the same group. */
+export function groupKey(value: string): string {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
 export function parseProgressTracking(raw: unknown): ProgressTracking {
@@ -63,6 +79,20 @@ export function parseProgressTracking(raw: unknown): ProgressTracking {
       || (c.count === "days" && Number(c.target) > Number(c.periodDays))) throw new Error("Choose a valid consistency goal");
     result.consistency = { target: Number(c.target), periodDays: Number(c.periodDays), count: c.count as "sessions" | "days" };
   } else result.consistency = null;
+  if (value.picker != null) {
+    const p = value.picker as Record<string, unknown>;
+    if (typeof p !== "object" || Array.isArray(p) || typeof p.attributeKey !== "string" || !p.attributeKey.trim() || p.attributeKey.length > 100
+      || !Array.isArray(p.order) || p.order.length > 100 || p.order.some((group) => typeof group !== "string" || !group.trim() || group.length > 120)
+      || (p.rotate !== undefined && typeof p.rotate !== "boolean")) throw new Error("Choose a property to group the items by");
+    const seen = new Set<string>();
+    const order = (p.order as string[]).map((group) => group.trim().replace(/\s+/g, " ")).filter((group) => {
+      const key = groupKey(group);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    result.picker = { attributeKey: p.attributeKey.trim(), order, rotate: p.rotate === true };
+  }
   return result;
 }
 

@@ -1091,7 +1091,12 @@
     "visitNumbered": "Respuestas {number}",
     "visitCount": "{count, plural, =0 {Ningún ítem} one {# ítem} other {# ítems}}",
     "openVisit": "Abrir respuestas",
-    "answers": "Respuestas"
+    "answers": "Respuestas",
+    "groupsLabel": "Grupos",
+    "groupAll": "Todos",
+    "groupOther": "Otros",
+    "addAllOf": "Añadir todos de {group} ({count})",
+    "addAllOther": "Añadir todos sin grupo ({count})"
   },
   "checkinLog": {
     "title": "Tus registros",
@@ -2644,5 +2649,22 @@
     ],
     "contactTitle": "Escríbenos",
     "contactBody": "Dudas o pedidos sobre tus datos:"
+  },
+  "checkinGroups": {
+    "button": "Dividir en grupos",
+    "buttonOn": "Dividido en grupos",
+    "title": "Dividir en grupos",
+    "intro": "Divide la lista de cada registro según los valores de una propiedad de la biblioteca, como el día de entrenamiento. Con Seguir el orden activado, cada registro nuevo abre en el grupo siguiente al del último; déjalo apagado cuando un registro mezcla grupos.",
+    "propertyGone": "La propiedad usada ya no está en la biblioteca, así que el registro muestra la lista simple. Elige otra.",
+    "noProperty": "La biblioteca aún no tiene una propiedad de texto. Crea una (por ejemplo \"Día de entrenamiento\"), rellénala en los elementos y vuelve aquí.",
+    "property": "Propiedad",
+    "order": "Orden de los grupos",
+    "moveUp": "Subir {group}",
+    "moveDown": "Bajar {group}",
+    "noValues": "Ningún elemento tiene valor para esta propiedad todavía.",
+    "ungrouped": "{count, plural, one {# elemento no tiene valor y aparecerá} other {# elementos no tienen valor y aparecerán}} en Otros.",
+    "rotate": "Seguir el orden",
+    "saved": "El registro está dividido en grupos.",
+    "savedOff": "El registro vuelve a mostrar la lista simple."
   }
 }

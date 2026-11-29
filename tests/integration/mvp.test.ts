@@ -940,6 +940,31 @@ test("convites dizem onde a pessoa já está, substituem o link anterior e somem
   assert.equal(swept.rowCount, 0, "links mortos há mais de um mês são apagados");
 });
 
+test("agrupar no registro: a configuração é salva, validada e vai junto na cópia", async () => {
+  const owner = await register("Dona Treino", "dona_treino_grupos");
+  const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Grupo do treino" } })).body as { id: string }).id;
+  const created = await call("POST", `/api/groups/${gid}/challenges`, { session: owner, body: {
+    title: "Treino 90 dias", submissionMode: "item", participantIds: [owner.user.id],
+    items: [{ title: "Supino" }], fields: [{ key: "nota", label: "Nota", type: "rating", required: true }],
+  } });
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  const id = (created.body as { id: string }).id;
+  const picker = { attributeKey: "dia_do_treino", order: ["push", "Push ", "pull"], rotate: true };
+  const saved = await call("PATCH", `/api/challenges/${id}`, { session: owner, body: { trackingSettings: { picker } } });
+  assert.equal(saved.response.status, 200, JSON.stringify(saved.body));
+  const detail = (await call("GET", `/api/challenges/${id}`, { session: owner })).body as { trackingSettings: { picker?: unknown } };
+  assert.deepEqual(detail.trackingSettings.picker, { attributeKey: "dia_do_treino", order: ["push", "pull"], rotate: true });
+  const bad = await call("PATCH", `/api/challenges/${id}`, { session: owner, body: { trackingSettings: { picker: { attributeKey: "", order: [] } } } });
+  assert.equal(bad.response.status, 400, "propriedade vazia é recusada");
+  const copy = await call("POST", `/api/challenges/${id}/duplicate`, { session: owner, body: { library: { suggested: true }, title: "Treino, cópia", target: "personal" } });
+  assert.equal(copy.response.status, 201, JSON.stringify(copy.body));
+  const copied = (await call("GET", `/api/challenges/${(copy.body as { id: string }).id}`, { session: owner })).body as { trackingSettings: { picker?: { attributeKey: string } } };
+  assert.equal(copied.trackingSettings.picker?.attributeKey, "dia_do_treino");
+  const off = await call("PATCH", `/api/challenges/${id}`, { session: owner, body: { trackingSettings: {} } });
+  assert.equal(off.response.status, 200);
+  assert.equal(((await call("GET", `/api/challenges/${id}`, { session: owner })).body as { trackingSettings: { picker?: unknown } }).trackingSettings.picker, undefined);
+});
+
 test("recusa entrar no grupo além do limite de pessoas, por username e por convite", async () => {
   const previousCap = process.env.MAX_MEMBERS_PER_GROUP;
   process.env.MAX_MEMBERS_PER_GROUP = "3";
