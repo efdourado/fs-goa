@@ -713,9 +713,12 @@ export function SessionLog({
                   </div>
                 ) : null}
                 {chipGroup && chipMissing.length && !disabled ? (
-                  <Button variant="secondary" className="mb-3 w-full !rounded-full" onClick={() => addAllItems(chipMissing)}>
-                    {chipGroup.label ? t("addAllOf", { group: chipGroup.label, count: chipMissing.length }) : t("addAllOther", { count: chipMissing.length })}
-                  </Button>
+                  // A quiet underlined word on the left, like the tools under a list (see "Dividir em grupos").
+                  <div className="mb-3 flex text-xs text-[var(--muted)]">
+                    <StateButton type="button" className="min-h-8 cursor-pointer underline underline-offset-4 transition hover:text-[var(--ink-strong)]" onClick={() => addAllItems(chipMissing)}>
+                      {t("selectAll", { count: chipMissing.length })}
+                    </StateButton>
+                  </div>
                 ) : null}
                 <ul className="divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)]">
                   {visibleTray.map((item) => {

@@ -1090,8 +1090,7 @@
     "groupsLabel": "Grupos",
     "groupAll": "Todos",
     "groupOther": "Outros",
-    "addAllOf": "Adicionar todos de {group} ({count})",
-    "addAllOther": "Adicionar todos sem grupo ({count})"
+    "selectAll": "Selecionar todos ({count})"
   },
   "checkinLog": {
     "title": "Seus check-ins",

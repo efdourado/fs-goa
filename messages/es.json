@@ -1095,8 +1095,7 @@
     "groupsLabel": "Grupos",
     "groupAll": "Todos",
     "groupOther": "Otros",
-    "addAllOf": "Añadir todos de {group} ({count})",
-    "addAllOther": "Añadir todos sin grupo ({count})"
+    "selectAll": "Seleccionar todos ({count})"
   },
   "checkinLog": {
     "title": "Tus registros",
