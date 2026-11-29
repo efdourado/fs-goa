@@ -516,6 +516,11 @@ test("executa o MVP completo com isolamento, métricas, vitrine e duplicação e
     [(mineDuplicate.body as { id: string }).id, owner.user.id],
   );
   assert.deepEqual(mine.rows[0], { kind: "personal", owner_user_id: owner.user.id, status: "draft", participants: 1 });
+  // A personal challenge copied again lands in the same personal space (it used to break a domain rule).
+  const mineAgain = await call("POST", `/api/challenges/${(mineDuplicate.body as { id: string }).id}/duplicate`, {
+    session: owner, body: { library: { suggested: true }, title: "Cine só meu, de novo", target: "personal" },
+  });
+  assert.equal(mineAgain.response.status, 201, JSON.stringify(mineAgain.body));
 
   const duplicate = await call("POST", `/api/challenges/${challengeId}/duplicate`, {
     session: owner, body: { library: { suggested: true }, title: "Cine — edição 2", targetGroupId },
@@ -804,7 +809,7 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
   assert.deepEqual(groupOnlyMembership.rows[0], { group_member: true, challenge_participant: false });
   const acceptedGroupPreview = await call("GET", `/api/invites/${groupToken}`, { session: groupGuest });
   assert.equal((acceptedGroupPreview.body as { accepted: boolean }).accepted, true);
-  assert.equal((acceptedGroupPreview.body as { status: string }).status, "accepted", "aceite pessoal prevalece sobre esgotamento global");
+  assert.equal((acceptedGroupPreview.body as { status: string }).status, "member", "já estar no grupo prevalece sobre esgotamento global");
 
   const challengeInvite = await call("POST", `/api/groups/${groupId}/invites`, {
     session: owner,
@@ -842,6 +847,7 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
     challengeTitle: "Desafio com convite próprio",
     accepted: true,
     idempotent: false,
+    alreadyMember: false,
   });
   const challengeMembership = await adminPool.query<{ group_member: boolean; challenge_participant: boolean }>(
     `SELECT
@@ -857,7 +863,7 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
 
   const acceptedChallengePreview = await call("GET", `/api/invites/${challengeToken}`, { session: challengeGuest });
   assert.equal((acceptedChallengePreview.body as { accepted: boolean }).accepted, true);
-  assert.equal((acceptedChallengePreview.body as { status: string }).status, "accepted");
+  assert.equal((acceptedChallengePreview.body as { status: string }).status, "participant");
   const challengeReplay = await call("POST", `/api/invites/${challengeToken}`, {
     session: challengeGuest,
     body: {},
@@ -896,6 +902,42 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
     body: { challengeId: "desafio-inexistente" },
   });
   assert.equal(missingTarget.response.status, 404, "alvo ausente não cria convite genérico por engano");
+});
+
+test("convites dizem onde a pessoa já está, substituem o link anterior e somem depois de um mês mortos", async () => {
+  const owner = await register("Dona Links", "dona_links");
+  const friend = await register("Amiga Links", "amiga_links");
+  const stranger = await register("Estranho Links", "estranho_links");
+  const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Grupo dos links" } })).body as { id: string }).id;
+  const first = (await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 2 } })).body as { id: string; token: string };
+
+  // The admin opening their own link: already in, and accepting spends no use.
+  const ownPreview = await call("GET", `/api/invites/${first.token}`, { session: owner });
+  assert.equal((ownPreview.body as { status: string }).status, "member");
+  const ownAccept = await call("POST", `/api/invites/${first.token}`, { session: owner, body: {} });
+  assert.equal(ownAccept.response.status, 200, JSON.stringify(ownAccept.body));
+  assert.equal((ownAccept.body as { alreadyMember: boolean }).alreadyMember, true);
+  const uses = await adminPool.query<{ use_count: number }>("SELECT use_count FROM group_invites WHERE id = $1", [first.id]);
+  assert.equal(uses.rows[0]?.use_count, 0, "quem já está no grupo não gasta um uso do link");
+
+  // "New link" replaces the one shown: the old link stops and says so.
+  const second = (await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 1, replacesInviteId: first.id } })).body as { id: string; token: string };
+  assert.equal(((await call("GET", `/api/invites/${first.token}`, { session: stranger })).body as { status: string }).status, "revoked");
+  assert.equal((await call("POST", `/api/invites/${first.token}`, { session: stranger, body: {} })).response.status, 410);
+  assert.equal(((await call("GET", `/api/invites/${second.token}`, { session: friend })).body as { status: string }).status, "valid");
+
+  // Expired: says so for a month, then reads like any random link, and the next new link sweeps it away.
+  await adminPool.query("UPDATE group_invites SET created_at = now() - interval '9 days', expires_at = now() - interval '2 days' WHERE id = $1", [second.id]);
+  const expired = await call("GET", `/api/invites/${second.token}`, { session: friend });
+  assert.equal((expired.body as { status: string }).status, "expired");
+  await adminPool.query("UPDATE group_invites SET created_at = now() - interval '47 days', expires_at = now() - interval '40 days' WHERE id = $1", [second.id]);
+  const forgotten = await call("GET", `/api/invites/${second.token}`, { session: friend });
+  assert.equal(forgotten.response.status, 404);
+  assert.equal((forgotten.body as { error: string }).error, "invite_not_found");
+  assert.equal((await call("GET", "/api/invites/um-link-qualquer-inventado")).response.status, 404);
+  await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 1 } });
+  const swept = await adminPool.query("SELECT id FROM group_invites WHERE id = $1", [second.id]);
+  assert.equal(swept.rowCount, 0, "links mortos há mais de um mês são apagados");
 });
 
 test("recusa entrar no grupo além do limite de pessoas, por username e por convite", async () => {

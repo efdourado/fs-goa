@@ -6,10 +6,20 @@ import { generateOpaqueToken, hashToken } from "../../security";
 import { writeAudit } from "./audit";
 import { assertUnderMembershipCap, lockGroupMemberships } from "./group-membership-cap";
 import { assertGroupHasCapacity, assertNotBanned, settlePendingGroupInvite } from "./groups";
+import { LIMITS } from "../../limits";
 import { integerValue, publicId } from "./shared";
 
 type InviteKind = "group" | "challenge";
-type InviteStatus = "valid" | "expired" | "revoked" | "exhausted";
+type InviteStatus = "valid" | "expired" | "revoked" | "exhausted" | "closed";
+/** What the link means for the person opening it: its own state, or where they already stand in the group. */
+type ViewerInviteStatus = InviteStatus | "member" | "participant" | "banned" | "full";
+
+/**
+ * A dead link (expired, switched off, used up) still says why for a month, then it is forgotten: the row is
+ * deleted and the address reads like any random one ("this link doesn't lead anywhere").
+ */
+const DEAD_INVITE_RETENTION_DAYS = 30;
+const DEAD_INVITE_RETENTION_MS = DEAD_INVITE_RETENTION_DAYS * 86_400_000;
 type ChallengeStatus = "draft" | "active" | "closed";
 
 interface ChallengeTarget {
@@ -28,6 +38,8 @@ export async function createInvite(
   const challengeId = body.challengeId === undefined || body.challengeId === null || body.challengeId === ""
     ? null
     : stringValue(body, "challengeId", { max: 100 })!;
+  // The dialog's "New link" (or a change to what the link opens) replaces the link it showed: the old one stops.
+  const replacesInviteId = typeof body.replacesInviteId === "string" && body.replacesInviteId ? body.replacesInviteId.slice(0, 100) : null;
   return inTransaction(async (client) => {
     await requireGroupRole(session.user.id, groupId, ["owner", "admin"], client);
     const group = await oneOrNull<{ id: string; name: string }>(
@@ -58,6 +70,20 @@ export async function createInvite(
           : "Ative o desafio antes de convidar participantes para ele.",
       );
     }
+
+    if (replacesInviteId) {
+      await client.query(
+        `UPDATE group_invites SET revoked_at = now()
+          WHERE id = $1 AND group_id = $2 AND created_by_user_id = $3 AND revoked_at IS NULL`,
+        [replacesInviteId, groupId, session.user.id],
+      );
+    }
+    // Housekeeping while we're here: the group's links dead for over a month are forgotten.
+    await client.query(
+      `DELETE FROM group_invites
+        WHERE group_id = $1 AND LEAST(COALESCE(revoked_at, expires_at), expires_at) < now() - make_interval(days => $2)`,
+      [groupId, DEAD_INVITE_RETENTION_DAYS],
+    );
 
     const rawToken = generateOpaqueToken();
     const tokenHash = await hashToken(rawToken);
@@ -141,10 +167,47 @@ function inviteStatus(invite: InviteRow): InviteStatus {
   if (invite.revoked_at) return "revoked";
   // A challenge invite is only good while its target is live: a deleted or
   // closed challenge (or one somehow back in draft) retires the invite.
-  if (invite.challenge_id && (!invite.challenge_title || invite.challenge_status !== "active")) return "revoked";
+  if (invite.challenge_id && (!invite.challenge_title || invite.challenge_status !== "active")) return "closed";
   if (invite.expires_at.getTime() <= Date.now()) return "expired";
   if (invite.use_count >= invite.max_uses) return "exhausted";
   return "valid";
+}
+
+/** A link dead for over a month answers like one that never existed. */
+function isForgotten(invite: InviteRow): boolean {
+  if (inviteStatus(invite) === "valid") return false;
+  const deadSince = Math.min(invite.revoked_at?.getTime() ?? Infinity, invite.expires_at.getTime());
+  return deadSince < Date.now() - DEAD_INVITE_RETENTION_MS;
+}
+
+interface ViewerStanding { member: boolean; banned: boolean; participant: boolean; memberCount: number }
+
+async function viewerStanding(client: PoolClient, invite: InviteRow, userId: string): Promise<ViewerStanding> {
+  const row = await oneOrNull<ViewerStanding>(
+    client,
+    `SELECT
+       EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2 AND removed_at IS NULL AND banned_at IS NULL) AS member,
+       EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2 AND banned_at IS NOT NULL) AS banned,
+       EXISTS (SELECT 1 FROM challenge_participants WHERE challenge_id = $3 AND user_id = $2 AND removed_at IS NULL) AS participant,
+       (SELECT count(*)::int FROM group_members WHERE group_id = $1 AND removed_at IS NULL) AS "memberCount"`,
+    [invite.group_id, userId, invite.challenge_id],
+  );
+  return row ?? { member: false, banned: false, participant: false, memberCount: 0 };
+}
+
+/** Where they already stand wins over the link's own state: "you're already in" beats "this link expired". */
+function viewerStatus(invite: InviteRow, standing: ViewerStanding | null): ViewerInviteStatus {
+  const status = inviteStatus(invite);
+  if (standing?.banned) return "banned";
+  if (standing?.member) {
+    if (!invite.challenge_id) return "member";
+    if (standing.participant) return "participant";
+    // In the group but not yet in this challenge: the link still has something to give.
+    return status;
+  }
+  if (status !== "valid") return status;
+  if (standing && standing.memberCount >= LIMITS.membersPerGroup) return "full";
+  return status;
 }
 
 function invitePayload(invite: InviteRow) {
@@ -161,20 +224,17 @@ function invitePayload(invite: InviteRow) {
 export async function previewInvite(token: string, session: SessionContext | null = null) {
   return withClient(async (client) => {
     const invite = await inviteByToken(token, client);
-    if (!invite) throw new ApiError(404, "not_found", "Convite não encontrado.");
-    const accepted = session
-      ? Boolean(await oneOrNull<{ invite_id: string }>(
-          client,
-          "SELECT invite_id FROM invite_redemptions WHERE invite_id = $1 AND user_id = $2",
-          [invite.id, session.user.id],
-        ))
-      : false;
+    if (!invite || isForgotten(invite)) throw new ApiError(404, "invite_not_found", "Este link não leva a lugar nenhum.");
+    const standing = session ? await viewerStanding(client, invite, session.user.id) : null;
+    const status = viewerStatus(invite, standing);
     return {
       ...invitePayload(invite),
       invitedBy: invite.invited_by,
       expiresAt: invite.expires_at.toISOString(),
-      accepted,
-      status: accepted ? "accepted" as const : inviteStatus(invite),
+      // The group to open from a dead challenge link, when they're in it.
+      member: Boolean(standing?.member),
+      accepted: status === "member" || status === "participant",
+      status,
     };
   });
 }
@@ -182,13 +242,19 @@ export async function previewInvite(token: string, session: SessionContext | nul
 export async function acceptInvite(session: SessionContext, token: string) {
   return inTransaction(async (client) => {
     const invite = await inviteByToken(token, client, true);
-    if (!invite) throw new ApiError(404, "not_found", "Convite não encontrado.");
+    if (!invite || isForgotten(invite)) throw new ApiError(404, "invite_not_found", "Este link não leva a lugar nenhum.");
     const prior = await oneOrNull<{ invite_id: string }>(
       client,
       "SELECT invite_id FROM invite_redemptions WHERE invite_id = $1 AND user_id = $2",
       [invite.id, session.user.id],
     );
-    if (prior) return { ...invitePayload(invite), accepted: true, idempotent: true };
+    if (prior) return { ...invitePayload(invite), accepted: true, idempotent: true, alreadyMember: true };
+    // Already where the link leads (an admin testing their own link, a member sent it twice): nothing to join,
+    // and the link keeps its uses for the people it was meant for.
+    const standing = await viewerStanding(client, invite, session.user.id);
+    if (standing.member && (!invite.challenge_id || standing.participant)) {
+      return { ...invitePayload(invite), accepted: true, idempotent: true, alreadyMember: true };
+    }
 
     if (invite.challenge_id) {
       const challenge = await oneOrNull<ChallengeTarget>(
@@ -202,7 +268,15 @@ export async function acceptInvite(session: SessionContext, token: string) {
       invite.challenge_status = challenge?.status ?? null;
     }
     const status = inviteStatus(invite);
-    if (status !== "valid") throw new ApiError(410, `invite_${status}`, "Este convite não está mais disponível.");
+    if (status !== "valid") {
+      const messages: Record<Exclude<InviteStatus, "valid">, string> = {
+        expired: "Este link expirou.",
+        revoked: "Este link foi desativado.",
+        exhausted: "Este link já foi usado o número máximo de vezes.",
+        closed: "Este desafio não está mais aberto a novas pessoas.",
+      };
+      throw new ApiError(410, `invite_${status}`, messages[status]);
+    }
 
     await assertNotBanned(client, invite.group_id, session.user.id);
     await assertGroupHasCapacity(client, invite.group_id, session.user.id);
@@ -257,6 +331,6 @@ export async function acceptInvite(session: SessionContext, token: string) {
       null,
       { kind: invite.challenge_id ? "challenge" : "group" },
     );
-    return { ...invitePayload(invite), accepted: true, idempotent: false };
+    return { ...invitePayload(invite), accepted: true, idempotent: false, alreadyMember: false };
   });
 }

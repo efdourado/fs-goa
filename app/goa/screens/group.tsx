@@ -102,7 +102,7 @@ export function GroupScreen({
   onQuickCreate: () => void;
   onOpenChallenge: (id: Id) => void;
   onOpenCatalog: () => void;
-  onCreateInvite: (payload: { expiresInDays: number; maxUses: number; challengeId?: Id }) => Promise<{ token?: string; url?: string }>;
+  onCreateInvite: (payload: { expiresInDays: number; maxUses: number; challengeId?: Id; replacesInviteId?: string }) => Promise<{ id?: string; token?: string; url?: string }>;
   onInviteByUsername: (username: string) => Promise<GroupInviteResult>;
   onCancelRequest: (id: Id) => Promise<void>;
   onUpdateGroup: (payload: { name: string; description: string }) => Promise<void>;
@@ -126,6 +126,8 @@ export function GroupScreen({
   const [groupName, setGroupName] = useState(group.name);
   const [groupDescription, setGroupDescription] = useState(group.description ?? "");
   const [inviteUrl, setInviteUrl] = useState("");
+  // The link on screen, and whether it was copied (so may be out in the world already).
+  const shownInvite = useRef<{ id: string; copied: boolean } | null>(null);
   const inviteInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -230,15 +232,21 @@ export function GroupScreen({
   const [linkDays, setLinkDays] = useState("7");
   const [linkUses, setLinkUses] = useState("1");
 
-  async function createInvite(settings = { destination: linkDestination, days: linkDays, uses: linkUses }) {
+  // "New link" switches the shown link off; changing what it opens replaces it only while nobody could have it yet
+  // (not copied), so a link already sent keeps working.
+  async function createInvite(settings = { destination: linkDestination, days: linkDays, uses: linkUses }, replace: "always" | "unsent" | "never" = "never") {
     setBusy(true);
     setError(null);
+    const previous = shownInvite.current;
+    const replacesInviteId = previous && (replace === "always" || (replace === "unsent" && !previous.copied)) ? previous.id : undefined;
     try {
       const created = await onCreateInvite({
         expiresInDays: Number(settings.days),
         maxUses: Number(settings.uses),
         challengeId: settings.destination || undefined,
+        ...(replacesInviteId ? { replacesInviteId } : {}),
       });
+      shownInvite.current = created.id ? { id: created.id, copied: false } : null;
       const token = created.token ?? "";
       setInviteUrl(created.url ?? (token ? `${window.location.origin}/invites/${encodeURIComponent(token)}` : ""));
       setCopySuccess(null);
@@ -256,7 +264,7 @@ export function GroupScreen({
     setLinkDestination(next.destination);
     setLinkDays(next.days);
     setLinkUses(next.uses);
-    void createInvite(next);
+    void createInvite(next, "unsent");
   }
 
   // The ticket is ready when the dialog opens: its link is made the first time, then kept for this visit.
@@ -272,6 +280,7 @@ export function GroupScreen({
     setCopyError(null);
     try {
       await copyText(inviteUrl, inviteInputRef.current);
+      if (shownInvite.current) shownInvite.current.copied = true;
       setCopySuccess(t("linkCopied"));
       // The check answers for a moment, then the icon is ready to copy again.
       window.setTimeout(() => setCopySuccess(null), 1600);
@@ -455,7 +464,7 @@ export function GroupScreen({
         <Dialog title={t("inviteTitle")} onClose={() => setShowInvite(false)} busy={busy || memberBusy}>
           {/* The link, then what it opens: each part of the line its own select. */}
           <LinkPill url={inviteUrl || null} placeholder={busy ? t("generating") : undefined} copied={Boolean(copySuccess)} busy={busy}
-            onCopy={() => void copyInvite()} onRenew={() => void createInvite()} inputRef={inviteInputRef}
+            onCopy={() => void copyInvite()} onRenew={() => void createInvite(undefined, "always")} inputRef={inviteInputRef}
             copyLabel={t("copy")} copiedLabel={t("copied")} renewLabel={t("newLink")} urlLabel={t("inviteUrlAria")} />
           <div className="mt-2 flex min-w-0 flex-wrap items-center pl-3 text-[13px] text-[var(--muted)]">
             <Select look="bare" chevron={false} className={summaryPart} value={linkDestination} disabled={busy} ariaLabel={t("destinationLabel")} onChange={(next) => changeLink({ destination: next })}

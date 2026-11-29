@@ -609,13 +609,18 @@ export interface InvitePreview {
   challengeTitle?: string | null;
   invitedBy?: string;
   expiresAt?: string | null;
-  status?: "valid" | "expired" | "revoked" | "exhausted" | "accepted";
+  /** `member`/`participant`: already where the link leads; `closed`: its challenge stopped taking people. */
+  status?: "valid" | "expired" | "revoked" | "exhausted" | "closed" | "member" | "participant" | "banned" | "full";
   accepted?: boolean;
+  /** Signed in and in the group (offers "Open group" from a closed challenge's link). */
+  member?: boolean;
 }
 
 export interface InviteAcceptance extends InvitePreview {
   accepted: true;
   idempotent: boolean;
+  /** They were already in: nothing was joined and the link kept its use. */
+  alreadyMember?: boolean;
 }
 
 export interface GroupInviteResult {
