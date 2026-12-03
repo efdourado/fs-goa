@@ -10,10 +10,11 @@ import { checkinGroups, mainGroupOf, nextGroupKey } from "./checkin-groups";
 import { CheckinLog, type LogRecord } from "./checkin-log";
 
 import { BottomSheet } from "./bottom-sheet";
+import { useCatalogPropertyText } from "./catalog-views";
 import { DeleteButton, DeleteConfirm } from "./dialog";
 import { useGoaFormat } from "./format";
 import { useLibraryName } from "./libraries";
-import type { ChallengeDetail, ChallengeField, Entry, EntryTypeView, FieldConfig, Id } from "./types";
+import type { CatalogItem, ChallengeDetail, ChallengeField, Entry, EntryTypeView, FieldConfig, Id } from "./types";
 import { Button, cardClass, cx, EmptyState, FaceEmptyState, inputClass, labelClass, Select, StatusMessage } from "./ui";
 import { dateKeyInSaoPaulo, displayAnswer, findMissingRequiredField, valuesAsRecord } from "./utils";
 
@@ -231,6 +232,12 @@ export function SessionLog({
   const visitFields = useMemo(() => spec.visit.fields.filter((field) => field.id), [spec.visit.fields]);
   const items = useMemo(() => [...challenge.items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), [challenge.items]);
   const itemTitle = (id: Id | null | undefined) => items.find((item) => item.id === id)?.title ?? "—";
+  // The library item's properties (like a film's director · year), the quiet line under its name.
+  const propertyText = useCatalogPropertyText();
+  const itemFacts = (id: Id | null | undefined) => {
+    const catalogItem = items.find((item) => item.id === id)?.catalogItem;
+    return catalogItem ? propertyText(catalogItem as CatalogItem).join(" · ") : "";
+  };
   // "Group in the check-in": the picker split by a library property (a plain list when it's off or nothing has a value).
   const picker = challenge.trackingSettings?.picker;
   const groups = useMemo(() => (picker ? checkinGroups(items, picker) : []), [items, picker]);
@@ -590,11 +597,16 @@ export function SessionLog({
               const body = (
                 <>
                   {dayVisits.length > 1 ? <span className="mb-3 block text-xs text-[var(--muted)]">{t("visitNumbered", { number: index + 1 })}</span> : null}
-                  <span className="block divide-y divide-[var(--line)]">
+                  {/* One shared name column (subgrid): as wide as the longest name, never squeezing the values under
+                      12rem; a name past that is cut with "…" on one line. */}
+                  <span className="block divide-y divide-[var(--line)] lg:grid lg:grid-cols-[minmax(0,max-content)_minmax(12rem,1fr)] lg:gap-x-6">
                     {records.map((record) => {
                       const values = valuesAsRecord(record.values);
-                      return <span key={record.id} className="block py-4 first:pt-0 last:pb-0 lg:grid lg:grid-cols-[minmax(0,11rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-                        <strong className="block text-[15px] font-medium tracking-[-0.01em] text-[var(--ink)]">{itemTitle(record.itemId)}</strong>
+                      return <span key={record.id} className="block py-4 first:pt-0 last:pb-0 lg:col-span-2 lg:grid lg:grid-cols-subgrid lg:items-start">
+                        <span className="block min-w-0">
+                          <strong className="block truncate text-[15px] font-medium tracking-[-0.01em] text-[var(--ink)]" title={itemTitle(record.itemId)}>{itemTitle(record.itemId)}</strong>
+                          {itemFacts(record.itemId) ? <span className="mt-0.5 block truncate text-xs text-[var(--muted)]" title={itemFacts(record.itemId)}>{itemFacts(record.itemId)}</span> : null}
+                        </span>
                         <span className="mt-3 flex min-w-0 flex-wrap gap-x-7 gap-y-3 lg:mt-0">
                           {recordFields.map((field) => {
                             const raw = values[field.id as Id];
@@ -656,7 +668,10 @@ export function SessionLog({
                 return (
                   <li key={row.key} data-item={row.itemId} className="py-4">
                     <div className="flex min-w-0 items-start justify-between gap-3">
-                      <strong className="min-w-0 truncate text-[15px] font-medium">{itemTitle(row.itemId)}</strong>
+                      <span className="min-w-0">
+                        <strong className="block truncate text-[15px] font-medium">{itemTitle(row.itemId)}</strong>
+                        {itemFacts(row.itemId) ? <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">{itemFacts(row.itemId)}</span> : null}
+                      </span>
                       <StateButton type="button" disabled={disabled} aria-label={t("removeRow", { item: itemTitle(row.itemId) })} onClick={() => setRows((current) => current.filter((candidate) => candidate.key !== row.key))} className="min-h-9 flex-none cursor-pointer px-1 text-[13px] font-light text-[var(--muted)]/80 transition hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50">
                         {tc("remove")}
                       </StateButton>
@@ -725,6 +740,7 @@ export function SessionLog({
                     const inside = rows.some((row) => row.itemId === item.id);
                     const last = lastRecordFor(item.id);
                     const lastLead = last && numberFields[0] ? numberValue(last.values[numberFields[0].id as Id]) : null;
+                    const facts = itemFacts(item.id);
                     return (
                       <li key={item.id}>
                         <StateButton
@@ -734,7 +750,11 @@ export function SessionLog({
                         >
                           <span className="min-w-0 flex-1">
                             <span className={cx("block truncate text-[15px]", inside && "font-medium text-[var(--main-strong)]")}>{item.title}</span>
-                            {lastLead !== null ? <span className="block text-xs tabular-nums text-[var(--muted)]">{nf.number(lastLead, { maximumFractionDigits: 2 })}{numberFields[0]?.config?.unit ? ` ${numberFields[0].config.unit}` : ""}</span> : null}
+                            {lastLead !== null || facts ? (
+                              <span className="block truncate text-xs text-[var(--muted)]">
+                                {[facts, lastLead !== null ? `${nf.number(lastLead, { maximumFractionDigits: 2 })}${numberFields[0]?.config?.unit ? ` ${numberFields[0].config.unit}` : ""}` : ""].filter(Boolean).join(" · ")}
+                              </span>
+                            ) : null}
                           </span>
                           <span className={cx("grid h-8 w-8 flex-none place-items-center rounded-full text-sm", inside ? "bg-[var(--main)] text-white" : "border border-[var(--line)] text-[var(--muted)]")} aria-hidden="true">{inside ? "✓" : "+"}</span>
                         </StateButton>
