@@ -8203,7 +8203,7 @@ test("check-in com vários itens: um treino guarda um registro por exercício, e
   const item = (title: string) => d.items.find((entry) => entry.title === title)!.id;
 
   const listed = async () => ((await call("GET", `/api/challenges/${cid}/entries`, { session: owner })).body as { entries: Array<{
-    id: string; entryTypeId: string; parentEntryId: string | null; itemId: string | null; occurredOn: string | null; values: Record<string, unknown>;
+    id: string; entryTypeId: string; parentEntryId: string | null; itemId: string | null; occurredOn: string | null; submittedAt: string; values: Record<string, unknown>;
   }> }).entries;
   const carga = recordType.fields.find((field) => field.key === "carga")!.id;
 
@@ -8251,6 +8251,9 @@ test("check-in com vários itens: um treino guarda um registro por exercício, e
   assert.equal(records.length, 5, "cinco registros de exercício");
   assert.ok(visits.every((visit) => visit.parentEntryId === null));
   assert.deepEqual(records.filter((record) => record.parentEntryId === secondId).map((record) => record.occurredOn), ["2026-09-22", "2026-09-22", "2026-09-22"], "cada registro herda a data do treino");
+  // read back in the order they were sent (one save shares now(): ties used to come back reversed)
+  assert.deepEqual(records.filter((record) => record.parentEntryId === secondId).sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? "")).map((record) => record.itemId),
+    [item("Supino reto"), item("Agachamento"), item("Puxada")]);
   // a progressão do supino, lida do histórico — sem nenhum "recorde atual" digitado
   const bench = records.filter((record) => record.itemId === item("Supino reto")).sort((a, b) => (a.occurredOn ?? "").localeCompare(b.occurredOn ?? ""));
   assert.deepEqual(bench.map((record) => [record.occurredOn, record.values[carga]]), [["2026-09-19", 55], ["2026-09-22", 55]]);

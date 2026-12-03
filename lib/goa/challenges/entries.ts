@@ -254,7 +254,8 @@ async function saveChildren(
   const createdAt = new Map(existing.rows.map((row) => [row.id, row.created_at]));
   const kept = new Set<string>();
   const saved: Array<{ id: string; itemId: string; values: Record<string, unknown> }> = [];
-  for (const child of children) {
+  // Records of one save share now(); a millisecond step per row keeps the form's order when they are read back.
+  for (const [index, child] of children.entries()) {
     const item = await oneOrNull<{ id: string }>(client,
       "SELECT id FROM challenge_items WHERE id=$1 AND challenge_id=$2 AND archived_at IS NULL", [child.itemId, ctx.challengeId]);
     if (!item) throw new ApiError(400, "invalid_item", "Item não pertence ao desafio.");
@@ -262,17 +263,17 @@ async function saveChildren(
     if (entryId) {
       if (!existingIds.has(entryId) || kept.has(entryId)) throw new ApiError(400, "invalid_child", "Esse registro não faz parte deste check-in.");
       await client.query(
-        "UPDATE entries SET item_id=$2,occurred_on=$3,last_edited_by_user_id=$4,updated_at=now(),submitted_at=now() WHERE id=$1",
-        [entryId, child.itemId, ctx.occurredOn, ctx.actorId]);
+        "UPDATE entries SET item_id=$2,occurred_on=$3,last_edited_by_user_id=$4,updated_at=now(),submitted_at=now()+make_interval(secs => $5::int / 1000.0) WHERE id=$1",
+        [entryId, child.itemId, ctx.occurredOn, ctx.actorId, index]);
     } else {
       entryId = publicId();
       await client.query(
         `INSERT INTO entries
           (id,challenge_id,entry_type_id,submission_mode,cardinality,item_id,participant_user_id,answer_scope,parent_entry_id,occurred_on,
            submitted_at,created_by_user_id,last_edited_by_user_id,created_at,updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,'individual',$8,$9,now(),$10,$10,now(),now())`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,'individual',$8,$9,now()+make_interval(secs => $11::int / 1000.0),$10,$10,now(),now())`,
         [entryId, ctx.challengeId, ctx.childType.id, ctx.childType.submission_mode, cardinalityOf(ctx.childType), child.itemId,
-          ctx.participantId, ctx.parentId, ctx.occurredOn, ctx.actorId]);
+          ctx.participantId, ctx.parentId, ctx.occurredOn, ctx.actorId, index]);
     }
     kept.add(entryId);
     const values = await writeEntryValues(client, entryId, ctx.challengeId, ctx.childType.id, fields, child.values, createdAt.get(entryId) ?? null);
