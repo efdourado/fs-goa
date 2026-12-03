@@ -234,6 +234,10 @@ export function CatalogWorkspaceScreen({
     ? propertyGroups.filter((group) => propertyFilter.values.includes(group.key))
     : [], [propertyGroups, propertyFilter, filterProperty]);
   const propertyMatches = useMemo(() => new Set(activePropertyGroups.flatMap((group) => group.items.map((item) => item.id))), [activePropertyGroups]);
+  // One value ticked says it for every item shown: the line under each name leaves that property out.
+  const metaHidden = useMemo(() => activePropertyGroups.length === 1 && filterProperty
+    ? [...hidden, filterProperty.storage === "attribute" ? filterProperty.attributeKey ?? filterProperty.key : filterProperty.key]
+    : hidden, [activePropertyGroups, filterProperty, hidden]);
   const needle = query.trim().toLocaleLowerCase();
   const filtered = useMemo(() => scoped.filter((item) => {
     if (onlyUnused && (item.challengeCount ?? item.roundCount ?? 0) !== 0) return false;
@@ -564,7 +568,7 @@ export function CatalogWorkspaceScreen({
                             <li key={item.id}>
                               <CatalogRow
                                 title={item.title}
-                                meta={propertyText(item, hidden)}
+                                meta={propertyText(item, metaHidden)}
                                 note={unused ? t("notInChallenge") : t("rounds", { count: challengesOf(item) })}
                                 noteTone={unused && canManage ? "warn" : "muted"}
                                 selecting={selecting}

@@ -50,6 +50,7 @@ export function useCatalogPropertyText() {
     ];
     const parts = native.flatMap(([key, value]) => hidden.includes(key) || value == null || value === "" ? [] : [String(value)]);
     for (const attribute of item.attributes ?? []) {
+      if (hidden.includes(attribute.key)) continue;
       const value = attribute.type === "boolean" ? tc(attribute.value ? "yes" : "no")
         : attribute.type === "date" ? f.date(String(attribute.value))
           : attribute.type === "minutes" ? formatRuntime(Number(attribute.value)) ?? String(attribute.value)
