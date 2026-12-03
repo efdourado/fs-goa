@@ -15,7 +15,7 @@ import { DeleteButton, DeleteConfirm } from "./dialog";
 import { useGoaFormat } from "./format";
 import { useLibraryName } from "./libraries";
 import type { CatalogItem, ChallengeDetail, ChallengeField, Entry, EntryTypeView, FieldConfig, Id } from "./types";
-import { Button, cardClass, cx, EmptyState, FaceEmptyState, inputClass, labelClass, Select, StatusMessage } from "./ui";
+import { Button, cardClass, CircleMinusIcon, cx, EmptyState, FaceEmptyState, inputClass, labelClass, Select, StatusMessage } from "./ui";
 import { dateKeyInSaoPaulo, displayAnswer, findMissingRequiredField, valuesAsRecord } from "./utils";
 
 /** The check-in and the type of record it holds — a workout and its exercise records. */
@@ -672,8 +672,8 @@ export function SessionLog({
                         <strong className="block truncate text-[15px] font-medium">{itemTitle(row.itemId)}</strong>
                         {itemFacts(row.itemId) ? <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">{itemFacts(row.itemId)}</span> : null}
                       </span>
-                      <StateButton type="button" disabled={disabled} aria-label={t("removeRow", { item: itemTitle(row.itemId) })} onClick={() => setRows((current) => current.filter((candidate) => candidate.key !== row.key))} className="min-h-9 flex-none cursor-pointer px-1 text-[13px] font-light text-[var(--muted)]/80 transition hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50">
-                        {tc("remove")}
+                      <StateButton type="button" disabled={disabled} aria-label={t("removeRow", { item: itemTitle(row.itemId) })} title={t("removeRow", { item: itemTitle(row.itemId) })} onClick={() => setRows((current) => current.filter((candidate) => candidate.key !== row.key))} className="-mr-1.5 grid h-8 w-8 flex-none cursor-pointer place-items-center rounded-lg text-[var(--muted)] transition hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-25">
+                        <CircleMinusIcon className="h-4 w-4" />
                       </StateButton>
                     </div>
                     <div className="mt-3 grid grid-cols-2 items-start gap-2.5 [&>*:last-child:nth-child(odd)]:col-span-2 sm:flex sm:flex-wrap sm:gap-3">
