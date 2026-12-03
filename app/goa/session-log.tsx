@@ -234,9 +234,9 @@ export function SessionLog({
   const itemTitle = (id: Id | null | undefined) => items.find((item) => item.id === id)?.title ?? "—";
   // The library item's properties (like a film's director · year), the quiet line under its name.
   const propertyText = useCatalogPropertyText();
-  const itemFacts = (id: Id | null | undefined) => {
+  const itemFacts = (id: Id | null | undefined, hidden: string[] = []) => {
     const catalogItem = items.find((item) => item.id === id)?.catalogItem;
-    return catalogItem ? propertyText(catalogItem as CatalogItem).join(" · ") : "";
+    return catalogItem ? propertyText(catalogItem as CatalogItem, hidden).join(" · ") : "";
   };
   // "Group in the check-in": the picker split by a library property (a plain list when it's off or nothing has a value).
   const picker = challenge.trackingSettings?.picker;
@@ -719,9 +719,10 @@ export function SessionLog({
                 <h3 className="mb-2 text-xs font-medium text-[var(--muted)]">{itemsHeading}</h3>
                 {grouped ? (
                   <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("groupsLabel")}>
-                    {[{ id: ALL_CHIP, label: t("groupAll") }, ...groups.map((group) => ({ id: group.key ?? OTHER_CHIP, label: group.label ?? t("groupOther") }))].map((option) => (
-                      <StateButton key={option.id} type="button" aria-pressed={(chipGroup ? chip : ALL_CHIP) === option.id} onClick={() => setChip(option.id)}
-                        className={cx("min-h-9 cursor-pointer rounded-full px-4 text-sm transition", (chipGroup ? chip : ALL_CHIP) === option.id ? "bg-[var(--main)] text-white" : "border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--wash)]")}>
+                    {/* No "All" chip: tapping the chosen chip again lets go of it, and the whole list is back. */}
+                    {groups.map((group) => ({ id: group.key ?? OTHER_CHIP, label: group.label ?? t("groupOther") })).map((option) => (
+                      <StateButton key={option.id} type="button" aria-pressed={chipGroup ? chip === option.id : false} onClick={() => setChip(chipGroup && chip === option.id ? ALL_CHIP : option.id)}
+                        className={cx("min-h-9 cursor-pointer rounded-full px-4 text-sm transition", chipGroup && chip === option.id ? "bg-[var(--main)] text-white" : "border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--wash)]")}>
                         {option.label}
                       </StateButton>
                     ))}
@@ -740,7 +741,8 @@ export function SessionLog({
                     const inside = rows.some((row) => row.itemId === item.id);
                     const last = lastRecordFor(item.id);
                     const lastLead = last && numberFields[0] ? numberValue(last.values[numberFields[0].id as Id]) : null;
-                    const facts = itemFacts(item.id);
+                    // A chip already says the grouping value: the line under the name leaves it out.
+                    const facts = itemFacts(item.id, chipGroup && picker ? [picker.attributeKey] : []);
                     return (
                       <li key={item.id}>
                         <StateButton
