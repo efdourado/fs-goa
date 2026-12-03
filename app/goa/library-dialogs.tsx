@@ -3,7 +3,7 @@
 import { StateButton } from "./state-button";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { API_PATHS, ApiError, apiRequest } from "./api";
 import { useCsrf } from "./csrf";
@@ -456,6 +456,7 @@ export function LibraryPropertiesDialog({
                       title={t("propertyFormAdd")}
                       submitLabel={t("addProperty")}
                       initial={{ label: "", type: "text", unit: "" }}
+                      focusName
                       onCancel={() => setAddOpen(false)}
                       onSubmit={addProperty}
                     />
@@ -504,8 +505,10 @@ function typesFor(property: LibraryProperty): PropertyType[] {
   return property.storage === "native" || (property.filled ?? 0) > 0 ? [] : PROPERTY_TYPES;
 }
 
-function PropertyForm({ title, submitLabel, initial, types = PROPERTY_TYPES, onCancel, onSubmit }: {
+function PropertyForm({ title, submitLabel, initial, types = PROPERTY_TYPES, focusName = false, onCancel, onSubmit }: {
   title: string;
+  /** A new property: the name box is ready to type in as soon as the form opens. */
+  focusName?: boolean;
   submitLabel: string;
   initial: PropertyDraft;
   /** The types it can be; with one or none the type isn't offered at all. */
@@ -519,6 +522,8 @@ function PropertyForm({ title, submitLabel, initial, types = PROPERTY_TYPES, onC
   const f = useGoaFormat();
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (focusName) nameInput.current?.focus(); }, [focusName]);
   const [error, setError] = useState<string | null>(null);
   // Picking minutes names a nameless property "Duração"; it renames it back while the name is still that suggestion.
   const minutesName = t("minutesName");
@@ -545,7 +550,7 @@ function PropertyForm({ title, submitLabel, initial, types = PROPERTY_TYPES, onC
     <form className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--wash)]/60 p-4" onSubmit={(event) => void submit(event)}>
       <p className="mb-3 border-b border-[var(--line)] pb-3 text-sm font-light text-[var(--ink)]">{title}</p>
       <fieldset disabled={busy} className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <label><span className="sr-only">{t("propertyNameLabel")}</span><input className={inputClass} value={draft.label} maxLength={80} required placeholder={t("propertyNamePlaceholder")} onChange={(event) => setDraft({ ...draft, label: event.target.value })} /></label>
+        <label><span className="sr-only">{t("propertyNameLabel")}</span><input className={inputClass} value={draft.label} maxLength={80} required ref={nameInput} placeholder={t("propertyNamePlaceholder")} onChange={(event) => setDraft({ ...draft, label: event.target.value })} /></label>
         {types.length > 1 ? <Select ariaLabel={t("propertyTypeLabel")} value={draft.type} onChange={(type) => pickType(type as PropertyType)} options={types.map((type) => ({ value: type, label: t(`type.${type}`) }))} /> : (
           // A type that can't change still says what it is, read-only beside the name.
           <div className={cx(inputClass, "flex cursor-not-allowed select-none items-center !bg-[var(--wash-strong)] !text-[var(--muted)]")} aria-label={t("propertyTypeLabel")} aria-disabled="true">{t(`type.${draft.type}`)}</div>
