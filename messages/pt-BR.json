@@ -2457,7 +2457,7 @@
     "count": "O que contar",
     "sessions": "Sessões",
     "days": "Dias ativos",
-    "consistencyHelp": "Os períodos começam na data inicial do desafio, ou no primeiro check-in. Cada período concluído vale até 100%; sessões extras não compensam um período perdido. O período em andamento aparece separado. Um período final parcial usa a meta inteira ao encerrar. Alterações recalculam todo o histórico.",
+    "consistencyHelp": "Sessões conta cada check-in, então dois no mesmo dia contam 2. Dias ativos conta os dias com check-in, então dois no mesmo dia contam 1.",
     "noGoal": "Sem meta, a consistência mostra dias ou semanas com check-in.",
     "aggregation": "Dentro de cada sessão",
     "bestRecord": "Usar o melhor registro",

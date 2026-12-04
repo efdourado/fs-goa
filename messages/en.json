@@ -2457,7 +2457,7 @@
     "count": "What counts",
     "sessions": "Sessions",
     "days": "Active days",
-    "consistencyHelp": "Periods start on the challenge start date, or the first check-in. Finished periods each count up to 100%; extra sessions cannot cover a missed period. The open period is shown separately. A final partial period counts against the full target when the challenge ends. Changes recalculate the whole history.",
+    "consistencyHelp": "Sessions counts every check-in, so two on the same day count as 2. Active days counts the days with a check-in, so two on the same day count as 1.",
     "noGoal": "Without a goal, consistency shows days or weeks with a check-in.",
     "aggregation": "Within each session",
     "bestRecord": "Use the best record",
