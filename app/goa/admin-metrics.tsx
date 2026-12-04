@@ -176,8 +176,9 @@ export function MetricEditorDialog({ challenge, metric, onSave, onDelete, onCanc
   const [selected, setSelected] = useState<string[]>(metric?.fieldIds ?? (metric?.fieldId ? [metric.fieldId] : fields.filter((field) => field.entryTypeId === initialType).slice(0, 1).map((field) => field.id!)));
   const [combine, setCombine] = useState<"sum" | "average">(metric?.combineOp ?? "average");
   const [group, setGroup] = useState(metric?.groupBy ?? "none");
-  const [minimum, setMinimum] = useState(metric?.minSample ?? 1);
-  const [prior, setPrior] = useState(metric?.bayesPriorWeight ?? 4);
+  // Kept as typed so a box can be emptied while retyping; Save waits until each holds a whole number in range.
+  const [minimum, setMinimum] = useState(String(metric?.minSample ?? 1));
+  const [prior, setPrior] = useState(String(metric?.bayesPriorWeight ?? 4));
   const [during, setDuring] = useState(metric?.visibleDuring !== false);
   const [results, setResults] = useState(metric?.visibleInResults !== false);
   const [isRating, setIsRating] = useState(metric?.isRating ?? false);
@@ -196,17 +197,19 @@ export function MetricEditorDialog({ challenge, metric, onSave, onDelete, onCanc
   const canScope = ["sum", "average", "median", "min", "max", "count"].includes(operation) && ["none", "participant", "checkpoint"].includes(activeGroup);
   const canRate = ["average", "bayesian_average"].includes(operation) && selected.length > 0 && (selected.length === 1 || combine === "average") && selected.every((id) => fields.find((field) => field.id === id)?.type === "rating");
   const operations = metricOperations.filter((op) => (!metricNeedsField(op) || fields.length > 0) && (op !== "surprise" || challenge.entryTypes.some((type) => type.purpose === "expectation")) && (sourceType?.answerScope !== "shared" || !["spread", "consensus", "surprise"].includes(op)));
+  const wholeIn = (text: string, min: number) => text.trim() !== "" && Number.isInteger(Number(text)) && Number(text) >= min && Number(text) <= 10000;
+  const numbersReady = wholeIn(minimum, 1) && (operation !== "bayesian_average" || wholeIn(prior, 0));
   async function save() {
     setBusy(true); setError(null);
     try { await onSave({ label: label.trim(), operation, resultPage: metric?.resultPage !== false, entryTypeId: source,
       ...(needsField ? selected.length > 1 ? { fieldIds: selected, combineOp: combine } : { fieldId: selected[0] } : {}),
-      groupBy: activeGroup, minSample: minimum, bayesPriorWeight: prior, visibleDuring: during, visibleInResults: results,
+      groupBy: activeGroup, minSample: Number(minimum), bayesPriorWeight: wholeIn(prior, 0) ? Number(prior) : metric?.bayesPriorWeight ?? 4, visibleDuring: during, visibleInResults: results,
       isRating: canRate && isRating, countDays: operation === "count" && countDays,
       itemId: canScope && itemId ? itemId : null, cumulative: activeGroup === "checkpoint" && cumulative }); }
     catch (cause) { setError(f.error(cause)); }
     finally { setBusy(false); }
   }
-  return <FormDialog title={t(metric ? "editMetric" : "addMetric")} dirty={touched} busy={busy} error={error} onCancel={onCancel} onSubmit={save} submitDisabled={!label.trim() || (needsField && !selected.length)} onDelete={onDelete ? { body: t("deleteMetricConfirm", { label: metric!.label }), onConfirm: onDelete } : undefined}>
+  return <FormDialog title={t(metric ? "editMetric" : "addMetric")} dirty={touched} busy={busy} error={error} onCancel={onCancel} onSubmit={save} submitDisabled={!label.trim() || (needsField && !selected.length) || !numbersReady} onDelete={onDelete ? { body: t("deleteMetricConfirm", { label: metric!.label }), onConfirm: onDelete } : undefined}>
     <div className="space-y-5">
       <Field label={t("metricNameLabel")}><input className={inputClass} required maxLength={120} value={label} onChange={(event) => change(() => setLabel(event.target.value))} /></Field>
       <Field label={t("metricOperationLabel")}><Select ariaLabel={t("metricOperationLabel")} value={operation} onChange={(value) => change(() => setOperation(value))} options={operations.map((value) => ({ value, label: tm(`operationName.${value}`) }))} /></Field>
@@ -217,8 +220,8 @@ export function MetricEditorDialog({ challenge, metric, onSave, onDelete, onCanc
       {canRate ? <Toggle bare checked={isRating} onChange={(value) => change(() => setIsRating(value))} label={tx("rating")} hint={tx("ratingHint")} /> : null}
       <Disclosure summary={tx("options")}>
         <div className="space-y-4 pb-4">
-          <Field label={t("metricMinSampleLabel")}><input type="number" className={inputClass} min={1} max={10000} required value={minimum} onChange={(event) => change(() => setMinimum(Number(event.target.value)))} /></Field>
-          {operation === "bayesian_average" ? <Field label={tx("prior")}><input type="number" className={inputClass} min={0} max={10000} required value={prior} onChange={(event) => change(() => setPrior(Number(event.target.value)))} /></Field> : null}
+          <Field label={t("metricMinSampleLabel")}><input type="number" className={inputClass} min={1} max={10000} required value={minimum} onChange={(event) => change(() => setMinimum(event.target.value))} /></Field>
+          {operation === "bayesian_average" ? <Field label={tx("prior")}><input type="number" className={inputClass} min={0} max={10000} required value={prior} onChange={(event) => change(() => setPrior(event.target.value))} /></Field> : null}
           {operation === "count" ? <Toggle bare checked={countDays} onChange={(value) => change(() => setCountDays(value))} label={tx("countDays")} /> : null}
           {canScope && challenge.items.length ? <Field label={tx("item")}><Select ariaLabel={tx("item")} value={itemId} onChange={(value) => change(() => setItemId(value))} options={[{ value: "", label: tx("allItems") }, ...challenge.items.map((item) => ({ value: item.id, label: item.title }))]} /></Field> : null}
           {activeGroup === "checkpoint" ? <Toggle bare checked={cumulative} onChange={(value) => change(() => setCumulative(value))} label={tx("cumulative")} /> : null}
