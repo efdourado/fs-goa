@@ -52,6 +52,41 @@ function storeIndexOpen(open: boolean) {
   indexListeners.forEach((listener) => listener());
 }
 
+// Where someone left each catalogue (library, search, filters, sort, grouping) comes back when they return to it.
+// The screen only draws after the client bootstrap, so reading it straight into the first state is safe.
+type CatalogView = {
+  kind: string | null;
+  query: string;
+  propertyFilter: { propertyKey: string; values: string[] } | null;
+  unusedOnly: boolean;
+  sort: Sort;
+  groupBy: string;
+  openFacets: string[];
+};
+const viewKey = (scopeId: string) => `goa.catalog.view.${scopeId}`;
+function readView(scopeId: string): Partial<CatalogView> {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(viewKey(scopeId)) ?? "null");
+    if (!parsed || typeof parsed !== "object") return {};
+    const view = parsed as Record<string, unknown>;
+    const filter = view.propertyFilter as CatalogView["propertyFilter"] | undefined;
+    return {
+      kind: typeof view.kind === "string" ? view.kind : null,
+      query: typeof view.query === "string" ? view.query : "",
+      propertyFilter: filter && typeof filter.propertyKey === "string" && Array.isArray(filter.values)
+        ? { propertyKey: filter.propertyKey, values: filter.values.filter((value): value is string => typeof value === "string") }
+        : null,
+      unusedOnly: view.unusedOnly === true,
+      sort: view.sort === "title" || view.sort === "date" ? view.sort : "recent",
+      groupBy: typeof view.groupBy === "string" ? view.groupBy : "none",
+      openFacets: Array.isArray(view.openFacets) ? view.openFacets.filter((key): key is string => typeof key === "string") : [],
+    };
+  } catch { return {}; }
+}
+function storeView(scopeId: string, view: CatalogView) {
+  try { window.localStorage.setItem(viewKey(scopeId), JSON.stringify(view)); } catch { /* private mode: the view just isn't remembered */ }
+}
+
 /** The quiet pill every control on the toolbar shares; `on` gives it a wash once it narrows the list. */
 const chipClass = (on = false) => cx(
   "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] sm:px-3.5 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25",
@@ -136,29 +171,34 @@ export function CatalogWorkspaceScreen({
   const [items, setItems] = useState<CatalogItem[] | null>(null);
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [itemsNonce, setItemsNonce] = useState(0);
-  const [activeKind, setActiveKind] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [propertyFilter, setPropertyFilter] = useState<{ propertyKey: string; values: string[] } | null>(null);
+  const scopeId = scope === "personal" ? "personal" : scope.groupId;
+  const [saved] = useState(() => readView(scopeId));
+  const [activeKind, setActiveKind] = useState<string | null>(saved.kind ?? null);
+  const [query, setQuery] = useState(saved.query ?? "");
+  const [propertyFilter, setPropertyFilter] = useState<{ propertyKey: string; values: string[] } | null>(saved.propertyFilter ?? null);
   const [shown, setShown] = useState(INITIAL_ITEMS);
-  const [openFacets, setOpenFacets] = useState<string[]>([]);
+  const [openFacets, setOpenFacets] = useState<string[]>(saved.openFacets ?? []);
   const indexOpen = useSyncExternalStore(subscribeIndex, readIndexOpen, () => true);
   const toggleIndex = () => storeIndexOpen(!indexOpen);
   // On a phone the index lives in two sheets: the library switcher and the filters.
   const [sheet, setSheet] = useState<"libraries" | "filters" | null>(null);
-  const [sort, setSort] = useState<Sort>("recent");
-  const [groupBy, setGroupBy] = useState("none");
+  const [sort, setSort] = useState<Sort>(saved.sort ?? "recent");
+  const [groupBy, setGroupBy] = useState(saved.groupBy ?? "none");
   const [dialog, setDialog] = useState<"add" | "new" | "properties" | null>(null);
   // The library the settings dialog is about — not always the one on screen.
   const [editingItem, setEditingItem] = useState<CatalogItem | null>(null);
   const [dialogKind, setDialogKind] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Tidying up: show only what no challenge holds, tick items, remove them together.
-  const [unusedOnly, setUnusedOnly] = useState(false);
+  const [unusedOnly, setUnusedOnly] = useState(saved.unusedOnly ?? false);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<Id>>(new Set());
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const csrf = useCsrf();
-  const scopeId = scope === "personal" ? "personal" : scope.groupId;
+
+  useEffect(() => {
+    storeView(scopeId, { kind: activeKind, query, propertyFilter, unusedOnly, sort, groupBy, openFacets });
+  }, [scopeId, activeKind, query, propertyFilter, unusedOnly, sort, groupBy, openFacets]);
 
   useEffect(() => {
     const controller = new AbortController();
