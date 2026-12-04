@@ -38,6 +38,8 @@ export function AdminMetrics({ challenge, entries, onSaveSettings, onSaveMetric,
   const [performanceOpen, setPerformanceOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Goal boxes someone emptied (or typed out of range) and hasn't finished: Save waits for them.
+  const [unfinished, setUnfinished] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const { input, story } = useChallengeStory({ ...challenge, trackingSettings: settings }, entries);
@@ -127,11 +129,16 @@ export function AdminMetrics({ challenge, entries, onSaveSettings, onSaveMetric,
           </ol>
           {!closed ? <AddRow label={ta("addMetric")} ariaLabel={ta("addMetric")} onClick={() => setEditing("new")} /> : null}
         </section>
-        <fieldset disabled={closed} className="min-w-0 divide-y divide-[var(--line)] border-[var(--line)] empty:hidden [&:not(:empty)]:border-t"><ProgressSettings challenge={challenge} entries={entries} value={settings} onChange={setSettings} showPerformance={false} inBox /></fieldset>
+        <fieldset disabled={closed} className="min-w-0 divide-y divide-[var(--line)] border-[var(--line)] empty:hidden [&:not(:empty)]:border-t"><ProgressSettings challenge={challenge} entries={entries} value={settings} onChange={setSettings} onValidity={(field, valid) => setUnfinished((current) => {
+          if (valid === !current.has(field)) return current;
+          const next = new Set(current);
+          if (valid) next.delete(field); else next.add(field);
+          return next;
+        })} showPerformance={false} inBox /></fieldset>
       </fieldset>
       {closed ? null : (
         <div className="sticky bottom-0 z-10 rounded-b-[19px] border-t border-[var(--line)] bg-[var(--canvas)] px-5 py-3 sm:px-6">
-          <Button type="submit" className="w-full px-6" disabled={!dirty || busy}>{busy ? tc("saving") : tc("save")}</Button>
+          <Button type="submit" className="w-full px-6" disabled={!dirty || busy || unfinished.size > 0}>{busy ? tc("saving") : tc("save")}</Button>
         </div>
       )}
     </form>

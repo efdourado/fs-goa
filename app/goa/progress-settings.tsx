@@ -12,18 +12,23 @@ import { BoxSection, Disclosure, Field, inputClass, Select, Toggle } from "./ui"
  * within range reaches the goal, so the live preview never runs on a half-typed 0. Leaving it empty puts the
  * last good number back.
  */
-function WholeNumberInput({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
+function WholeNumberInput({ value, min, max, onChange, onValidity }: { value: number; min: number; max: number; onChange: (value: number) => void; onValidity?: (valid: boolean) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return <input className={inputClass} type="number" inputMode="numeric" min={min} max={max} required value={draft ?? value}
     onChange={(event) => {
       setDraft(event.target.value);
       const next = Number(event.target.value);
-      if (event.target.value !== "" && Number.isInteger(next) && next >= min && next <= max) onChange(next);
+      const valid = event.target.value !== "" && Number.isInteger(next) && next >= min && next <= max;
+      if (valid) onChange(next);
+      // While the box shows something that can't be saved, the form's Save waits.
+      onValidity?.(valid);
     }}
-    onBlur={() => setDraft(null)} />;
+    onBlur={() => { setDraft(null); onValidity?.(true); }} />;
 }
 
-export function ProgressSettings({ challenge, entries, value, onChange, showPerformance = true, showCheckins = true, performanceBare = false, inBox = false }: {
+export function ProgressSettings({ challenge, entries, value, onChange, onValidity, showPerformance = true, showCheckins = true, performanceBare = false, inBox = false }: {
+  /** Told when a goal box holds something that can't be saved (emptied, out of range), by box. */
+  onValidity?: (field: "target" | "periodDays", valid: boolean) => void;
   showPerformance?: boolean; showCheckins?: boolean; performanceBare?: boolean;
   /** Drawn inside a box that already has its outline (the Results tab's form): its sections lose their own frame. */
   inBox?: boolean;
@@ -78,11 +83,15 @@ export function ProgressSettings({ challenge, entries, value, onChange, showPerf
   return <>
       {showPerformance && fields.length ? performanceBare ? performanceControls : <BoxSection flat={inBox} title={t("performanceTitle")}>{performanceControls}</BoxSection> : null}
       {showCheckins && dated ? <BoxSection flat={inBox} title={t("checkinsTitle")}><div className="space-y-3">
-        <Toggle bare checked={Boolean(goal)} onChange={(enabled) => onChange({ ...value, consistency: enabled ? { target: 4, periodDays: 7, count: "sessions" } : null })} label={t("consistency")} />
+        <Toggle bare checked={Boolean(goal)} onChange={(enabled) => {
+          // The boxes go away with the goal, so a half-typed one can't keep Save waiting.
+          if (!enabled) { onValidity?.("target", true); onValidity?.("periodDays", true); }
+          onChange({ ...value, consistency: enabled ? { target: 4, periodDays: 7, count: "sessions" } : null });
+        }} label={t("consistency")} />
         {goal ? <>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("target")}><WholeNumberInput min={1} max={goal.count === "days" ? goal.periodDays : 1000} value={goal.target} onChange={(target) => onChange({ ...value, consistency: { ...goal, target } })} /></Field>
-            <Field label={t("periodDays")}><WholeNumberInput min={1} max={366} value={goal.periodDays} onChange={(periodDays) => onChange({ ...value, consistency: { ...goal, periodDays } })} /></Field>
+            <Field label={t("target")}><WholeNumberInput min={1} max={goal.count === "days" ? goal.periodDays : 1000} value={goal.target} onChange={(target) => onChange({ ...value, consistency: { ...goal, target } })} onValidity={(valid) => onValidity?.("target", valid)} /></Field>
+            <Field label={t("periodDays")}><WholeNumberInput min={1} max={366} value={goal.periodDays} onChange={(periodDays) => onChange({ ...value, consistency: { ...goal, periodDays } })} onValidity={(valid) => onValidity?.("periodDays", valid)} /></Field>
           </div>
           <Field label={t("count")}><Select ariaLabel={t("count")} value={goal.count} onChange={(count) => onChange({ ...value, consistency: { ...goal, count } })} options={[{ value: "sessions", label: t("sessions") }, { value: "days", label: t("days") }]} /></Field>
           <p className="text-xs text-[var(--muted)]">{t("consistencyHelp")}</p>
