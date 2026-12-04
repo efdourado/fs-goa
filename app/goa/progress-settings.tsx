@@ -1,10 +1,27 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { performancePlans, type ComparisonRule, type ProgressTracking } from "../../lib/progress-tracking";
 import type { ChallengeDetail, Entry } from "./types";
 import { storyFromChallenge, buildStory } from "./story/model";
 import { BoxSection, Disclosure, Field, inputClass, Select, Toggle } from "./ui";
+
+/**
+ * A whole number someone retypes: the box holds whatever is typed (even empty) and only a whole number
+ * within range reaches the goal, so the live preview never runs on a half-typed 0. Leaving it empty puts the
+ * last good number back.
+ */
+function WholeNumberInput({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input className={inputClass} type="number" inputMode="numeric" min={min} max={max} required value={draft ?? value}
+    onChange={(event) => {
+      setDraft(event.target.value);
+      const next = Number(event.target.value);
+      if (event.target.value !== "" && Number.isInteger(next) && next >= min && next <= max) onChange(next);
+    }}
+    onBlur={() => setDraft(null)} />;
+}
 
 export function ProgressSettings({ challenge, entries, value, onChange, showPerformance = true, showCheckins = true, performanceBare = false, inBox = false }: {
   showPerformance?: boolean; showCheckins?: boolean; performanceBare?: boolean;
@@ -64,8 +81,8 @@ export function ProgressSettings({ challenge, entries, value, onChange, showPerf
         <Toggle bare checked={Boolean(goal)} onChange={(enabled) => onChange({ ...value, consistency: enabled ? { target: 4, periodDays: 7, count: "sessions" } : null })} label={t("consistency")} />
         {goal ? <>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("target")}><input className={inputClass} type="number" min={1} max={goal.count === "days" ? goal.periodDays : 1000} required value={goal.target} onChange={(event) => onChange({ ...value, consistency: { ...goal, target: Number(event.target.value) } })} /></Field>
-            <Field label={t("periodDays")}><input className={inputClass} type="number" min={1} max={366} required value={goal.periodDays} onChange={(event) => onChange({ ...value, consistency: { ...goal, periodDays: Number(event.target.value) } })} /></Field>
+            <Field label={t("target")}><WholeNumberInput min={1} max={goal.count === "days" ? goal.periodDays : 1000} value={goal.target} onChange={(target) => onChange({ ...value, consistency: { ...goal, target } })} /></Field>
+            <Field label={t("periodDays")}><WholeNumberInput min={1} max={366} value={goal.periodDays} onChange={(periodDays) => onChange({ ...value, consistency: { ...goal, periodDays } })} /></Field>
           </div>
           <Field label={t("count")}><Select ariaLabel={t("count")} value={goal.count} onChange={(count) => onChange({ ...value, consistency: { ...goal, count } })} options={[{ value: "sessions", label: t("sessions") }, { value: "days", label: t("days") }]} /></Field>
           <p className="text-xs text-[var(--muted)]">{t("consistencyHelp")}</p>
