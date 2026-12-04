@@ -1107,7 +1107,7 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
                     <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--wash-strong)" strokeWidth="2.6" />
                     <circle cx="18" cy="18" r="15.9" fill="none" stroke={personTone(ids, lane.person.id)} strokeWidth="2.6" strokeDasharray={`${lane.consistency ?? 0} 100`} strokeLinecap="round" />
                   </svg>
-                  <span className="text-xl font-light tabular-nums">{lane.consistency === null ? "—" : `${lane.consistency}%`}</span>
+                  <span className="text-xl font-light tabular-nums">{lane.consistency === null ? null : `${lane.consistency}%`}</span>
                 </span>
                 <div className="text-sm">{lane.goalProgress ? <>
                   <p>{t(input.consistencyGoal?.count === "days" ? "consistency.goalDays" : "consistency.goal", { target: lane.goalProgress.target, days: lane.goalProgress.periodDays })}</p>
@@ -1153,7 +1153,7 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
                       <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--wash-strong)" strokeWidth="3" />
                       <circle cx="18" cy="18" r="15.9" fill="none" stroke={personTone(ids, lane.person.id)} strokeWidth="3" strokeDasharray={`${lane.consistency ?? 0} 100`} strokeLinecap="round" />
                     </svg>
-                    <span className="text-xs font-medium tabular-nums">{lane.consistency === null ? "—" : `${lane.consistency}%`}</span>
+                    <span className="text-xs font-medium tabular-nums">{lane.consistency === null ? null : `${lane.consistency}%`}</span>
                   </span>
                   <span className="text-xs">{firstName(lane.person.name)}</span>
                   {lane.goalProgress?.current != null ? <span className="text-xs text-[var(--muted)]">{t("consistency.current", { count: lane.goalProgress.current, target: lane.goalProgress.target })}</span> : null}
