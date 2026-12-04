@@ -2234,8 +2234,9 @@
       "titleWeek": "{name} showed up in {value}% of the weeks",
       "noteWeek": "Share of weeks with at least one check-in.",
       "goal": "Goal: {target} sessions every {days} days.",
-      "current": "Current period: {count} of {target}.",
-      "completed": "Percentage across {count} finished periods.",
+      "current": "This period: {count} of {target}.",
+      "currentMet": "This period: {count} of {target}, done.",
+      "completed": "Met in {met} of {count, plural, one {# period} other {# periods}}.",
       "titleGoal": "{name}: {value}% of the goal",
       "goalDays": "Goal: {target} active days every {days} days."
     },

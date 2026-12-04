@@ -2234,8 +2234,9 @@
       "titleWeek": "{name} apareceu em {value}% das semanas",
       "noteWeek": "Parte das semanas com pelo menos um registro.",
       "goal": "Meta: {target} sessões a cada {days} dias.",
-      "current": "Período atual: {count} de {target}.",
-      "completed": "Percentual de {count} períodos concluídos.",
+      "current": "Este período: {count} de {target}.",
+      "currentMet": "Este período: {count} de {target}, cumprido.",
+      "completed": "Cumprida em {met} de {count, plural, one {# período} other {# períodos}}.",
       "titleGoal": "{name}: {value}% da meta",
       "goalDays": "Meta: {target} dias ativos a cada {days} dias."
     },

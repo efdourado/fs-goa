@@ -119,20 +119,47 @@ export function progressChange(first: number, current: number, rule?: Comparison
 }
 
 const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000);
-/** Full periods contribute capped attainment. The open period has its own counter, never an early failure. */
-export function consistencyProgress(days: string[], from: string, to: string, goal: NonNullable<ProgressTracking["consistency"]>, closed: boolean) {
+/**
+ * Each period scores up to its target. A finished period counts whether met or not; the open one counts only
+ * once it is met (it can't be undone), never as an early failure. A last period cut short by the challenge's end
+ * asks only its share of the target. A period length or target below one (a field being retyped) can't loop.
+ */
+export function consistencyProgress(days: string[], from: string, to: string, goal: NonNullable<ProgressTracking["consistency"]>, closed: boolean, endsOn?: string | null) {
+  const periodDays = Math.max(1, Math.floor(goal.periodDays) || 1);
+  const target = Math.max(1, Math.floor(goal.target) || 1);
   const start = dayNumber(from);
   const end = dayNumber(to);
-  const currentIndex = Math.floor((end - start) / goal.periodDays);
+  // Where the last period is cut short: the day it closed, else the planned end date.
+  const last = closed ? end : endsOn ? dayNumber(endsOn) : Infinity;
+  const currentIndex = Math.max(0, Math.floor((end - start) / periodDays));
   const counts = new Map<number, number>();
   for (const day of goal.count === "days" ? [...new Set(days)] : days) {
-    const index = Math.floor((dayNumber(day) - start) / goal.periodDays);
+    const index = Math.floor((dayNumber(day) - start) / periodDays);
     if (index >= 0 && dayNumber(day) <= end) counts.set(index, (counts.get(index) ?? 0) + 1);
   }
+  const targetOf = (index: number) => {
+    const first = start + index * periodDays;
+    const length = Math.max(1, Math.min(first + periodDays - 1, last) - first + 1);
+    if (length >= periodDays) return target;
+    const share = Math.max(1, Math.ceil(target * length / periodDays));
+    return goal.count === "days" ? Math.min(share, length) : share;
+  };
   // An end date includes its final day. A partial final period is settled when the challenge ends.
   const completed = closed ? currentIndex + 1 : currentIndex;
   let attained = 0;
-  for (let i = 0; i < completed; i++) attained += Math.min(goal.target, counts.get(i) ?? 0);
-  return { value: completed ? Math.round(100 * attained / (completed * goal.target)) : null,
-    current: closed ? null : counts.get(currentIndex) ?? 0, target: goal.target, periodDays: goal.periodDays, completed };
+  let asked = 0;
+  let met = 0;
+  for (let i = 0; i < completed; i++) {
+    const wanted = targetOf(i);
+    const got = Math.min(wanted, counts.get(i) ?? 0);
+    attained += got;
+    asked += wanted;
+    if (got >= wanted) met += 1;
+  }
+  const current = closed ? null : counts.get(currentIndex) ?? 0;
+  const currentTarget = closed ? null : targetOf(currentIndex);
+  const currentMet = current !== null && currentTarget !== null && current >= currentTarget;
+  if (currentMet) { attained += currentTarget; asked += currentTarget; }
+  return { value: asked ? Math.round(100 * attained / asked) : null,
+    current, currentTarget, currentMet, target, periodDays, completed, met };
 }

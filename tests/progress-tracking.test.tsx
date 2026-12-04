@@ -72,9 +72,38 @@ test("four-per-week goals cap each period and leave the current period open", ()
 test("custom ten-day goals and final partial periods use the saved definition", () => {
   const goal = { target: 3, periodDays: 10, count: "days" as const };
   const progress = consistencyProgress(["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-11"], "2026-09-01", "2026-09-11", goal, true);
-  assert.equal(progress.value, 67);
+  assert.equal(progress.value, 100, "the one-day final period asks only its share: 1 of 1");
   assert.equal(progress.current, null);
   assert.equal(progress.completed, 2);
+  assert.equal(progress.met, 2);
+});
+
+test("an open period counts as soon as its goal is met, never before", () => {
+  const goal = { target: 4, periodDays: 7, count: "days" as const };
+  const met = consistencyProgress(["2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04"], "2026-09-01", "2026-09-04", goal, false);
+  assert.equal(met.value, 100);
+  assert.equal(met.currentMet, true);
+  assert.equal(met.completed, 0);
+  const notYet = consistencyProgress(["2026-09-01", "2026-09-02"], "2026-09-01", "2026-09-04", goal, false);
+  assert.equal(notYet.value, null, "half-way through, nobody is behind yet");
+  assert.equal(notYet.currentMet, false);
+});
+
+test("four days every four: a missed day costs the finished period only", () => {
+  const goal = { target: 4, periodDays: 4, count: "days" as const };
+  const days = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-03"];
+  const progress = consistencyProgress(days, "2026-11-29", "2026-12-04", goal, false, "2026-12-04");
+  assert.equal(progress.value, 75);
+  assert.equal(progress.current, 1);
+  assert.equal(progress.currentTarget, 2, "only two days of the challenge are left in this period");
+  assert.equal(progress.met, 0);
+});
+
+test("a retyped goal of zero or nothing never hangs", () => {
+  for (const goal of [{ target: 4, periodDays: 0 }, { target: 0, periodDays: 7 }, { target: Number.NaN, periodDays: Number.NaN }]) {
+    const progress = consistencyProgress(["2026-09-01"], "2026-09-01", "2026-09-20", { ...goal, count: "sessions" }, false);
+    assert.ok(progress.value === null || Number.isFinite(progress.value));
+  }
 });
 
 test("tracking settings reject invalid goals, duplicate factors, and incomplete formulas", () => {

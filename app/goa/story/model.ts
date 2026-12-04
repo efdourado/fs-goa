@@ -502,7 +502,7 @@ function buildDated(input: StoryInput): DatedStory | null {
     const weeksLogged = new Set(logged.map((row) => weekIndex(row.day))).size;
     const valued = logged.filter((row): row is { day: string; value: number } => row.value !== null);
     const goalProgress = input.consistencyGoal ? consistencyProgress(
-      days.filter((row) => row.personId === person.id).map((row) => row.day), from, to, input.consistencyGoal, Boolean(input.ended),
+      days.filter((row) => row.personId === person.id).map((row) => row.day), from, to, input.consistencyGoal, Boolean(input.ended), input.endsOn,
     ) : undefined;
     return {
       person,

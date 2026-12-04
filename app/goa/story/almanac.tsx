@@ -1111,8 +1111,8 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
                 </span>
                 <div className="text-sm">{lane.goalProgress ? <>
                   <p>{t(input.consistencyGoal?.count === "days" ? "consistency.goalDays" : "consistency.goal", { target: lane.goalProgress.target, days: lane.goalProgress.periodDays })}</p>
-                  {lane.goalProgress.current !== null ? <p>{t("consistency.current", { count: lane.goalProgress.current, target: lane.goalProgress.target })}</p> : null}
-                  <p className="mt-1 text-xs text-[var(--muted)]">{t("consistency.completed", { count: lane.goalProgress.completed })}</p>
+                  {lane.goalProgress.current !== null ? <p>{t(lane.goalProgress.currentMet ? "consistency.currentMet" : "consistency.current", { count: lane.goalProgress.current, target: lane.goalProgress.currentTarget ?? lane.goalProgress.target })}</p> : null}
+                  {lane.goalProgress.completed || lane.goalProgress.currentMet ? <p className="mt-1 text-xs text-[var(--muted)]">{t("consistency.completed", { met: lane.goalProgress.met + (lane.goalProgress.currentMet ? 1 : 0), count: lane.goalProgress.completed + (lane.goalProgress.currentMet ? 1 : 0) })}</p> : null}
                 </> : <p>{wk ? t("soloDays.consistencyWeek", { value: nf.number(lane.perWeek ?? 0) }) : t("soloDays.consistency", { days: lane.days.length, total: s.totals.days })}</p>}</div>
               </div>
             </Block>
@@ -1156,7 +1156,7 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
                     <span className="text-xs font-medium tabular-nums">{lane.consistency === null ? null : `${lane.consistency}%`}</span>
                   </span>
                   <span className="text-xs">{firstName(lane.person.name)}</span>
-                  {lane.goalProgress?.current != null ? <span className="text-xs text-[var(--muted)]">{t("consistency.current", { count: lane.goalProgress.current, target: lane.goalProgress.target })}</span> : null}
+                  {lane.goalProgress?.current != null ? <span className="text-xs text-[var(--muted)]">{t(lane.goalProgress.currentMet ? "consistency.currentMet" : "consistency.current", { count: lane.goalProgress.current, target: lane.goalProgress.currentTarget ?? lane.goalProgress.target })}</span> : null}
                 </div>
               ))}
             </div>
