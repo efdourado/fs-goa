@@ -20,7 +20,7 @@ import {
 } from "../libraries";
 import { editableProperties, useLibraryProperties, useNativePropertyName, valueFromItem } from "../property-inputs";
 import type { CatalogItem, CatalogLibrary, Id, LibraryProperty, Member } from "../types";
-import { BackButton, Button, CheckCircle, cx, FaceEmptyState, ListMoreButton, SwitchIcon, Select, SlidersIcon, StatusMessage } from "../ui";
+import { BackButton, Button, CheckCircle, cx, FaceEmptyState, ListMoreButton, SwitchIcon, SlidersIcon, StatusMessage } from "../ui";
 
 type Sort = "recent" | "title" | "date";
 
@@ -92,16 +92,6 @@ const chipClass = (on = false) => cx(
   "inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] sm:px-3.5 transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25",
   on ? "border-transparent bg-[var(--wash)] text-[var(--ink)] hover:bg-[var(--wash-strong)]" : "border-[var(--line)] text-[var(--ink)] hover:border-[var(--muted)]",
 );
-
-/** Sort by: a pill with its name (a phone keeps just the picker) and our picker. */
-function CompactSelect<T extends string>({ label, value, onChange, options, className }: { label: string; value: T; onChange: (value: T) => void; options: Array<{ value: T; label: string }>; className?: string }) {
-  return (
-    <div className={cx(className, "inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-full border border-[var(--line)] pl-3 pr-2 sm:pl-3.5 sm:pr-2.5 text-[13px] transition duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] hover:border-[var(--muted)] focus-within:border-[var(--field-focus)] focus-within:shadow-[0_0_0_2px_var(--field-halo)]")}>
-      <span className="hidden flex-none text-xs text-[var(--muted)] sm:inline">{label}</span>
-      <Select look="bare" ariaLabel={label} value={value} onChange={onChange} options={options} className="flex-1 text-[var(--ink)]" />
-    </div>
-  );
-}
 
 /**
  * One line of the index: a library (a dot marks the open one) or a filter (a round check, ticked when on),
@@ -448,6 +438,12 @@ export function CatalogWorkspaceScreen({
       {canManage && unusedCount > 0 ? (
         <IndexRow box label={t("unusedOnly")} count={unusedCount} on={onlyUnused} onClick={() => { const next = !onlyUnused; setUnusedOnly(next); if (next) setSelecting(true); }} />
       ) : null}
+      {scoped.length ? (
+        <div>
+          <p className={facetHeading}>{t("sortLabel")}</p>
+          {sortOptions.map((option) => <IndexRow key={option.value} label={option.label} on={activeSort === option.value} onClick={() => setSort(option.value)} />)}
+        </div>
+      ) : null}
       <div>
         <p className={facetHeading}>{t("groupByLabel")}</p>
         {groupOptions.map((option) => <IndexRow key={option.value} label={option.label} on={activeGroupBy === option.value} onClick={() => setGroupBy(option.value)} />)}
@@ -546,10 +542,8 @@ export function CatalogWorkspaceScreen({
                 {activeChips.length ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--main)]" /> : null}
               </StateButton>
               </div>
-              {/* Sort and Select are left off phones for now. */}
+              {/* Select is left off phones for now; sorting lives in the index (the filters sheet on a phone). */}
               <div className="flex flex-1 items-center justify-end gap-2 max-sm:hidden sm:flex-none">
-
-                {scoped.length ? <CompactSelect<Sort> className="max-sm:hidden" label={t("sortLabel")} value={activeSort} onChange={setSort} options={sortOptions} /> : null}
                 {canManage && scoped.length ? (
                   <StateButton type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={cx(chipClass(selecting), "max-sm:hidden")}>
                     {selecting ? t("doneSelecting") : t("select")}
