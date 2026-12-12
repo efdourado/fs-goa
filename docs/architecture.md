@@ -185,7 +185,7 @@ uma vez, a pessoa escolhe a senha (o admin nunca vê nem define) e sai de todos
 os aparelhos. Nunca para a própria conta nem para outro admin. É uma troca
 aceita: quem emite o link poderia abri-lo, por isso cada link, uso e
 cancelamento, assim como desativar, dar ou tirar admin e encerrar sessões, fica
-em `admin_actions`, que o painel não apaga.
+em `admin_actions`, que o painel não apaga (nem mostra, por enquanto: o Sistema só conta as exclusões por tipo).
 
 ### Fora de escopo
 

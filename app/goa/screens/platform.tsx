@@ -71,8 +71,7 @@ interface FeedbackItem {
 interface SystemInfo {
   databaseBytes: number;
   tables: Array<{ name: string; bytes: number }>;
-  adminActions: Array<{ id: string; action: string; createdAt: string; actor: string | null; target: string | null }>;
-  deletions: Array<{ id: string; action: string; entityKind: string; createdAt: string; actor: string | null }>;
+  deletionsByKind: Array<{ kind: string; count: number }>;
 }
 
 /** Neon's free plan: the line the database bar is drawn against. */
@@ -87,10 +86,11 @@ const SECTIONS: Array<{ id: PlatformSection; label: string }> = [
   { id: "system", label: "Sistema" },
 ];
 
-const panel = "rounded-[20px] border border-[var(--line)] bg-[var(--paper)]";
 const muted = "text-[var(--muted)]";
 const h2 = "text-[17px] font-medium tracking-tight";
 /** The one filter drop-down under a section title (People, Feedback): a pill as tall as the search box. */
+const filterSelect = "h-9 w-48";
+
 /** ‹ n de m › under a paged list (People, Feedback); hidden when everything fits on one page. */
 function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
   if (pages <= 1) return null;
@@ -103,8 +103,6 @@ function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (
     </nav>
   );
 }
-
-const filterSelect = "h-9 w-48";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -170,12 +168,12 @@ function StateDot({ state }: { state: PersonState }) {
       <span className="sr-only">{dot.label}</span>
     </span>
   );
+}
+
 /**
  * Impact chips are loud on purpose: a solid colour with white text, the same in light and dark (the dark theme's
  * own red and amber are pale, and white would vanish on them), so "Bloqueou" jumps out of a long list.
  */
-}
-
 const IMPACT: Record<string, { label: string; tone: string; order: number }> = {
   blocked: { label: "Bloqueou", tone: "bg-[#a13c37] text-white", order: 0 },
   effort: { label: "Deu trabalho", tone: "bg-[#805618] text-white", order: 1 },
@@ -183,24 +181,13 @@ const IMPACT: Record<string, { label: string; tone: string; order: number }> = {
   idea: { label: "Ideia", tone: "bg-[#20735e] text-white", order: 3 },
 };
 
-const ACTION_LABEL: Record<string, string> = {
-  "password_link.created": "Gerou link de nova senha",
-  "password_link.cancelled": "Cancelou o link de nova senha",
-  "password_link.used": "Usou o link e trocou a senha",
-  "account.disabled": "Desativou a conta",
-  "account.enabled": "Reativou a conta",
-  "admin.granted": "Deu acesso de administração",
-  "admin.revoked": "Tirou o acesso de administração",
-  "sessions.revoked": "Encerrou as sessões",
-};
-
 const DELETION_KIND: Record<string, string> = {
-  account: "Conta excluída pela própria pessoa",
-  group: "Grupo",
-  challenge: "Desafio",
-  entry: "Registro",
-  catalog_item: "Item de biblioteca",
-  catalog_attribute_def: "Propriedade de biblioteca",
+  account: "Contas",
+  group: "Grupos",
+  challenge: "Desafios",
+  entry: "Registros",
+  catalog_item: "Itens de biblioteca",
+  catalog_attribute_def: "Propriedades de biblioteca",
 };
 
 /** The creator's own names for its starting points (`createChallenge.recipes`), kept here as the console is pt-only. */
@@ -784,16 +771,18 @@ function FeedbackSection() {
               })}
             </ul>
           ) : <FaceEmptyState title={counts?.all ? "Nada com esse impacto." : "Nenhum feedback ainda."} />}
+        </section>
+      )}
       {data ? <Pager page={data.page} pages={data.pages} onPage={setPage} /> : null}
       {opened ? (
         <Dialog title={opened.username ? `@${opened.username}` : "Sem conta"} onClose={() => setOpened(null)}>
           <FeedbackReading item={opened} />
         </Dialog>
       ) : null}
-        </section>
-      )}
     </>
   );
+}
+
 const IMPACT_ORDER = ["blocked", "effort", "minor", "idea"] as const;
 
 /** One answered question of the read-only form: the question as the person saw it, then what they said. */
@@ -860,8 +849,6 @@ function FeedbackReading({ item }: { item: FeedbackItem }) {
   );
 }
 
-}
-
 function UsageSection({ query, controls }: { query: string; controls: ReactNode }) {
   const { data, error } = useLoad<Insights>(`/api/admin/insights?${query}`);
   const creation = data?.creation;
@@ -895,8 +882,9 @@ function UsageSection({ query, controls }: { query: string; controls: ReactNode 
               ))}
             </ul>
           </section>
-          <div className="grid gap-5 md:grid-cols-3">
-            <section className={cx(panel, "p-5 sm:p-6")}>
+          {/* Like the summary's numbers: open columns split by hairlines, no boxes. */}
+          <div className="grid divide-y divide-[var(--line)] border-y border-[var(--line)] md:grid-cols-3 md:divide-x md:divide-y-0">
+            <section className="py-5 md:px-6 md:first:pl-0 md:last:pr-0">
               <h2 className={h2}>Por tipo</h2>
               {creation.byRecipe.length ? (
                 <ul className="mt-2 divide-y divide-[var(--line)] text-sm">
@@ -906,7 +894,7 @@ function UsageSection({ query, controls }: { query: string; controls: ReactNode 
                 </ul>
               ) : <p className={cx("mt-3 text-sm", muted)}>Nenhum desafio na janela.</p>}
             </section>
-            <section className={cx(panel, "p-5 sm:p-6")}>
+            <section className="py-5 md:px-6 md:first:pl-0 md:last:pr-0">
               <h2 className={h2}>Primeiro registro</h2>
               <p className="mt-3 text-4xl font-light tabular-nums tracking-[-0.04em]">
                 {creation.firstRecord.withFirstRecord}
@@ -916,7 +904,7 @@ function UsageSection({ query, controls }: { query: string; controls: ReactNode 
               <p className="mt-5 text-4xl font-light tabular-nums tracking-[-0.04em]">{hours === null ? "—" : `${hours} h`}</p>
               <p className={cx("mt-1 text-xs", muted)}>mediana entre criar e registrar</p>
             </section>
-            <section className={cx(panel, "p-5 sm:p-6")}>
+            <section className="py-5 md:px-6 md:first:pl-0 md:last:pr-0">
               <h2 className={h2}>Personalização</h2>
               <ul className="mt-2 divide-y divide-[var(--line)] text-sm">
                 {[
@@ -942,13 +930,14 @@ function UsageSection({ query, controls }: { query: string; controls: ReactNode 
 function SystemSection() {
   const { data, error } = useLoad<SystemInfo>("/api/admin/system");
   const share = data ? Math.min(100, (data.databaseBytes / DATABASE_BUDGET_BYTES) * 100) : 0;
+  const box = "rounded-[20px] border border-[var(--line)]";
   return (
     <>
-      <SectionHeading title="Sistema" description="Espaço no banco e o que a administração fez com as contas" />
+      <SectionHeading title="Sistema" />
       <StatusMessage error={error} />
       {!data ? <Loading /> : (
         <div className="space-y-5">
-          <section className={cx(panel, "p-5 sm:p-6")}>
+          <section className={cx(box, "p-5 sm:p-6")}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className={h2}>Banco de dados</h2>
               <span className="text-sm tabular-nums">{formatBytes(data.databaseBytes)} <span className={muted}>de {formatBytes(DATABASE_BUDGET_BYTES)}</span></span>
@@ -961,56 +950,40 @@ function SystemSection() {
             </p>
           </section>
 
-          <section className={cx(panel, "overflow-hidden")}>
-            <div className="px-5 pb-2 pt-5 sm:px-6">
-              <h2 className={h2}>Ações da administração</h2>
-              <p className={cx("mt-0.5 text-sm", muted)}>Tudo o que um admin faz com a conta de alguém fica aqui, e o painel não apaga.</p>
-            </div>
-            {data.adminActions.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[520px] text-sm">
-                  <thead>
-                    <tr className={cx("text-left text-xs", muted)}>
-                      <th scope="col" className="px-5 py-2.5 font-normal sm:px-6">Quando</th>
-                      <th scope="col" className="px-3 py-2.5 font-normal">Quem</th>
-                      <th scope="col" className="px-3 py-2.5 font-normal">O quê</th>
-                      <th scope="col" className="px-5 py-2.5 font-normal sm:px-6">Conta</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-                    {data.adminActions.map((row) => (
-                      <tr key={row.id}>
-                        <td className={cx("whitespace-nowrap px-5 py-3 tabular-nums sm:px-6", muted)}>{formatDateTime(row.createdAt)}</td>
-                        <td className="px-3 py-3">{row.actor ? `@${row.actor}` : "conta apagada"}</td>
-                        <td className="px-3 py-3">{ACTION_LABEL[row.action] ?? row.action}</td>
-                        <td className="px-5 py-3 sm:px-6">{row.target ? `@${row.target}` : <span className={muted}>conta apagada</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p className={cx("px-5 pb-5 text-sm sm:px-6", muted)}>Nenhuma ação ainda.</p>}
-          </section>
-
-          <section className={cx(panel, "overflow-hidden")}>
-            <div className="px-5 pb-2 pt-5 sm:px-6">
-              <h2 className={h2}>Exclusões permanentes</h2>
-              <p className={cx("mt-0.5 text-sm", muted)}>O que foi apagado de vez, sem dizer o quê: só o tipo e quando.</p>
-            </div>
-            {data.deletions.length ? (
-              <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)] text-sm">
-                {data.deletions.map((row) => (
-                  <li key={row.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-3 sm:px-6">
-                    <span className={cx("w-28 flex-none tabular-nums", muted)}>{formatDateTime(row.createdAt)}</span>
-                    <span>{DELETION_KIND[row.entityKind] ?? row.entityKind}</span>
-                    {row.actor ? <span className={cx("ml-auto text-xs", muted)}>@{row.actor}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className={cx("px-5 pb-5 text-sm sm:px-6", muted)}>Nada apagado de vez.</p>}
-          </section>
+          <DeletionBars rows={data.deletionsByKind} />
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * What has been deleted for good, by kind: one bar per kind on a shared baseline, largest first, the name and
+ * the count beside it (bars compare more exactly than pie slices, and the counts are printed, so no hover).
+ * Only counts: never what was deleted, nor who.
+ */
+function DeletionBars({ rows }: { rows: Array<{ kind: string; count: number }> }) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  const largest = Math.max(1, ...rows.map((row) => row.count));
+  return (
+    <section className="rounded-[20px] border border-[var(--line)] p-5 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className={h2}>Exclusões permanentes</h2>
+        <span className={cx("text-sm tabular-nums", muted)}>{total} desde o início</span>
+      </div>
+      {rows.length ? (
+        <ul className="mt-4 space-y-3">
+          {rows.map((row) => (
+            <li key={row.kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[12rem_minmax(0,1fr)_3rem]">
+              <span className="truncate">{DELETION_KIND[row.kind] ?? row.kind}</span>
+              <span className="col-span-2 row-start-2 h-2.5 overflow-hidden rounded-r-[4px] sm:col-span-1 sm:row-start-auto" aria-hidden="true">
+                <span className="block h-full rounded-r-[4px] bg-[var(--main)]" style={{ width: `${Math.max(2, (row.count / largest) * 100)}%` }} />
+              </span>
+              <span className="col-start-2 row-start-1 text-right tabular-nums sm:col-start-auto sm:row-start-auto">{row.count}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className={cx("mt-3 text-sm", muted)}>Nada apagado de vez.</p>}
+    </section>
   );
 }

@@ -283,28 +283,15 @@ export async function adminSystem() {
         ORDER BY pg_total_relation_size(c.oid) DESC
         LIMIT 8`,
     );
-    const actions = await client.query<{ id: string; action: string; created_at: Date; actor: string | null; target: string | null }>(
-      `SELECT a.id, a.action, a.created_at, actor.username AS actor,
-              CASE WHEN target.deleted_at IS NULL THEN target.username END AS target
-         FROM admin_actions a
-         LEFT JOIN users actor ON actor.id = a.actor_user_id
-         LEFT JOIN users target ON target.id = a.target_user_id
-        ORDER BY a.created_at DESC LIMIT 100`,
-    );
-    const deletions = await client.query<{ id: string; action: string; entity_kind: string; created_at: Date; actor: string | null }>(
-      `SELECT s.id, s.action, s.entity_kind, s.created_at, u.username AS actor
-         FROM system_audit_events s LEFT JOIN users u ON u.id = s.actor_user_id
-        ORDER BY s.created_at DESC LIMIT 50`,
+    // What has been deleted for good, counted by kind since the start: no names, no ids, no dates.
+    const deletions = await client.query<{ kind: string; count: number }>(
+      `SELECT entity_kind AS kind, count(*)::int AS count FROM system_audit_events
+        GROUP BY entity_kind ORDER BY count(*) DESC, entity_kind`,
     );
     return {
       databaseBytes: Number(size.bytes),
       tables: tables.rows.map((table) => ({ name: table.name, bytes: Number(table.bytes) })),
-      adminActions: actions.rows.map((row) => ({
-        id: row.id, action: row.action, createdAt: row.created_at.toISOString(), actor: row.actor, target: row.target,
-      })),
-      deletions: deletions.rows.map((row) => ({
-        id: row.id, action: row.action, entityKind: row.entity_kind, createdAt: row.created_at.toISOString(), actor: row.actor,
-      })),
+      deletionsByKind: deletions.rows,
     };
   });
 }

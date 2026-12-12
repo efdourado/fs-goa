@@ -1658,14 +1658,13 @@ test("área de administração: acesso, painel agregado e contas (sem lixeira gl
   assert.equal(older.counts.all, 31, "a busca acha contas fora das 600 mais recentes");
   await adminPool.query("DELETE FROM users WHERE username LIKE 'novo\\_lote\\_%'");
 
-  // Every action on someone's account lands in the console's log, by username.
-  const log = (await call("GET", "/api/admin/system", { session: adminSession })).body as {
-    adminActions: Array<{ action: string; actor: string | null; target: string | null }>;
-  };
-  assert.ok(
-    log.adminActions.some((row) => row.action === "account.disabled" && row.actor === "plataforma_admin" && row.target === "membro_comum_admin"),
-    "desativar fica registrado",
+  // Every action on someone's account is logged (who, to whom, what), even with the console not showing it.
+  const logged = await adminPool.query(
+    `SELECT 1 FROM admin_actions a JOIN users actor ON actor.id = a.actor_user_id JOIN users target ON target.id = a.target_user_id
+      WHERE a.action = 'account.disabled' AND actor.username = 'plataforma_admin' AND target.username = 'membro_comum_admin'`,
   );
+  assert.equal(logged.rowCount, 1, "desativar fica registrado");
+  assert.equal(Object.hasOwn((await call("GET", "/api/admin/system", { session: adminSession })).body as object, "adminActions"), false);
 });
 
 test("e-mail, login por e-mail e edição de conta", async () => {
@@ -7037,9 +7036,10 @@ test("E: link de nova senha emitido pelo /admin: uso único, 1 hora, registrado"
   const cancelled = await call("POST", "/api/admin/users/reset-link/cancel", { session: adminSession, body: { userId } });
   assert.equal((cancelled.body as { cancelled: boolean }).cancelled, true);
 
-  // Each step is in the console's log.
-  const log = (await call("GET", "/api/admin/system", { session: adminSession })).body as { adminActions: Array<{ action: string; target: string | null }> };
-  const actions = log.adminActions.filter((row) => row.target === "e_usuario_reset").map((row) => row.action);
+  // Each step is in the log.
+  const actions = (await adminPool.query<{ action: string }>(
+    "SELECT a.action FROM admin_actions a JOIN users target ON target.id = a.target_user_id WHERE target.username = 'e_usuario_reset'",
+  )).rows.map((row) => row.action);
   for (const action of ["password_link.created", "password_link.used", "password_link.cancelled"]) {
     assert.ok(actions.includes(action), `${action} registrado`);
   }
