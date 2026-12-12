@@ -208,6 +208,7 @@
       "invalid_username": "Use 3 to 32 lowercase letters, numbers, dot, hyphen, or underscore.",
       "invalid_current_password": "Wrong password.",
       "login_limited": "Too many attempts. Wait 15 minutes.",
+      "feedback_too_short": "Tell us a bit more: where you were and what you were trying to do.",
       "invalid_reset_link": "This link no longer works. Ask whoever sent it for a new one.",
       "invalid_password": "The new password needs at least 10 characters.",
       "invite_not_found": "This link doesn't lead anywhere.",
@@ -1521,7 +1522,6 @@
       "minor": "Minor annoyance",
       "idea": "Just an idea for later"
     },
-    "impactRequired": "Choose the impact.",
     "q7": "What change would bring you back more often or make you recommend Goa?",
     "sending": "Sending…",
     "send": "Send",

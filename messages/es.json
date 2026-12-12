@@ -208,6 +208,7 @@
       "invalid_username": "Usa de 3 a 32 letras minúsculas, números, punto, guion o guion bajo.",
       "invalid_current_password": "Contraseña incorrecta.",
       "login_limited": "Demasiados intentos. Espera 15 minutos.",
+      "feedback_too_short": "Cuéntanos un poco más: dónde estabas y qué intentabas hacer.",
       "invalid_reset_link": "Este enlace ya no sirve. Pide uno nuevo a quien te lo envió.",
       "invalid_password": "La nueva contraseña necesita al menos 10 caracteres.",
       "invite_not_found": "Este enlace no lleva a ninguna parte.",
@@ -1526,7 +1527,6 @@
       "minor": "Molestia pequeña",
       "idea": "Solo una idea para el futuro"
     },
-    "impactRequired": "Elige el impacto.",
     "q7": "¿Qué cambio te haría volver más veces o recomendar Goa?",
     "sending": "Enviando…",
     "send": "Enviar",

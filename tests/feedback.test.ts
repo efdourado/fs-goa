@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { submitFeedback } from "../lib/feedback";
+import { submitFeedback, usefulFeedbackText } from "../lib/feedback";
 import { ApiError } from "../lib/http";
 
 const context = { appVersion: null };
@@ -36,4 +36,12 @@ test("feedback rejeita facilidade fora de 1..5", async () => {
 test("feedback rejeita textos longos demais", async () => {
   assert.equal((await rejectionCode({ ...valid, friction: "x".repeat(4001) })).status, 400);
   assert.equal((await rejectionCode({ ...valid, wish: "x".repeat(4001) })).status, 400);
+});
+
+test("feedback recusa respostas obrigatórias sem conteúdo", async () => {
+  assert.deepEqual(await rejectionCode({ ...valid, goal: "....." }), { status: 400, code: "feedback_too_short" });
+  assert.deepEqual(await rejectionCode({ ...valid, goal: "ok" }), { status: 400, code: "feedback_too_short" });
+  assert.deepEqual(await rejectionCode({ ...valid, area: "?" }), { status: 400, code: "feedback_too_short" });
+  assert.equal(usefulFeedbackText("  Hoje  ", 2), true);
+  assert.equal(usefulFeedbackText("!!!!!!", 5), false);
 });

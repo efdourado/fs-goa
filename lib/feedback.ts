@@ -32,6 +32,15 @@ interface FeedbackContext {
  * session). Never records group/challenge content — only what the person typed
  * plus the neutral context the client attached.
  */
+/**
+ * A required answer counts once it has words in it: at least `min` characters with a letter or digit, so
+ * "...", "?" or a single key mash don't reach the inbox. The form unlocks Send on the same rule.
+ */
+export function usefulFeedbackText(value: string, min: number): boolean {
+  const clean = value.trim();
+  return Array.from(clean).length >= min && /[\p{L}\p{N}]/u.test(clean);
+}
+
 export async function submitFeedback(
   session: SessionContext | null,
   body: Record<string, unknown>,
@@ -39,6 +48,9 @@ export async function submitFeedback(
 ): Promise<{ ok: true }> {
   const area = stringValue(body, "area", { min: 1, max: 400 })!;
   const goal = stringValue(body, "goal", { min: 1, max: 400 })!;
+  if (!usefulFeedbackText(area, 2) || !usefulFeedbackText(goal, 5)) {
+    throw new ApiError(400, "feedback_too_short", "Conte um pouco mais: onde você estava e o que tentava fazer.");
+  }
   const impact = typeof body.impact === "string" ? body.impact : "";
   if (!IMPACTS.has(impact)) throw new ApiError(400, "invalid_impact", "Selecione o impacto.");
 

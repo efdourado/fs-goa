@@ -208,6 +208,7 @@
       "invalid_username": "Use de 3 a 32 letras minúsculas, números, ponto, hífen ou sublinhado.",
       "invalid_current_password": "Senha incorreta.",
       "login_limited": "Muitas tentativas. Aguarde 15 minutos.",
+      "feedback_too_short": "Conte um pouco mais: onde você estava e o que tentava fazer.",
       "invalid_reset_link": "Este link não vale mais. Peça um novo a quem mandou.",
       "invalid_password": "A nova senha precisa ter ao menos 10 caracteres.",
       "invite_not_found": "Este link não leva a lugar nenhum.",
@@ -1521,7 +1522,6 @@
       "minor": "Incômodo pequeno",
       "idea": "Só uma ideia pro futuro"
     },
-    "impactRequired": "Escolha o impacto.",
     "q7": "Que mudança faria você voltar mais vezes ou indicar o Goa?",
     "sending": "Enviando…",
     "send": "Enviar",

@@ -26,7 +26,7 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 | --- | --- |
 | `/` | Início (deslogado: a capa com os modelos em destaque) |
 | `/start` | criação guiada por toques (`?personal=1`, `?group=:id`) |
-| `/sobre` · `/feedback` | Sobre · sugestões |
+| `/sobre` | Sobre; o formulário de sugestões abre num modal (`/feedback` redireciona para `/sobre#feedback`) |
 | `/invites/:token` | convite de grupo ou desafio |
 | `/modelos` · `/modelos/:id` | galeria de modelos · prévia de um |
 | `/personal` · `/personal/trash` | Início · lixeira pessoal |

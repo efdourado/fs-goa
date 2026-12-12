@@ -7,27 +7,41 @@ import { type FormEvent, useState } from "react";
 
 import { apiRequest } from "./api";
 import { useGoaFormat } from "./format";
-import { Button, cardClass, cx, inputClass, labelClass, StatusMessage } from "./ui";
+import { Button, cx, inputClass, labelClass, StatusMessage } from "./ui";
 
 const IMPACTS = ["blocked", "effort", "minor", "idea"] as const;
+
+/** Same rule as the server's `usefulFeedbackText`: enough characters, with a letter or digit among them. */
+function useful(value: string, min: number) {
+  const clean = value.trim();
+  return Array.from(clean).length >= min && /[\p{L}\p{N}]/u.test(clean);
+}
+
+/** A chosen pill reads in ink (light on dark, dark on light), never in the accent. */
+const chosen = "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]";
+const unchosen = "border-[var(--line)] text-[var(--muted)] hover:border-[var(--control-line)] hover:text-[var(--ink)]";
+
+/** The * after a question that must be answered (the field itself carries `required`). */
+const star = <span className="ml-0.5 text-[var(--danger)]" aria-hidden="true">*</span>;
 
 export function FeedbackForm() {
   const t = useTranslations("feedbackPage");
   const locale = useLocale();
   const f = useGoaFormat();
-  const [succeeded, setSucceeded] = useState<"" | "yes" | "no">("");
+  // Unanswered until tapped; "partly" is an answer but sends null, like no answer.
+  const [succeeded, setSucceeded] = useState<"yes" | "no" | "partly" | null>(null);
   const [ease, setEase] = useState<number | null>(null);
   const [impact, setImpact] = useState<(typeof IMPACTS)[number] | "">("");
+  const [area, setArea] = useState("");
+  const [goal, setGoal] = useState("");
+  const ready = useful(area, 2) && useful(goal, 5) && impact !== "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!impact) {
-      setError(t("impactRequired"));
-      return;
-    }
+    if (!ready) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError(null);
@@ -35,14 +49,14 @@ export function FeedbackForm() {
       await apiRequest("/api/feedback", {
         method: "POST",
         body: {
-          area: String(form.get("area") ?? "").trim(),
-          goal: String(form.get("goal") ?? "").trim(),
-          succeeded: succeeded === "" ? null : succeeded === "yes",
+          area: area.trim(),
+          goal: goal.trim(),
+          succeeded: succeeded === "yes" ? true : succeeded === "no" ? false : null,
           ease,
           friction: String(form.get("friction") ?? "").trim() || null,
           impact,
           wish: String(form.get("wish") ?? "").trim() || null,
-          route: typeof document !== "undefined" ? new URL(document.referrer || location.href).pathname : null,
+          route: typeof location !== "undefined" ? location.pathname : null,
           locale,
         },
       });
@@ -56,7 +70,7 @@ export function FeedbackForm() {
 
   if (done) {
     return (
-      <section className={cx(cardClass, "p-6 text-center sm:p-10")}>
+      <section className="py-6 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--ok-soft)] text-2xl text-[var(--ok)]" aria-hidden="true">✓</span>
         <h2 className="mt-6 text-2xl font-light tracking-[-0.03em]">{t("thanksTitle")}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[var(--muted)]">{t("thanksBody")}</p>
@@ -65,29 +79,30 @@ export function FeedbackForm() {
   }
 
   return (
-    <form className={cx(cardClass, "space-y-6 p-6 sm:p-8")} onSubmit={submit}>
+    <form className="space-y-6" onSubmit={submit}>
+      <p className="text-sm leading-6 text-[var(--muted)]">{t("lede")}</p>
       <label className="block">
-        <span className={labelClass}>{t("q1")}</span>
-        <input className={inputClass} name="area" required maxLength={200} placeholder={t("q1Placeholder")} />
+        <span className={labelClass}>{t("q1")}{star}</span>
+        <input className={inputClass} name="area" required maxLength={200} placeholder={t("q1Placeholder")} value={area} onChange={(event) => setArea(event.target.value)} />
       </label>
 
       <label className="block">
-        <span className={labelClass}>{t("q2")}</span>
-        <textarea className={inputClass} name="goal" required rows={2} maxLength={400} />
+        <span className={labelClass}>{t("q2")}{star}</span>
+        <textarea className={inputClass} name="goal" required rows={2} maxLength={400} value={goal} onChange={(event) => setGoal(event.target.value)} />
       </label>
 
       <fieldset>
         <legend className={labelClass}>{t("q3a")}</legend>
         <div className="flex flex-wrap gap-2">
-          {(["yes", "no", ""] as const).map((value) => (
+          {(["yes", "no", "partly"] as const).map((value) => (
             <StateButton
-              key={value || "skip"}
+              key={value}
               type="button"
               aria-pressed={succeeded === value}
-              onClick={() => setSucceeded(value)}
+              onClick={() => setSucceeded(succeeded === value ? null : value)}
               className={cx(
-                "min-h-9 rounded-xl border px-4 text-sm transition",
-                succeeded === value ? "border-[var(--main)] bg-[var(--main-soft)] text-[var(--main-strong)]" : "border-[var(--line)] text-[var(--muted)]",
+                "min-h-9 rounded-full border px-4 text-sm transition",
+                succeeded === value ? chosen : unchosen,
               )}
             >
               {value === "yes" ? t("yes") : value === "no" ? t("no") : t("partly")}
@@ -107,8 +122,8 @@ export function FeedbackForm() {
               aria-label={String(value)}
               onClick={() => setEase(value === ease ? null : value)}
               className={cx(
-                "grid h-10 w-10 place-items-center rounded-xl border text-sm transition",
-                ease === value ? "border-[var(--main)] bg-[var(--main)] text-white" : "border-[var(--line)] text-[var(--muted)] hover:border-[var(--main-line)]",
+                "grid h-10 w-10 place-items-center rounded-full border text-sm transition",
+                ease === value ? chosen : unchosen,
               )}
             >
               {value}
@@ -124,7 +139,7 @@ export function FeedbackForm() {
       </label>
 
       <fieldset>
-        <legend className={labelClass}>{t("q5")}</legend>
+        <legend className={labelClass}>{t("q5")}{star}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {IMPACTS.map((value) => (
             <StateButton
@@ -133,8 +148,8 @@ export function FeedbackForm() {
               aria-pressed={impact === value}
               onClick={() => setImpact(value)}
               className={cx(
-                "min-h-11 rounded-xl border px-4 text-left text-sm transition",
-                impact === value ? "border-[var(--main)] bg-[var(--main-soft)] text-[var(--main-strong)]" : "border-[var(--line)] text-[var(--muted)]",
+                "min-h-11 rounded-full border px-5 text-left text-sm transition",
+                impact === value ? chosen : unchosen,
               )}
             >
               {t(`impact.${value}`)}
@@ -149,7 +164,10 @@ export function FeedbackForm() {
       </label>
 
       <StatusMessage error={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? t("sending") : t("send")}</Button>
+      {/* Send stays pinned to the sheet's bottom edge while the questions scroll. */}
+      <div className="sticky bottom-0 -mx-5 -mb-8 grid border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4">
+        <Button type="submit" disabled={busy || !ready}>{busy ? t("sending") : t("send")}</Button>
+      </div>
     </form>
   );
 }

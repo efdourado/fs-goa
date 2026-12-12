@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
+import { BottomSheet } from "../bottom-sheet";
+import { FeedbackForm } from "../FeedbackForm";
 import { BackButton, PageHeading } from "../ui";
 
 interface Point { title: string; body: string }
@@ -40,8 +42,19 @@ export function DotList({ items }: { items: { title?: string; body: string }[] }
 /**
  * About Goa — scannable, not an essay: how it works, what's inside and the ranking, each a short dotted list.
  */
+const noSubscribe = () => () => {};
+
 export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLabel?: string }) {
   const t = useTranslations("about");
+  const tf = useTranslations("feedbackPage");
+  // The old /feedback page redirects to /sobre#feedback, which opens the form here.
+  const fromLink = useSyncExternalStore(noSubscribe, () => location.hash === "#feedback", () => false);
+  const [feedbackOpen, setFeedbackOpen] = useState<boolean | null>(null);
+  const showFeedback = feedbackOpen ?? fromLink;
+  function closeFeedback() {
+    setFeedbackOpen(false);
+    if (location.hash === "#feedback") history.replaceState(history.state, "", location.pathname + location.search);
+  }
   const steps = t.raw("steps") as Point[];
   const features = t.raw("features") as Point[];
   const ranking = t.raw("ranking") as string[];
@@ -66,10 +79,15 @@ export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLab
         <p>{t("byline")}</p>
         <p>
           {t("feedbackNudge")}{" "}
-          <Link href="/feedback" className="underline underline-offset-4 hover:text-[var(--ink)]">{t("feedbackLink")}</Link>
+          <button type="button" onClick={() => setFeedbackOpen(true)} className="cursor-pointer underline underline-offset-4 hover:text-[var(--ink)]">{t("feedbackLink")}</button>
         </p>
         <p className="pt-4"><Link href="/privacidade" className="underline underline-offset-4 hover:text-[var(--ink)]">{t("privacyLink")}</Link></p>
       </footer>
+      {showFeedback ? (
+        <BottomSheet tall title={tf("title")} onClose={closeFeedback}>
+          <FeedbackForm />
+        </BottomSheet>
+      ) : null}
     </main>
   );
 }
