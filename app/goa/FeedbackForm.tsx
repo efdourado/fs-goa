@@ -57,6 +57,7 @@ export function FeedbackForm() {
           impact,
           wish: String(form.get("wish") ?? "").trim() || null,
           route: typeof location !== "undefined" ? location.pathname : null,
+          website: String(form.get("website") ?? ""),
           locale,
         },
       });
@@ -81,6 +82,8 @@ export function FeedbackForm() {
   return (
     <form className="space-y-6" onSubmit={submit}>
       <p className="text-sm leading-6 text-[var(--muted)]">{t("lede")}</p>
+      {/* A trap for bots: hidden from people and screen readers, so anything typed here means a script. */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" defaultValue="" />
       <label className="block">
         <span className={labelClass}>{t("q1")}{star}</span>
         <input className={inputClass} name="area" required maxLength={200} placeholder={t("q1Placeholder")} value={area} onChange={(event) => setArea(event.target.value)} />

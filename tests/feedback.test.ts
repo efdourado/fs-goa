@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { submitFeedback, usefulFeedbackText } from "../lib/feedback";
+import { cleanFeedbackText, submitFeedback, usefulFeedbackText } from "../lib/feedback";
 import { ApiError } from "../lib/http";
 
 const context = { appVersion: null };
@@ -44,4 +44,11 @@ test("feedback recusa respostas obrigatórias sem conteúdo", async () => {
   assert.deepEqual(await rejectionCode({ ...valid, area: "?" }), { status: 400, code: "feedback_too_short" });
   assert.equal(usefulFeedbackText("  Hoje  ", 2), true);
   assert.equal(usefulFeedbackText("!!!!!!", 5), false);
+});
+
+test("feedback limpa caracteres escondidos e linhas em branco demais", () => {
+  assert.equal(cleanFeedbackText("abc‮def⁦x⁩​"), "abcdefx");
+  assert.equal(cleanFeedbackText("um\r\ndois\u0000\u0007"), "um\ndois");
+  assert.equal(cleanFeedbackText("a  \n\n\n\n b"), "a\n\n b");
+  assert.equal(cleanFeedbackText("  onde\n estava\t ", { singleLine: true }), "onde estava");
 });

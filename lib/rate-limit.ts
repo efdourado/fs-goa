@@ -12,6 +12,11 @@ export const RATE_LIMITS = {
   register: { limit: 10, windowSeconds: 60 * 60 },
   login: { limit: 30, windowSeconds: 10 * 60 },
   feedback: { limit: 10, windowSeconds: 60 * 60 },
+  // Per account, so a member can't flood the inbox from many addresses.
+  feedbackAccount: { limit: 5, windowSeconds: 60 * 60 },
+  feedbackAccountDaily: { limit: 20, windowSeconds: 24 * 60 * 60 },
+  // One shared ceiling for everyone signed out: a botnet can fill only this, never members' room to write.
+  feedbackAnonymousDaily: { limit: 200, windowSeconds: 24 * 60 * 60 },
   publicRead: { limit: 120, windowSeconds: 60 },
   write: { limit: 120, windowSeconds: 60 },
   writeDaily: { limit: 5_000, windowSeconds: 24 * 60 * 60 },

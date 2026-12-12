@@ -145,7 +145,7 @@ só a partir da lixeira, com confirmação proporcional.
 `GET /api/admin/{summary,insights,users,feedback,system}` (`summary` e `insights`
 aceitam `?days=7|30|90`; `users` aceita `?filter=all|active|idle|off&q=&page=` e
 devolve 30 por página, só entre as 600 contas mais recentes, no máximo 20 páginas, com
-`capped` quando há mais; a busca filtra antes desse corte), `POST /api/admin/users/{disable,set-admin,revoke-sessions}`,
+`capped` quando há mais; a busca filtra antes desse corte; `feedback` aceita `?impact=&page=`, 30 por página, mais novo primeiro, todas as páginas, com `counts` por impacto), `POST /api/admin/users/{disable,set-admin,revoke-sessions}`,
 `POST /api/admin/users/reset-link` (`{ userId }` → `{ path, expiresAt }`) e
 `…/reset-link/cancel`. Só
 metadados, nunca conteúdo de grupos ou desafios; toda ação sobre uma conta entra

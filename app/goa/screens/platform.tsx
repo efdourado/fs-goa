@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { apiRequest } from "../api";
@@ -64,6 +65,7 @@ interface FeedbackItem {
   friction: string | null;
   wish: string | null;
   route: string | null;
+  locale: string | null;
   username: string | null;
 }
 interface SystemInfo {
@@ -89,6 +91,19 @@ const panel = "rounded-[20px] border border-[var(--line)] bg-[var(--paper)]";
 const muted = "text-[var(--muted)]";
 const h2 = "text-[17px] font-medium tracking-tight";
 /** The one filter drop-down under a section title (People, Feedback): a pill as tall as the search box. */
+/** ‹ n de m › under a paged list (People, Feedback); hidden when everything fits on one page. */
+function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
+  if (pages <= 1) return null;
+  const arrow = "grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[var(--line)] text-lg leading-none text-[var(--ink)] transition hover:bg-[var(--hover)] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent";
+  return (
+    <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Páginas">
+      <StateButton type="button" className={arrow} onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Página anterior">‹</StateButton>
+      <span className={cx("text-xs tabular-nums", muted)}>{page} de {pages}</span>
+      <StateButton type="button" className={arrow} onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label="Próxima página">›</StateButton>
+    </nav>
+  );
+}
+
 const filterSelect = "h-9 w-48";
 
 function formatBytes(bytes: number): string {
@@ -155,13 +170,17 @@ function StateDot({ state }: { state: PersonState }) {
       <span className="sr-only">{dot.label}</span>
     </span>
   );
+/**
+ * Impact chips are loud on purpose: a solid colour with white text, the same in light and dark (the dark theme's
+ * own red and amber are pale, and white would vanish on them), so "Bloqueou" jumps out of a long list.
+ */
 }
 
 const IMPACT: Record<string, { label: string; tone: string; order: number }> = {
-  blocked: { label: "Bloqueou", tone: "bg-[var(--danger-soft)] text-[var(--danger)]", order: 0 },
-  effort: { label: "Deu trabalho", tone: "bg-[var(--wash)] text-[var(--ink)]", order: 1 },
-  minor: { label: "Incômodo pequeno", tone: "bg-[var(--wash)] text-[var(--muted)]", order: 2 },
-  idea: { label: "Ideia", tone: "bg-[var(--main-soft)] text-[var(--main-strong)]", order: 3 },
+  blocked: { label: "Bloqueou", tone: "bg-[#a13c37] text-white", order: 0 },
+  effort: { label: "Deu trabalho", tone: "bg-[#805618] text-white", order: 1 },
+  minor: { label: "Incômodo pequeno", tone: "bg-[#53655d] text-white", order: 2 },
+  idea: { label: "Ideia", tone: "bg-[#20735e] text-white", order: 3 },
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -433,7 +452,6 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
     { id: "idle", label: `Paradas · ${counts.idle}`, dot: "idle" },
     { id: "off", label: `Desativadas · ${counts.off}`, dot: "disabled" },
   ];
-  const arrow = "grid h-9 w-9 cursor-pointer place-items-center rounded-full border border-[var(--line)] text-lg leading-none text-[var(--ink)] transition hover:bg-[var(--hover)] disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent";
 
   return (
     <>
@@ -501,13 +519,7 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
               <FaceEmptyState title="Ninguém por aqui." />
             )}
           </section>
-          {data.pages > 1 ? (
-            <nav className="mt-4 flex items-center justify-center gap-3" aria-label="Páginas">
-              <StateButton type="button" className={arrow} onClick={() => setPage(data.page - 1)} disabled={data.page <= 1} aria-label="Página anterior">‹</StateButton>
-              <span className={cx("text-xs tabular-nums", muted)}>{data.page} de {data.pages}</span>
-              <StateButton type="button" className={arrow} onClick={() => setPage(data.page + 1)} disabled={data.page >= data.pages} aria-label="Próxima página">›</StateButton>
-            </nav>
-          ) : null}
+          <Pager page={data.page} pages={data.pages} onPage={setPage} />
           {data.capped ? <p className={cx("mt-3 text-center text-xs", muted)}>Só as 600 contas mais recentes aparecem aqui. Busque para achar as outras.</p> : null}
         </>
       )}
@@ -716,60 +728,138 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
 
 type FeedbackFilter = "all" | keyof typeof IMPACT;
 
-/** The inbox is for reading: newest first, one drop-down narrows it to an impact. Nothing to mark or clear. */
+interface FeedbackPage {
+  page: number;
+  pages: number;
+  total: number;
+  counts: Record<string, number>;
+  items: FeedbackItem[];
+}
+
+/**
+ * The inbox is for reading: newest first, one drop-down narrows it to an impact. Each row holds only the three
+ * required answers, who sent it and when; the rest opens in a read-only copy of the form.
+ */
 function FeedbackSection() {
-  const { data, error } = useLoad<{ items: FeedbackItem[] }>("/api/admin/feedback");
   const [filter, setFilter] = useState<FeedbackFilter>("all");
-  const items = data?.items ?? [];
-  const shown = filter === "all" ? items : items.filter((item) => item.impact === filter);
+  const [page, setPage] = useState(1);
+  const [opened, setOpened] = useState<FeedbackItem | null>(null);
+  const { data, error } = useLoad<FeedbackPage>(`/api/admin/feedback?${new URLSearchParams({ impact: filter, page: String(page) })}`);
+  const shown = data?.items ?? [];
+  const counts = data?.counts;
   const options = [
-    { value: "all" as FeedbackFilter, label: `Todos · ${items.length}` },
-    ...Object.entries(IMPACT).map(([key, value]) => ({
-      value: key as FeedbackFilter,
-      label: `${value.label} · ${items.filter((item) => item.impact === key).length}`,
-    })),
+    { value: "all" as FeedbackFilter, label: `Todos · ${counts?.all ?? 0}` },
+    ...Object.entries(IMPACT).map(([key, value]) => ({ value: key as FeedbackFilter, label: `${value.label} · ${counts?.[key] ?? 0}` })),
   ];
 
   return (
     <>
       <SectionHeading
         title="Feedback"
-        below={(
-          <Select
-            look="filter"
-            ariaLabel="Impacto"
-            className={filterSelect}
-            value={filter}
-            onChange={setFilter}
-            options={options}
-          />
-        )}
+        below={<Select look="filter" ariaLabel="Impacto" className={filterSelect} value={filter} onChange={(next) => { setFilter(next); setPage(1); }} options={options} />}
       />
       <StatusMessage error={error} />
       {!data ? <Loading /> : (
-        <div className="space-y-3">
-          {shown.length ? shown.map((item) => {
-            const impact = IMPACT[item.impact] ?? { label: item.impact, tone: "bg-[var(--wash)] text-[var(--muted)]", order: 9 };
-            return (
-              <article key={item.id} className={cx(panel, "space-y-2.5 p-5")}>
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                  <Chip tone={impact.tone}>{impact.label}</Chip>
-                  <span className="text-sm font-medium">{item.area}</span>
-                  {item.succeeded === false ? <span className="text-xs text-[var(--danger)]">não conseguiu</span> : null}
-                  {item.ease !== null ? <span className={cx("text-xs", muted)}>facilidade {item.ease}/5</span> : null}
-                  <span className={cx("ml-auto text-xs", muted)}>{item.username ? `@${item.username}` : "sem conta"} · {formatWhen(item.createdAt)}</span>
-                </div>
-                <p className="text-[15px] leading-6">{item.goal}</p>
-                {item.friction ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Atrapalhou:</span> {item.friction}</p> : null}
-                {item.wish ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Pediu:</span> {item.wish}</p> : null}
-                {item.route ? <p className={cx("font-mono text-[11px]", muted)}>{item.route}</p> : null}
-              </article>
-            );
-          }) : <FaceEmptyState title={items.length ? "Nada com esse impacto." : "Nenhum feedback ainda."} />}
-        </div>
+        <section className="overflow-hidden rounded-[20px] border border-[var(--line)]">
+          {shown.length ? (
+            <ul className="divide-y divide-[var(--line)]">
+              {shown.map((item) => {
+                const impact = IMPACT[item.impact] ?? { label: item.impact, tone: "bg-[var(--wash)] text-[var(--muted)]", order: 9 };
+                return (
+                  <li key={item.id}>
+                    <StateButton
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => setOpened(item)}
+                      className="grid w-full cursor-pointer items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-left transition hover:bg-[var(--hover)] sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:px-5"
+                    >
+                      <span><Chip tone={impact.tone}>{impact.label}</Chip></span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{item.area}</span>
+                        <span className={cx("block truncate text-sm", muted)}>{item.goal}</span>
+                      </span>
+                    </StateButton>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <FaceEmptyState title={counts?.all ? "Nada com esse impacto." : "Nenhum feedback ainda."} />}
+      {data ? <Pager page={data.page} pages={data.pages} onPage={setPage} /> : null}
+      {opened ? (
+        <Dialog title={opened.username ? `@${opened.username}` : "Sem conta"} onClose={() => setOpened(null)}>
+          <FeedbackReading item={opened} />
+        </Dialog>
+      ) : null}
+        </section>
       )}
     </>
   );
+const IMPACT_ORDER = ["blocked", "effort", "minor", "idea"] as const;
+
+/** One answered question of the read-only form: the question as the person saw it, then what they said. */
+function Answer({ question, children }: { question: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className={cx("text-xs", muted)}>{question}</p>
+      <div className="mt-1.5">{children}</div>
+    </div>
+  );
+}
+
+const unanswered = <p className={cx("text-sm", muted)}>Sem resposta</p>;
+/** A choice the person made, as the form showed it (an ink pill), and the ones they didn't, as faint outlines. */
+const picked = "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]";
+const notPicked = "border-dashed border-[var(--line)] text-[var(--muted)] opacity-70";
+
+/**
+ * The feedback form again, filled in and read-only: the same questions in the same order, the answers as plain
+ * text instead of boxes, and the choices as pills with only the chosen one inked. Text is shown as text (never
+ * as markup or links), with its line breaks kept.
+ */
+function FeedbackReading({ item }: { item: FeedbackItem }) {
+  const t = useTranslations("feedbackPage");
+  const text = (value: string | null) => value ? <p className="whitespace-pre-line break-words text-[15px] leading-6">{value}</p> : unanswered;
+  const pill = (on: boolean, label: string) => (
+    <span key={label} className={cx("inline-flex min-h-8 items-center rounded-full border px-3.5 text-sm", on ? picked : notPicked)}>{label}</span>
+  );
+  return (
+    <div className="space-y-6">
+      <p className={cx("text-xs", muted)}>
+        {formatDateTime(item.createdAt)}
+        {item.route ? <> · <span className="font-mono">{item.route}</span></> : null}
+        {item.locale ? ` · ${item.locale}` : null}
+      </p>
+      <Answer question={t("q1")}>{text(item.area)}</Answer>
+      <Answer question={t("q2")}>{text(item.goal)}</Answer>
+      <Answer question={t("q3a")}>
+        {item.succeeded === null ? <p className={cx("text-sm", muted)}>{t("partly")} ou sem resposta</p> : (
+          <div className="flex flex-wrap gap-2">{pill(item.succeeded, t("yes"))}{pill(!item.succeeded, t("no"))}</div>
+        )}
+      </Answer>
+      <Answer question={t("q3b")}>
+        {item.ease === null ? unanswered : (
+          <div className="flex gap-1.5">
+            {[1, 2, 3, 4, 5].map((value) => (
+              <span key={value} className={cx("grid h-9 w-9 place-items-center rounded-full border text-sm", item.ease === value ? picked : notPicked)}>{value}</span>
+            ))}
+          </div>
+        )}
+      </Answer>
+      <Answer question={t("q4")}>{text(item.friction)}</Answer>
+      <Answer question={t("q5")}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {IMPACT_ORDER.map((value) => (
+            <span key={value} className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm", item.impact === value ? picked : notPicked)}>
+              {t(`impact.${value}`)}
+            </span>
+          ))}
+        </div>
+      </Answer>
+      <Answer question={t("q7")}>{text(item.wish)}</Answer>
+    </div>
+  );
+}
+
 }
 
 function UsageSection({ query, controls }: { query: string; controls: ReactNode }) {
@@ -787,8 +877,8 @@ function UsageSection({ query, controls }: { query: string; controls: ReactNode 
       <SectionHeading title="Uso" below={controls} />
       <StatusMessage error={error} />
       {!creation ? <Loading /> : (
-        <div className="space-y-5">
-          <section className={cx(panel, "p-5 sm:p-6")}>
+        <div className="space-y-8">
+          <section className="rounded-[20px] border border-[var(--line)] p-5 sm:p-6">
             <h2 className={h2}>Como os desafios nascem</h2>
             <p className={cx("mt-0.5 text-sm", muted)}>{creation.challengesCreated} criados</p>
             <div className="mt-4 flex h-7 gap-[3px] overflow-hidden rounded-lg bg-[var(--wash)]">

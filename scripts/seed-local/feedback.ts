@@ -1,6 +1,7 @@
 /**
  * `npm run db:seed-local-feedback` — a varied inbox for the admin console's Feedback tab: every impact, short and
- * long answers, optional questions left blank, signed-in and signed-out senders, spread over the last two months.
+ * long answers, optional questions left blank, signed-in and signed-out senders, spread over four months; 46 in
+ * all, so the inbox has two pages.
  * Safe to run again: it replaces its own rows (ids `seed_fb_…`). LOCAL databases only.
  */
 import process from "node:process";
@@ -69,6 +70,36 @@ const FEEDBACK: SeedFeedback[] = [
   { by: "demo_nina", daysAgo: 47, impact: "effort", area: "Lixeira", goal: "Recuperar um item que apaguei sem querer", succeeded: true, ease: 3, friction: "Não sabia que existia lixeira, achei pelo menu da conta." },
   { by: null, daysAgo: 58, impact: "blocked", area: "Cadastro", goal: "Criar conta", succeeded: false, ease: 1, friction: "O nome de usuário com acento não era aceito e a mensagem não dizia por quê." },
 ];
+
+/** A further batch, built from a few parts, so the inbox runs past one page (30) and the paginator shows. */
+const AREAS = ["Início", "Coleção", "Registro do dia", "Grupo", "Resultados", "Convite", "Modelos", "Conta", "Treino", "Notas"];
+const GOALS = [
+  "Achar o desafio de leitura do clube no meio dos outros",
+  "Mudar a nota que dei ontem para um filme",
+  "Adicionar a capa de um livro que não aparece na busca",
+  "Ver quantos dias seguidos eu registrei este mês",
+  "Convidar minha irmã sem ela ter conta ainda",
+  "Copiar o desafio do ano passado para começar de novo",
+];
+const FRICTIONS = [
+  "O botão fica escondido atrás do teclado no celular.",
+  "Não ficou claro se salvou ou não.",
+  "Demorou para carregar a lista inteira.",
+  undefined,
+];
+const IMPACT_CYCLE = ["minor", "idea", "effort", "minor", "blocked", "idea"] as const;
+for (let index = 0; index < 30; index += 1) {
+  FEEDBACK.push({
+    by: index % 3 === 0 ? null : ["demo_bia", "demo_nina", "demo_ze", "demo_caio"][index % 4],
+    daysAgo: 60 + index * 2,
+    impact: IMPACT_CYCLE[index % IMPACT_CYCLE.length],
+    area: AREAS[index % AREAS.length],
+    goal: GOALS[index % GOALS.length],
+    ease: (index % 5) + 1,
+    friction: FRICTIONS[index % FRICTIONS.length],
+    wish: index % 4 === 1 ? "Um jeito mais rápido de fazer isso pelo celular." : undefined,
+  });
+}
 
 async function main(): Promise<void> {
   if (looksRemote()) fail("db:seed-local-feedback só roda num banco local (DATABASE_URL em localhost). Nada foi feito.");

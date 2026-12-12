@@ -8907,6 +8907,82 @@ test("limites de ritmo: a janela conta por chave, recusa com 429 e Retry-After, 
   }
 });
 
+test("feedback blindado: armadilha, repetição, contexto limpo, corpo grande e limites por conta e para quem está deslogado", async () => {
+  const member = await register("Fala Muito", "fala_muito_fb");
+  const send = (body: Record<string, unknown>, session?: ClientSession) => call("POST", "/api/feedback", { session, body });
+  const valid = { area: "início", goal: "achar meus desafios", impact: "minor" };
+  const count = async () => (await adminPool.query<{ n: number }>("SELECT count(*)::int AS n FROM feedback")).rows[0].n;
+
+  // A bot that fills the hidden field hears "ok" and stores nothing.
+  const before = await count();
+  assert.equal((await send({ ...valid, website: "http://spam.example" })).response.status, 201);
+  assert.equal(await count(), before, "armadilha não grava");
+
+  // The very same answers twice in a day are one row; the context fields keep only what looks like ours.
+  assert.equal((await send({ ...valid, route: "javascript:alert(1)", locale: "<script>" }, member)).response.status, 201);
+  assert.equal((await send(valid, member)).response.status, 201);
+  const rows = (await adminPool.query<{ route: string | null; locale: string | null }>("SELECT route, locale FROM feedback WHERE goal = $1", [valid.goal])).rows;
+  assert.deepEqual(rows, [{ route: null, locale: null }], "uma linha só, sem rota nem idioma estranhos");
+
+  // Hidden characters never reach the inbox: bidi overrides, zero-width marks, controls; where/what stay one line.
+  await send({ area: "cole\u202Ectivo\u200B", goal: "linha um\nlinha\u0007 dois", impact: "idea", friction: "a\n\n\n\nb" });
+  const cleaned = (await adminPool.query<{ area: string; goal: string; friction: string }>("SELECT area, goal, friction FROM feedback WHERE impact = 'idea' ORDER BY created_at DESC LIMIT 1")).rows[0];
+  assert.deepEqual(cleaned, { area: "colectivo", goal: "linha um linha dois", friction: "a\n\nb" });
+
+  // A body far past four full answers is refused before it is read as JSON.
+  assert.equal((await send({ ...valid, friction: "x".repeat(50_000) })).response.status, 413);
+
+  const previous = process.env.GOA_RATE_LIMITS;
+  process.env.GOA_RATE_LIMITS = "on";
+  try {
+    // An account gets 5 an hour, whatever address it writes from.
+    for (let index = 0; index < 5; index += 1) {
+      assert.equal((await send({ ...valid, goal: `pergunta número ${index}` }, member)).response.status, 201);
+    }
+    const throttled = await send({ ...valid, goal: "mais uma pergunta" }, member);
+    assert.equal(throttled.response.status, 429, JSON.stringify(throttled.body));
+
+    // Everyone signed out shares one daily ceiling; filling it never takes a member's room.
+    await adminPool.query(
+      "INSERT INTO rate_limits (key, window_started_at, hits) VALUES ($1, now(), 200) ON CONFLICT (key) DO UPDATE SET hits = 200, window_started_at = now()",
+      [`feedbackAnonymousDaily:${createHash("sha256").update("signed-out").digest("base64url")}`],
+    );
+    assert.equal((await send({ ...valid, goal: "deslogado de novo" })).response.status, 429, "teto de deslogados");
+    const other = await register("Outra Pessoa", "outra_pessoa_fb");
+    assert.equal((await send({ ...valid, goal: "membro ainda escreve" }, other)).response.status, 201, "membro não é afetado");
+  } finally {
+    process.env.GOA_RATE_LIMITS = previous;
+  }
+});
+
+test("caixa de feedback do admin: 30 por página, todas as páginas alcançáveis, filtro por impacto conta certo", async () => {
+  const admin = await register("Lê Tudo", "le_tudo_fb");
+  await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
+  const session = await login("le_tudo_fb");
+  await adminPool.query("DELETE FROM feedback");
+  await adminPool.query(
+    `INSERT INTO feedback (id, area, goal, impact, created_at)
+     SELECT 'pg_' || n, 'área ' || n, 'objetivo ' || n, CASE WHEN n % 5 = 0 THEN 'blocked' ELSE 'idea' END,
+            now() - n * interval '1 minute'
+       FROM generate_series(1, 65) AS n`,
+  );
+  type Page = { page: number; pages: number; total: number; counts: Record<string, number>; items: Array<{ id: string }> };
+  const get = async (query: string) => (await call("GET", `/api/admin/feedback?${query}`, { session })).body as Page;
+  const first = await get("page=1");
+  assert.deepEqual([first.page, first.pages, first.total, first.items.length], [1, 3, 65, 30]);
+  assert.equal(first.items[0].id, "pg_1", "o mais novo primeiro");
+  assert.deepEqual(first.counts, { all: 65, blocked: 13, effort: 0, minor: 0, idea: 52 });
+  const last = await get("page=99");
+  assert.deepEqual([last.page, last.items.length, last.items.at(-1)?.id], [3, 5, "pg_65"], "página além do fim volta à última, e a última tem o resto");
+  const seen = new Set([...first.items, ...(await get("page=2")).items, ...last.items].map((item) => item.id));
+  assert.equal(seen.size, 65, "nada some entre as páginas");
+  const blocked = await get("impact=blocked");
+  assert.deepEqual([blocked.total, blocked.pages, blocked.items.length], [13, 1, 13]);
+  assert.equal((await get("impact=%27%3Bdrop")).total, 65, "impacto desconhecido vira todos");
+  const outsider = await register("Curioso", "curioso_fb");
+  assert.equal((await call("GET", "/api/admin/feedback", { session: outsider })).response.status, 404);
+});
+
 test("varredura de acesso: quem é de fora não lê nem muda nada, e um participante comum não mexe no que é do admin", async () => {
   const owner = await register("Olga Dona", "olga_acesso");
   const member = await register("Mateus Membro", "mateus_acesso");

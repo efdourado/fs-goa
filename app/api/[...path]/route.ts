@@ -36,7 +36,7 @@ import {
   purgeTrashItem,
   restoreTrashItem,
 } from "@/lib/goa/trash";
-import { adminFeedback, submitFeedback } from "@/lib/feedback";
+import { adminFeedback, FEEDBACK_MAX_BYTES, submitFeedback } from "@/lib/feedback";
 import {
   addGroupCatalogItem,
   addGroupCatalogItemsInBulk,
@@ -187,7 +187,7 @@ export async function GET(request: Request): Promise<Response> {
       if (isPath(path, "admin", "summary")) return json(await adminSummary(new URL(request.url).searchParams));
       if (isPath(path, "admin", "insights")) return json(await adminInsights(new URL(request.url).searchParams));
       if (isPath(path, "admin", "users")) return json(await adminUsers(new URL(request.url).searchParams));
-      if (isPath(path, "admin", "feedback")) return json(await adminFeedback());
+      if (isPath(path, "admin", "feedback")) return json(await adminFeedback(new URL(request.url).searchParams));
       if (isPath(path, "admin", "system")) return json(await adminSystem());
       return notFound();
     }
@@ -330,9 +330,16 @@ export async function POST(request: Request): Promise<Response> {
     if (isPath(path, "feedback")) {
       requireMutationOrigin(request);
       await rateLimit("feedback", clientIp(request));
+      const feedbackSession = await sessionFromRequest(request);
+      if (feedbackSession) {
+        await rateLimit("feedbackAccount", feedbackSession.user.id);
+        await rateLimit("feedbackAccountDaily", feedbackSession.user.id);
+      } else {
+        await rateLimit("feedbackAnonymousDaily", "signed-out");
+      }
       const result = await submitFeedback(
-        await sessionFromRequest(request),
-        await readJsonObject(request),
+        feedbackSession,
+        await readJsonObject(request, FEEDBACK_MAX_BYTES),
         { appVersion: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null },
       );
       return json(result, 201);

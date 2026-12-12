@@ -30,6 +30,8 @@ export const feedback = pgTable(
   },
   (table) => [
     index("feedback_created_idx").on(table.createdAt),
+    // The admin inbox: one impact at a time, newest first.
+    index("feedback_impact_created_idx").on(table.impact, table.createdAt.desc(), table.id.desc()),
     index("feedback_user_created_idx").on(table.userId, table.createdAt),
     check("feedback_area_check", sql`char_length(btrim(${table.area})) between 1 and 400`),
     check("feedback_goal_check", sql`char_length(btrim(${table.goal})) between 1 and 400`),
