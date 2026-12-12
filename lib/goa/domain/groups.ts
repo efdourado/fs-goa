@@ -179,11 +179,6 @@ export async function requestGroupMember(
       };
     }
 
-    const banned = await oneOrNull<{ user_id: string }>(
-      client, "SELECT user_id FROM group_members WHERE group_id = $1 AND user_id = $2 AND banned_at IS NOT NULL", [groupId, target.id],
-    );
-    if (banned) throw new ApiError(409, "banned", "Essa pessoa foi banida deste grupo. Desfaça o banimento antes de convidar.");
-
     const pending = await oneOrNull<{ id: string }>(
       client,
       `SELECT id FROM group_member_requests
@@ -390,60 +385,35 @@ export async function leaveGroup(session: SessionContext, groupId: string) {
 }
 
 /**
- * An admin bans a member: out of the group at once, everything of theirs in it erased, and no invite link
- * or @-invite lets them back in until someone unbans them. The owner can ban anyone but themselves; an
- * admin can ban participants, never the owner or another admin. Two admins banning the same person at the
- * same moment is one ban: the row is locked, and the second request finds it already done.
+ * An admin removes a member: out of the group at once and everything of theirs in it erased, the same as
+ * leaving. Nothing is kept about it: an invite can bring them back, starting from nothing. The owner can
+ * remove anyone but themselves; an admin can remove participants, never the owner or another admin. Two
+ * admins removing the same person at the same moment is one removal: the row is locked, and the second
+ * request finds it already done.
  */
-export async function banGroupMember(session: SessionContext, groupId: string, userId: string) {
+export async function removeGroupMember(session: SessionContext, groupId: string, userId: string) {
   return inTransaction(async (client) => {
     const actor = await requireGroupRole(session.user.id, groupId, ["owner", "admin"], client);
-    if (userId === session.user.id) throw new ApiError(400, "cannot_ban_self", "Você não pode banir a si mesmo.");
-    const target = await oneOrNull<{ role: GroupRole; removed_at: Date | null; banned_at: Date | null }>(
+    if (userId === session.user.id) throw new ApiError(400, "cannot_remove_self", "Para sair do grupo, use Sair do grupo.");
+    const target = await oneOrNull<{ role: GroupRole; removed_at: Date | null }>(
       client,
-      "SELECT role, removed_at, banned_at FROM group_members WHERE group_id = $1 AND user_id = $2 FOR UPDATE",
+      "SELECT role, removed_at FROM group_members WHERE group_id = $1 AND user_id = $2 FOR UPDATE",
       [groupId, userId],
     );
     if (!target) throw new ApiError(404, "not_found", "Essa pessoa não participa deste grupo.");
-    if (target.banned_at) return { groupId, userId, banned: true as const, idempotent: true };
-    if (target.removed_at === null) {
-      if (target.role === "owner") throw new ApiError(403, "forbidden", "O responsável pelo grupo não pode ser banido.");
-      if (target.role === "admin" && actor !== "owner") {
-        throw new ApiError(403, "forbidden", "Só o responsável pelo grupo pode banir um administrador.");
-      }
+    if (target.removed_at) return { groupId, userId, removed: true as const, idempotent: true };
+    if (target.role === "owner") throw new ApiError(403, "forbidden", "O responsável pelo grupo não pode ser removido.");
+    if (target.role === "admin" && actor !== "owner") {
+      throw new ApiError(403, "forbidden", "Só o responsável pelo grupo pode remover um administrador.");
     }
     await client.query(
-      `UPDATE group_members SET removed_at = coalesce(removed_at, now()), role = 'participant', banned_at = now(), banned_by_user_id = $3
-        WHERE group_id = $1 AND user_id = $2`,
-      [groupId, userId, session.user.id],
-    );
-    await purgeMemberFromGroup(client, groupId, userId);
-    await writeAudit(client, groupId, null, session.user.id, "group.member_banned", "group_member", userId, { role: target.role }, { bannedAt: new Date().toISOString() });
-    return { groupId, userId, banned: true as const, idempotent: false };
-  });
-}
-
-/** Lifts a ban. It does not bring the person back: they can be invited again, and start from nothing. */
-export async function unbanGroupMember(session: SessionContext, groupId: string, userId: string) {
-  return inTransaction(async (client) => {
-    await requireGroupRole(session.user.id, groupId, ["owner", "admin"], client);
-    const lifted = await client.query(
-      "UPDATE group_members SET banned_at = NULL, banned_by_user_id = NULL WHERE group_id = $1 AND user_id = $2 AND banned_at IS NOT NULL",
+      "UPDATE group_members SET removed_at = now(), role = 'participant' WHERE group_id = $1 AND user_id = $2",
       [groupId, userId],
     );
-    if (lifted.rowCount) {
-      await writeAudit(client, groupId, null, session.user.id, "group.member_unbanned", "group_member", userId, null, null);
-    }
-    return { groupId, userId, banned: false as const };
+    await purgeMemberFromGroup(client, groupId, userId);
+    await writeAudit(client, groupId, null, session.user.id, "group.member_removed", "group_member", userId, { role: target.role }, null);
+    return { groupId, userId, removed: true as const, idempotent: false };
   });
-}
-
-/** Refuses a banned person at every door into the group. */
-export async function assertNotBanned(client: PoolClient, groupId: string, userId: string): Promise<void> {
-  const banned = await oneOrNull<{ user_id: string }>(
-    client, "SELECT user_id FROM group_members WHERE group_id = $1 AND user_id = $2 AND banned_at IS NOT NULL", [groupId, userId],
-  );
-  if (banned) throw new ApiError(403, "banned", "Você não pode entrar neste grupo.");
 }
 
 /**

@@ -118,8 +118,6 @@ export function InviteScreen({
         return current.member
           ? <InviteNote title={t("closed")}>{openGroup}</InviteNote>
           : <InviteNote title={t("closed")} hint={askForNew} />;
-      case "banned":
-        return <InviteNote title={t("banned")} />;
       case "full":
         return <InviteNote title={t("full")} hint={t("fullHint")} />;
       default:

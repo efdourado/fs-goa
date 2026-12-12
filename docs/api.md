@@ -62,6 +62,7 @@ Sem "esqueci a senha" público (`/api/auth/forgot` responde `404`): o link vem d
 | `POST /api/groups` · `PATCH` · `DELETE /api/groups/:id` | mutação (owner/admin; excluir: owner) | excluir manda para a lixeira |
 | `POST /api/groups/:id/members` | mutação (owner/admin) | `{ username }` abre um pedido que a pessoa aceita |
 | `PATCH /api/groups/:id/members/:userId` | mutação (owner) | `{ role }` |
+| `POST /api/groups/:id/members/:userId/remove` | mutação (owner/admin) | tira do grupo e apaga o que era dela ali, como sair; um convite traz de volta |
 | `POST /api/member-requests/:id/accept` · `decline` · `cancel` | mutação | responder ou retirar um pedido |
 | `POST /api/groups/:id/leave` | mutação | o owner não sai |
 | `GET /api/groups/:id/taste` | sessão (membro) | mapa de gosto: concordância 0–100 por pessoa, só com notas já visíveis |

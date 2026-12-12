@@ -5,14 +5,14 @@ import { ApiError, stringValue } from "../../http";
 import { generateOpaqueToken, hashToken } from "../../security";
 import { writeAudit } from "./audit";
 import { assertUnderMembershipCap, lockGroupMemberships } from "./group-membership-cap";
-import { assertGroupHasCapacity, assertNotBanned, settlePendingGroupInvite } from "./groups";
+import { assertGroupHasCapacity, settlePendingGroupInvite } from "./groups";
 import { LIMITS } from "../../limits";
 import { integerValue, publicId } from "./shared";
 
 type InviteKind = "group" | "challenge";
 type InviteStatus = "valid" | "expired" | "revoked" | "exhausted" | "closed";
 /** What the link means for the person opening it: its own state, or where they already stand in the group. */
-type ViewerInviteStatus = InviteStatus | "member" | "participant" | "banned" | "full";
+type ViewerInviteStatus = InviteStatus | "member" | "participant" | "full";
 
 /**
  * A dead link (expired, switched off, used up) still says why for a month, then it is forgotten: the row is
@@ -180,25 +180,23 @@ function isForgotten(invite: InviteRow): boolean {
   return deadSince < Date.now() - DEAD_INVITE_RETENTION_MS;
 }
 
-interface ViewerStanding { member: boolean; banned: boolean; participant: boolean; memberCount: number }
+interface ViewerStanding { member: boolean; participant: boolean; memberCount: number }
 
 async function viewerStanding(client: PoolClient, invite: InviteRow, userId: string): Promise<ViewerStanding> {
   const row = await oneOrNull<ViewerStanding>(
     client,
     `SELECT
-       EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2 AND removed_at IS NULL AND banned_at IS NULL) AS member,
-       EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2 AND banned_at IS NOT NULL) AS banned,
+       EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2 AND removed_at IS NULL) AS member,
        EXISTS (SELECT 1 FROM challenge_participants WHERE challenge_id = $3 AND user_id = $2 AND removed_at IS NULL) AS participant,
        (SELECT count(*)::int FROM group_members WHERE group_id = $1 AND removed_at IS NULL) AS "memberCount"`,
     [invite.group_id, userId, invite.challenge_id],
   );
-  return row ?? { member: false, banned: false, participant: false, memberCount: 0 };
+  return row ?? { member: false, participant: false, memberCount: 0 };
 }
 
 /** Where they already stand wins over the link's own state: "you're already in" beats "this link expired". */
 function viewerStatus(invite: InviteRow, standing: ViewerStanding | null): ViewerInviteStatus {
   const status = inviteStatus(invite);
-  if (standing?.banned) return "banned";
   if (standing?.member) {
     if (!invite.challenge_id) return "member";
     if (standing.participant) return "participant";
@@ -278,7 +276,6 @@ export async function acceptInvite(session: SessionContext, token: string) {
       throw new ApiError(410, `invite_${status}`, messages[status]);
     }
 
-    await assertNotBanned(client, invite.group_id, session.user.id);
     await assertGroupHasCapacity(client, invite.group_id, session.user.id);
     const userIds = [session.user.id];
     await lockGroupMemberships(client, userIds);

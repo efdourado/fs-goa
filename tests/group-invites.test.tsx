@@ -125,7 +125,7 @@ test("members and pending invitations each preview three rows and expand indepen
   }
 });
 
-test("role changes run directly while bans and cancellations confirm inside the dialog", async () => {
+test("role changes run directly while removals and cancellations confirm inside the dialog", async () => {
   const { root, cleanup } = setup();
   const calls: string[] = [];
   const findButton = (label: string, scope: ParentNode = document) => {
@@ -135,7 +135,7 @@ test("role changes run directly while bans and cancellations confirm inside the 
   };
   const handlers = {
     onSetMemberRole: async (id, role) => { calls.push(`role:${id}:${role}`); },
-    onSetMemberBan: async (id, banned) => { calls.push(`ban:${id}:${banned}`); },
+    onRemoveMember: async (id) => { calls.push(`remove:${id}`); },
     onCancelRequest: async (id) => { calls.push(`cancel:${id}`); },
   } satisfies Partial<ComponentProps<typeof GroupScreen>>;
   try {
@@ -161,7 +161,7 @@ test("role changes run directly while bans and cancellations confirm inside the 
     await act(async () => findButton("@teste").click());
     const memberDialog = document.querySelector("dialog")!;
     const promote = findButton("Tornar admin", memberDialog);
-    assert.equal(findButton("Banir", memberDialog).nextElementSibling, promote);
+    assert.equal(findButton("Remover do grupo", memberDialog).nextElementSibling, promote);
     assert.equal(promote.hasAttribute("aria-expanded"), false);
     await act(async () => promote.click());
     assert.deepEqual(calls, ["role:u:admin"]);
@@ -177,7 +177,7 @@ test("role changes run directly while bans and cancellations confirm inside the 
     await act(async () => demote.click());
     assert.deepEqual(calls, ["role:u:admin", "role:u:participant"]);
     assert.equal(document.querySelector("dialog"), null);
-    await confirm("@teste", "Gerenciar Teste", "Banir", "Confirmar banimento", "ban:u:true");
+    await confirm("@teste", "Gerenciar Teste", "Remover do grupo", "Confirmar remoção", "remove:u");
     await confirm("@outra", "Convite para Outra", "Cancelar convite", "Confirmar cancelamento", "cancel:pending");
 
     await act(async () => root.render(withIntl(groupScreen({

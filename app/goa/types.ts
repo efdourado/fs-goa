@@ -102,8 +102,6 @@ export interface GroupSummary {
   members?: Member[];
   /** Outgoing @-invites still awaiting the invitee's approval (only for owners/admins). */
   pendingRequests?: PendingGroupRequest[];
-  /** People banned from the group — only sent to those who run it. */
-  banned?: Array<{ id: Id; name: string; username: string }>;
 }
 
 interface FieldOption {
@@ -610,7 +608,7 @@ export interface InvitePreview {
   invitedBy?: string;
   expiresAt?: string | null;
   /** `member`/`participant`: already where the link leads; `closed`: its challenge stopped taking people. */
-  status?: "valid" | "expired" | "revoked" | "exhausted" | "closed" | "member" | "participant" | "banned" | "full";
+  status?: "valid" | "expired" | "revoked" | "exhausted" | "closed" | "member" | "participant" | "full";
   accepted?: boolean;
   /** Signed in and in the group (offers "Open group" from a closed challenge's link). */
   member?: boolean;

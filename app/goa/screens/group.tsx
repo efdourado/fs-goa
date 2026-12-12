@@ -87,7 +87,7 @@ export function GroupScreen({
   onDeleteGroup,
   onLeaveGroup,
   onSetMemberRole,
-  onSetMemberBan,
+  onRemoveMember,
   challengeLimit,
 }: {
   group: GroupSummary;
@@ -112,7 +112,8 @@ export function GroupScreen({
   /** Present for owners: promote a participant to admin or demote an admin back. */
   onSetMemberRole?: (userId: Id, role: "admin" | "participant") => Promise<void>;
   /** Present for those who run the group: ban a member (everything of theirs here is erased) or lift a ban. */
-  onSetMemberBan?: (userId: Id, banned: boolean) => Promise<void>;
+  /** Out of the group, their records erased, the same as leaving; an invite can bring them back. */
+  onRemoveMember?: (userId: Id) => Promise<void>;
 }) {
   const t = useTranslations("group");
   const canManageGroup = canManage(group.role);
@@ -144,26 +145,24 @@ export function GroupScreen({
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupError, setGroupError] = useState<string | null>(null);
   const [groupSuccess, setGroupSuccess] = useState<string | null>(null);
-  const [roleError, setRoleError] = useState<string | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<SelectedPerson | null>(null);
   const [confirmation, setConfirmation] = useState<PersonAction | null>(null);
   const memberCount = group.memberCount ?? group.members?.length ?? 0;
   const headerMembers = (group.members ?? []).slice(0, memberCount > 3 ? 2 : 3);
   const remainingMemberCount = memberCount - headerMembers.length;
   const [leaving, setLeaving] = useState(false);
-  const [unbanBusyId, setUnbanBusyId] = useState<Id | null>(null);
 
   const selectedMember = selectedPerson?.kind === "member" ? group.members?.find((member) => member.id === selectedPerson.id) : undefined;
   const selectedInvite = selectedPerson?.kind === "invite" ? selectedPerson.request : undefined;
   const person = selectedMember ?? selectedInvite;
   const personActions: PersonAction[] = [];
   if (selectedMember && selectedMember.role !== "owner") {
-    if (onSetMemberBan && (group.role === "owner" || selectedMember.role === "participant")) {
+    if (onRemoveMember && (group.role === "owner" || selectedMember.role === "participant")) {
       personActions.push({
-        label: t("ban"),
-        confirmation: { label: t("confirmBan"), body: t("banBody", { name: selectedMember.name }) },
+        label: t("removeMember"),
+        confirmation: { label: t("confirmRemoveMember"), body: t("removeMemberBody", { name: selectedMember.name }) },
         danger: true,
-        run: () => onSetMemberBan(selectedMember.id, true),
+        run: () => onRemoveMember(selectedMember.id),
       });
     }
     if (onSetMemberRole && group.role === "owner") {
@@ -184,19 +183,6 @@ export function GroupScreen({
         setMemberSuccess(t("inviteCancelled"));
       },
     });
-  }
-
-  async function unban(userId: Id) {
-    if (!onSetMemberBan) return;
-    setUnbanBusyId(userId);
-    setRoleError(null);
-    try {
-      await onSetMemberBan(userId, false);
-    } catch (cause) {
-      setRoleError(f.error(cause));
-    } finally {
-      setUnbanBusyId(null);
-    }
   }
 
   function openGroupEdit() {
@@ -520,24 +506,7 @@ export function GroupScreen({
               }}
             />
           ) : <p className="text-sm leading-6 text-[var(--muted)]">{t("membersUnavailable")}</p>}
-          {onSetMemberRole || onSetMemberBan ? <div className="mt-2"><StatusMessage error={roleError} /></div> : null}
 
-          {onSetMemberBan && group.banned?.length ? (
-            <div className="mt-6 border-t border-[var(--line)] pt-5">
-              <h3 className="text-sm font-semibold">{t("bannedTitle")}</h3>
-              <ul className="mt-2 divide-y divide-[var(--line)]">
-                {group.banned.map((person) => (
-                  <li className="flex items-center justify-between gap-3 py-3" key={person.id}>
-                    <span className="min-w-0">
-                      <strong className="block truncate text-sm">{person.name}</strong>
-                      <small className="text-[var(--muted)]">@{person.username}</small>
-                    </span>
-                    <Button className="flex-none px-3 text-xs" variant="ghost" disabled={unbanBusyId === person.id} onClick={() => void unban(person.id)}>{unbanBusyId === person.id ? tc("saving") : t("unban")}</Button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
 
           {canManageGroup && pendingRequests.length ? (
             <div className="mt-6 border-t border-[var(--line)] pt-5">

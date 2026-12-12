@@ -9036,7 +9036,7 @@ test("o chat de criação: treino numa lista nova e hábito que conta rumo a uma
   assert.equal(counted?.config?.count?.goal?.value, 100, "a meta fica guardada no campo");
 });
 
-test("banir: tudo da pessoa some do grupo, ela não volta por convite, dois admins ao mesmo tempo dão um banimento só, e desfazer libera", async () => {
+test("remover: tudo da pessoa some do grupo, dois admins ao mesmo tempo dão uma remoção só, e um convite traz de volta do zero", async () => {
   const owner = await register("Olívia Bane", "olivia_bane");
   const admin = await register("Abel Admin", "abel_bane");
   const target = await register("Tito Banido", "tito_bane");
@@ -9057,15 +9057,15 @@ test("banir: tudo da pessoa some do grupo, ela não volta por convite, dois admi
     await call("POST", `/api/challenges/${cid}/entries`, { session: person, body: { itemId: detail.items[0].id, entryTypeId: rating.id, values: { [nota]: 3 } } });
   }
 
-  // Quem não manda não bane; admin não bane admin nem o dono; ninguém bane a si mesmo.
-  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/ban`, { session: target, body: {} })).response.status, 403);
-  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/ban`, { session: admin, body: {} })).response.status, 403);
-  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/ban`, { session: owner, body: {} })).response.status, 400);
+  // Quem não manda não remove; admin não remove o dono; ninguém remove a si mesmo.
+  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/remove`, { session: target, body: {} })).response.status, 403);
+  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/remove`, { session: admin, body: {} })).response.status, 403);
+  assert.equal((await call("POST", `/api/groups/${gid}/members/${owner.user.id}/remove`, { session: owner, body: {} })).response.status, 400);
 
-  // Dois admins tocam em "Banir" no mesmo instante: um banimento só, nenhum erro.
+  // Dois admins tocam em "Remover" no mesmo instante: uma remoção só, nenhum erro.
   const [first, second] = await Promise.all([
-    call("POST", `/api/groups/${gid}/members/${target.user.id}/ban`, { session: owner, body: {} }),
-    call("POST", `/api/groups/${gid}/members/${target.user.id}/ban`, { session: admin, body: {} }),
+    call("POST", `/api/groups/${gid}/members/${target.user.id}/remove`, { session: owner, body: {} }),
+    call("POST", `/api/groups/${gid}/members/${target.user.id}/remove`, { session: admin, body: {} }),
   ]);
   assert.deepEqual([first.response.status, second.response.status], [200, 200], JSON.stringify([first.body, second.body]));
   assert.equal([first, second].filter((result) => (result.body as { idempotent: boolean }).idempotent).length, 1, "o segundo encontra já feito");
@@ -9083,16 +9083,18 @@ test("banir: tudo da pessoa some do grupo, ela não volta por convite, dois admi
   assert.ok(!JSON.stringify((await call("GET", `/api/challenges/${cid}/entries`, { session: owner })).body).includes(target.user.id));
   assert.equal((await call("GET", `/api/challenges/${cid}`, { session: target })).response.status >= 400, true, "ele não vê mais o desafio");
 
-  // Banido não volta: nem pelo link, nem por @convite, até desfazerem.
+  // Remover não é banir: nada fica guardado, e o mesmo link traz a pessoa de volta, sem nada do que tinha.
+  type Boot = { groups: Array<Record<string, unknown> & { id: string }> };
+  const managed = ((await call("GET", "/api/bootstrap", { session: admin })).body as Boot).groups.find((group) => group.id === gid)!;
+  assert.equal(Object.hasOwn(managed, "banned"), false, "não existe lista de banidos");
   const back = await call("POST", `/api/invites/${invite.token}`, { session: target, body: {} });
-  assert.equal(back.response.status, 403, JSON.stringify(back.body));
-  assert.equal((await call("POST", `/api/groups/${gid}/members`, { session: owner, body: { username: target.user.username } })).response.status, 409);
-  type Boot = { groups: Array<{ id: string; banned?: Array<{ id: string }> }> };
-  const banned = ((await call("GET", "/api/bootstrap", { session: admin })).body as Boot).groups.find((group) => group.id === gid)?.banned ?? [];
-  assert.deepEqual(banned.map((person) => person.id), [target.user.id], "quem manda vê a lista de banidos");
-
-  assert.equal((await call("POST", `/api/groups/${gid}/members/${target.user.id}/unban`, { session: admin, body: {} })).response.status, 200);
-  assert.equal((await call("POST", `/api/invites/${invite.token}`, { session: target, body: {} })).response.status, 200, "desfeito o banimento, o convite volta a valer");
+  assert.equal(back.response.status, 200, JSON.stringify(back.body));
+  const returned = await adminPool.query<{ entries: number; active: number }>(
+    `SELECT (SELECT count(*)::int FROM entries WHERE challenge_id = $1 AND participant_user_id = $2) AS entries,
+            (SELECT count(*)::int FROM group_members WHERE group_id = $3 AND user_id = $2 AND removed_at IS NULL) AS active`,
+    [cid, target.user.id, gid],
+  );
+  assert.deepEqual(returned.rows[0], { entries: 0, active: 1 }, "voltou do zero");
 });
 
 test("apagar a conta apaga também o que era da pessoa nos grupos dos outros", async () => {
