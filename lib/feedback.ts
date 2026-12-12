@@ -53,17 +53,9 @@ export async function submitFeedback(
 
   const friction = optionalText(body, "friction", 4_000);
   const wish = optionalText(body, "wish", 4_000);
-  const workaround = optionalText(body, "workaround", 4_000);
-  const contactOk = optionalBoolean(body.contactOk) === true;
-  const contactEmail = contactOk ? optionalText(body, "contactEmail", 254) : null;
-  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(contactEmail)) {
-    throw new ApiError(400, "invalid_email", "E-mail de contato inválido.");
-  }
 
   const route = optionalText(body, "route", 200);
   const locale = optionalText(body, "locale", 20);
-  const templateKind = optionalText(body, "templateKind", 40);
-  const userRole = optionalText(body, "userRole", 40);
 
   await inTransaction(async (client) => {
     if (session) {
@@ -78,28 +70,22 @@ export async function submitFeedback(
     }
     await client.query(
       `INSERT INTO feedback
-        (id, user_id, route, app_version, locale, template_kind, user_role, form_version,
-         area, goal, succeeded, ease, friction, impact, workaround, wish,
-         contact_email, contact_ok, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,now())`,
+        (id, user_id, route, app_version, locale, form_version,
+         area, goal, succeeded, ease, friction, impact, wish, created_at)
+       VALUES ($1,$2,$3,$4,$5,2,$6,$7,$8,$9,$10,$11,$12,now())`,
       [
         crypto.randomUUID(),
         session?.user.id ?? null,
         route,
         context.appVersion,
         locale,
-        templateKind,
-        userRole,
         area,
         goal,
         succeeded,
         ease,
         friction,
         impact,
-        workaround,
         wish,
-        contactEmail,
-        contactOk,
       ],
     );
   });
@@ -112,6 +98,7 @@ export async function adminFeedback() {
     const result = await client.query<{
       id: string;
       created_at: Date;
+      resolved_at: Date | null;
       area: string;
       goal: string;
       impact: string;
@@ -119,27 +106,20 @@ export async function adminFeedback() {
       ease: number | null;
       friction: string | null;
       wish: string | null;
-      workaround: string | null;
       route: string | null;
-      locale: string | null;
-      template_kind: string | null;
-      user_role: string | null;
-      app_version: string | null;
-      contact_email: string | null;
-      contact_ok: boolean;
       username: string | null;
     }>(
-      `SELECT f.id, f.created_at, f.area, f.goal, f.impact, f.succeeded, f.ease, f.friction,
-              f.wish, f.workaround, f.route, f.locale, f.template_kind, f.user_role, f.app_version,
-              f.contact_email, f.contact_ok, u.username
+      `SELECT f.id, f.created_at, f.resolved_at, f.area, f.goal, f.impact, f.succeeded, f.ease, f.friction,
+              f.wish, f.route, u.username
          FROM feedback f LEFT JOIN users u ON u.id = f.user_id
         ORDER BY f.created_at DESC
-        LIMIT 200`,
+        LIMIT 300`,
     );
     return {
       items: result.rows.map((row) => ({
         id: row.id,
         createdAt: row.created_at.toISOString(),
+        resolvedAt: row.resolved_at ? row.resolved_at.toISOString() : null,
         area: row.area,
         goal: row.goal,
         impact: row.impact,
@@ -147,15 +127,23 @@ export async function adminFeedback() {
         ease: row.ease,
         friction: row.friction,
         wish: row.wish,
-        workaround: row.workaround,
         route: row.route,
-        locale: row.locale,
-        templateKind: row.template_kind,
-        userRole: row.user_role,
-        appVersion: row.app_version,
-        contact: row.contact_ok ? row.contact_email : null,
         username: row.username,
       })),
     };
+  });
+}
+
+/** Marks a feedback item resolved, or opens it again. */
+export async function setFeedbackResolved(body: Record<string, unknown>) {
+  const id = stringValue(body, "id", { min: 1, max: 100 })!;
+  const resolved = body.resolved === true;
+  return withClient(async (client) => {
+    const result = await client.query(
+      `UPDATE feedback SET resolved_at = ${resolved ? "coalesce(resolved_at, now())" : "NULL"} WHERE id = $1`,
+      [id],
+    );
+    if (!result.rowCount) throw new ApiError(404, "not_found", "Feedback não encontrado.");
+    return { id, resolved };
   });
 }

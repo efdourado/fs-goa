@@ -2,7 +2,6 @@
 
 import { StateButton } from "../state-button";
 
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 
@@ -49,7 +48,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  * avatar, sliders and "⋯" menus (account, templates, bin, theme, language, about,
  * contact, sign out). One page on every screen size; on a computer the avatar opens it.
  */
-export function YouScreen({ user, challengeCount, groupCount, onAccount, onTemplates, onTrash, onAbout, onLogout }: {
+export function YouScreen({ user, challengeCount, groupCount, onAccount, onTemplates, onTrash, onAbout, onAdmin, onLogout }: {
   user: User;
   challengeCount: number;
   groupCount: number;
@@ -57,6 +56,7 @@ export function YouScreen({ user, challengeCount, groupCount, onAccount, onTempl
   onTemplates: () => void;
   onTrash: () => void;
   onAbout: () => void;
+  onAdmin: () => void;
   onLogout: () => Promise<void>;
 }) {
   const t = useTranslations("you");
@@ -103,7 +103,7 @@ export function YouScreen({ user, challengeCount, groupCount, onAccount, onTempl
       <Section title="Goa">
         <StateButton type="button" className={rowClass} onClick={onAbout}>{ICONS.about}{tNav("about")}<Chevron /></StateButton>
         <a className={rowClass} href={`mailto:${CONTACT_EMAIL}`}>{ICONS.contact}{tAbout("contactButton")}<Chevron /></a>
-        {user.platformAdmin ? <Link className={rowClass} href="/admin">{ICONS.admin}{tNav("admin")}<Chevron /></Link> : null}
+        {user.platformAdmin ? <StateButton type="button" className={rowClass} onClick={onAdmin}>{ICONS.admin}{tNav("admin")}<Chevron /></StateButton> : null}
       </Section>
 
       <StateButton

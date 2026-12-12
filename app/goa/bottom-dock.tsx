@@ -31,6 +31,7 @@ export function dockTabFor(screen: Screen): DockTab | null {
     case "you":
     case "account":
     case "personal-trash":
+    case "platform":
     case "about":
     case "templates":
     case "template":

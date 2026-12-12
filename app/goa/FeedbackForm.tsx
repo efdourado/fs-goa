@@ -7,10 +7,9 @@ import { type FormEvent, useState } from "react";
 
 import { apiRequest } from "./api";
 import { useGoaFormat } from "./format";
-import { Button, cardClass, cx, inputClass, labelClass, Select, StatusMessage } from "./ui";
+import { Button, cardClass, cx, inputClass, labelClass, StatusMessage } from "./ui";
 
 const IMPACTS = ["blocked", "effort", "minor", "idea"] as const;
-const WORKAROUNDS = ["spreadsheet", "whatsapp", "notion", "other_app", "none"] as const;
 
 export function FeedbackForm() {
   const t = useTranslations("feedbackPage");
@@ -19,8 +18,6 @@ export function FeedbackForm() {
   const [succeeded, setSucceeded] = useState<"" | "yes" | "no">("");
   const [ease, setEase] = useState<number | null>(null);
   const [impact, setImpact] = useState<(typeof IMPACTS)[number] | "">("");
-  const [workaround, setWorkaround] = useState("");
-  const [contactOk, setContactOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -44,10 +41,7 @@ export function FeedbackForm() {
           ease,
           friction: String(form.get("friction") ?? "").trim() || null,
           impact,
-          workaround: String(form.get("workaround") ?? "") || null,
           wish: String(form.get("wish") ?? "").trim() || null,
-          contactOk,
-          contactEmail: contactOk ? String(form.get("contactEmail") ?? "").trim() : null,
           route: typeof document !== "undefined" ? new URL(document.referrer || location.href).pathname : null,
           locale,
         },
@@ -150,25 +144,9 @@ export function FeedbackForm() {
       </fieldset>
 
       <label className="block">
-        <span className={labelClass}>{t("q6")}</span>
-        <Select name="workaround" value={workaround} onChange={setWorkaround}
-          options={[{ value: "", label: t("q6None") }, ...WORKAROUNDS.map((value) => ({ value: t(`workaround.${value}`), label: t(`workaround.${value}`) }))]} />
-      </label>
-
-      <label className="block">
         <span className={labelClass}>{t("q7")}</span>
         <textarea className={inputClass} name="wish" rows={3} maxLength={4000} />
       </label>
-
-      <fieldset>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={contactOk} onChange={(event) => setContactOk(event.target.checked)} />
-          {t("q8")}
-        </label>
-        {contactOk ? (
-          <input className={cx(inputClass, "mt-2")} name="contactEmail" type="email" maxLength={254} placeholder={t("q8Placeholder")} />
-        ) : null}
-      </fieldset>
 
       <StatusMessage error={error} />
       <Button type="submit" className="w-full" disabled={busy}>{busy ? t("sending") : t("send")}</Button>

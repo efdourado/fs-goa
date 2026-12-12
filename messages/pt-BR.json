@@ -208,6 +208,8 @@
       "invalid_username": "Use de 3 a 32 letras minúsculas, números, ponto, hífen ou sublinhado.",
       "invalid_current_password": "Senha incorreta.",
       "login_limited": "Muitas tentativas. Aguarde 15 minutos.",
+      "invalid_reset_link": "Este link não vale mais. Peça um novo a quem mandou.",
+      "invalid_password": "A nova senha precisa ter ao menos 10 caracteres.",
       "invite_not_found": "Este link não leva a lugar nenhum.",
       "invite_expired": "Este link expirou.",
       "invite_revoked": "Este link foi desativado.",
@@ -1520,18 +1522,7 @@
       "idea": "Só uma ideia pro futuro"
     },
     "impactRequired": "Escolha o impacto.",
-    "q6": "Como você resolve isso hoje?",
-    "q6None": "Não resolvo / não se aplica",
-    "workaround": {
-      "spreadsheet": "Planilha",
-      "whatsapp": "WhatsApp",
-      "notion": "Notion",
-      "other_app": "Outro app",
-      "none": "Não resolvo"
-    },
     "q7": "Que mudança faria você voltar mais vezes ou indicar o Goa?",
-    "q8": "Podemos entrar em contato sobre isso?",
-    "q8Placeholder": "Seu e-mail (opcional)",
     "sending": "Enviando…",
     "send": "Enviar",
     "thanksTitle": "Recebido. Obrigado!",
@@ -2602,6 +2593,23 @@
     "suggestion": "Sugestão",
     "suggestionHint": "Criada junto com a cópia.",
     "loading": "Carregando bibliotecas…"
+  },
+  "newPasswordPage": {
+    "title": "Nova senha",
+    "lede": "Escolha a senha que você vai usar para entrar.",
+    "for": "Para @{username}",
+    "checking": "Conferindo o link…",
+    "invalid": "Este link não vale mais.",
+    "invalidHint": "Ele vale uma hora e uma vez só. Peça um novo a quem mandou.",
+    "password": "Nova senha",
+    "confirmation": "Repita a senha",
+    "hint": "Pelo menos 10 caracteres.",
+    "mismatch": "As duas senhas não são iguais.",
+    "save": "Salvar senha",
+    "saving": "Salvando…",
+    "done": "Senha trocada.",
+    "doneHint": "Você saiu de todos os aparelhos. Entre com a senha nova.",
+    "signIn": "Entrar"
   },
   "privacy": {
     "title": "Privacidade",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { after, before, test } from "node:test";
 import pg from "pg";
 
@@ -96,6 +97,17 @@ after(async () => {
   const { getPool } = await import("../../lib/db");
   await getPool().end();
 });
+
+/** Everything the platform console can read, as one string: the place private text must never show up. */
+async function adminConsoleDump(session: ClientSession): Promise<string> {
+  const paths = ["/api/admin/summary", "/api/admin/insights", "/api/admin/users", "/api/admin/feedback", "/api/admin/system"];
+  const bodies = await Promise.all(paths.map(async (path) => {
+    const result = await call("GET", path, { session });
+    assert.equal(result.response.status, 200, `${path}: ${JSON.stringify(result.body)}`);
+    return result.body;
+  }));
+  return JSON.stringify(bodies);
+}
 
 test("executa o MVP completo com isolamento, métricas, vitrine e duplicação estrutural", async () => {
   const owner = await register("Eduardo", "eduardo");
@@ -1563,17 +1575,22 @@ test("área de administração: acesso, painel agregado e contas (sem lixeira gl
   // re-login so the session row reflects platform_admin
   const adminSession = await login("plataforma_admin");
 
-  assert.equal((await call("GET", "/api/admin/overview", { session: member })).response.status, 404, "não-admin recebe 404");
-  assert.equal((await call("GET", "/api/admin/overview")).response.status, 404, "anônimo recebe 404");
+  assert.equal((await call("GET", "/api/admin/summary", { session: member })).response.status, 404, "não-admin recebe 404");
+  assert.equal((await call("GET", "/api/admin/summary")).response.status, 404, "anônimo recebe 404");
 
-  const overview = await call("GET", "/api/admin/overview", { session: adminSession });
-  assert.equal(overview.response.status, 200, JSON.stringify(overview.body));
-  const overviewBody = overview.body as { users: { total: number }; storage: { tables: unknown[] } };
-  assert.ok(overviewBody.users.total >= 2);
-  assert.ok(Array.isArray(overviewBody.storage.tables) && overviewBody.storage.tables.length > 0);
+  const summary = await call("GET", "/api/admin/summary", { session: adminSession });
+  assert.equal(summary.response.status, 200, JSON.stringify(summary.body));
+  const summaryBody = summary.body as { accounts: number; weekly: unknown[] };
+  assert.ok(summaryBody.accounts >= 2, "a equipe também conta");
+  assert.equal(summaryBody.weekly.length, 8, "oito semanas no gráfico");
+
+  const system = await call("GET", "/api/admin/system", { session: adminSession });
+  assert.equal(system.response.status, 200, JSON.stringify(system.body));
+  assert.ok((system.body as { tables: unknown[] }).tables.length > 0);
 
   assert.equal((await call("GET", "/api/admin/users", { session: adminSession })).response.status, 200);
-  assert.equal((await call("GET", "/api/admin/audit", { session: adminSession })).response.status, 200);
+  // The per-group audit feed (redacted JSON) is gone from the console.
+  assert.equal((await call("GET", "/api/admin/audit", { session: adminSession })).response.status, 404, "sem feed de auditoria de grupo");
 
   // The platform admin has NO global bin — not the list, not purge (docs/architecture.md › Administração e privacidade).
   assert.equal((await call("GET", "/api/admin/trash", { session: adminSession })).response.status, 404, "sem lixeira global no /admin");
@@ -1583,12 +1600,10 @@ test("área de administração: acesso, painel agregado e contas (sem lixeira gl
     "sem purge de conteúdo de terceiros pelo /admin",
   );
 
-  // The owner runs the bin themselves: bin → it counts in the overview → purge.
+  // The owner runs the bin themselves: bin → purge.
   const group = await call("POST", "/api/groups", { session: member, body: { name: "Para purgar" } });
   const groupId = (group.body as { id: string }).id;
   await call("DELETE", `/api/groups/${groupId}`, { session: member });
-  const withTrash = await call("GET", "/api/admin/overview", { session: adminSession });
-  assert.ok((withTrash.body as { groups: { trashed: number } }).groups.trashed >= 1, "o painel conta grupos na lixeira em agregado");
   const purge = await call("POST", "/api/personal/trash/purge", {
     session: member, body: { kind: "group", id: groupId, confirmation: "Para purgar" },
   });
@@ -1605,6 +1620,52 @@ test("área de administração: acesso, painel agregado e contas (sem lixeira gl
 
   const selfDisable = await call("POST", "/api/admin/users/disable", { session: adminSession, body: { userId: admin.user.id, disabled: true } });
   assert.equal(selfDisable.response.status, 400, "admin não desativa a própria conta");
+
+  // The list comes in pages of 30, filtered by state and searched by name or @username on the server.
+  type UsersPage = { page: number; pages: number; total: number; capped: boolean; counts: { all: number; off: number }; users: Array<{ id: string; username: string }> };
+  for (let index = 0; index < 31; index += 1) {
+    await adminPool.query(
+      `INSERT INTO users (id, display_name, username, username_normalized, password_hash) VALUES ($1, $2, $3, $3, NULL)`,
+      [crypto.randomUUID(), `Pagina ${index}`, `pagina_lote_${index}`],
+    );
+  }
+  const first = (await call("GET", "/api/admin/users", { session: adminSession })).body as UsersPage;
+  assert.equal(first.users.length, 30, "30 por página");
+  assert.ok(first.pages >= 2 && first.total === first.counts.all);
+  const second = (await call("GET", "/api/admin/users?page=2", { session: adminSession })).body as UsersPage;
+  assert.ok(second.users.every((user) => !first.users.some((other) => other.id === user.id)), "a página 2 não repete a 1");
+  const searched = (await call("GET", "/api/admin/users?q=%40pagina_lote_", { session: adminSession })).body as UsersPage;
+  assert.equal(searched.counts.all, 31, "a busca aceita @ e conta só o que casa");
+  const literal = (await call("GET", "/api/admin/users?q=pagina%25", { session: adminSession })).body as UsersPage;
+  assert.equal(literal.counts.all, 0, "% na busca é texto, não curinga");
+  const off = (await call("GET", "/api/admin/users?filter=off&q=membro_comum_admin", { session: adminSession })).body as UsersPage;
+  assert.deepEqual(off.users.map((user) => user.username), ["membro_comum_admin"], "desativada aparece em Desativadas");
+  assert.equal(first.capped, false);
+
+  // Only the 600 newest accounts are paged (20 pages); older ones are found by searching.
+  await adminPool.query(
+    `INSERT INTO users (id, display_name, username, username_normalized, password_hash, created_at)
+     SELECT gen_random_uuid()::text, 'Novo ' || n, 'novo_lote_' || n, 'novo_lote_' || n, NULL, now() + n * interval '1 second'
+     FROM generate_series(1, 600) AS n`,
+  );
+  const capped = (await call("GET", "/api/admin/users?page=99", { session: adminSession })).body as UsersPage;
+  assert.equal(capped.capped, true, "mais de 600 contas: avisa");
+  assert.equal(capped.total, 600);
+  assert.equal(capped.pages, 20, "no máximo 20 páginas");
+  assert.equal(capped.page, 20, "página além do fim volta à última");
+  assert.equal(capped.users.length, 30);
+  const older = (await call("GET", "/api/admin/users?q=pagina_lote_", { session: adminSession })).body as UsersPage;
+  assert.equal(older.counts.all, 31, "a busca acha contas fora das 600 mais recentes");
+  await adminPool.query("DELETE FROM users WHERE username LIKE 'novo\\_lote\\_%'");
+
+  // Every action on someone's account lands in the console's log, by username.
+  const log = (await call("GET", "/api/admin/system", { session: adminSession })).body as {
+    adminActions: Array<{ action: string; actor: string | null; target: string | null }>;
+  };
+  assert.ok(
+    log.adminActions.some((row) => row.action === "account.disabled" && row.actor === "plataforma_admin" && row.target === "membro_comum_admin"),
+    "desativar fica registrado",
+  );
 });
 
 test("e-mail, login por e-mail e edição de conta", async () => {
@@ -1631,10 +1692,11 @@ test("e-mail, login por e-mail e edição de conta", async () => {
   const relog = await call("POST", "/api/auth/login", { body: { username: "carla_email", password: "uma senha segura 123" } });
   assert.equal(relog.response.status, 200, "login por usuário");
 
-  // Self-service password reset is withdrawn until there is an e-mail channel to
-  // deliver the link (docs/architecture.md › Fora de escopo). The routes simply do not exist.
+  // There is no e-mail channel, so no self-service "forgot password"; a reset needs a link an admin issued.
   assert.equal((await call("POST", "/api/auth/forgot", { body: { email: "carla@example.com" } })).response.status, 404, "sem rota de 'esqueci a senha'");
-  assert.equal((await call("POST", "/api/auth/reset", { body: { token: "x".repeat(43), password: "nova senha bem forte 9" } })).response.status, 404, "sem rota de redefinição");
+  const bogus = await call("POST", "/api/auth/reset", { body: { token: "x".repeat(43), password: "nova senha bem forte 9" } });
+  assert.equal(bogus.response.status, 400, "token inventado não troca senha");
+  assert.equal((bogus.body as { error: string }).error, "invalid_reset_link");
   const users = await call("GET", "/api/admin/users", { session: adminSession });
   assert.ok(
     !("pendingReset" in ((users.body as { users: Array<Record<string, unknown>> }).users[0] ?? {})),
@@ -1663,14 +1725,14 @@ test("e-mail, login por e-mail e edição de conta", async () => {
     assert.equal(r.response.status, 200, JSON.stringify(r.body));
     return { cookie: (r.response.headers.get("set-cookie") ?? "").split(";", 1)[0], csrf: (r.body as { csrfToken: string }).csrfToken, user: (r.body as { user: ClientSession["user"] }).user };
   }
-  assert.equal((await call("GET", "/api/admin/overview", { session: await carlaSession() })).response.status, 404, "sem promoção: 404");
+  assert.equal((await call("GET", "/api/admin/summary", { session: await carlaSession() })).response.status, 404, "sem promoção: 404");
   const promote = await call("POST", "/api/admin/users/set-admin", { session: adminSession, body: { userId: carla.user.id, platformAdmin: true } });
   assert.equal(promote.response.status, 200, JSON.stringify(promote.body));
-  assert.equal((await call("GET", "/api/admin/overview", { session: await carlaSession() })).response.status, 200, "conta promovida enxerga o painel");
+  assert.equal((await call("GET", "/api/admin/summary", { session: await carlaSession() })).response.status, 200, "conta promovida enxerga o painel");
   assert.equal((await call("POST", "/api/admin/users/set-admin", { session: adminSession, body: { userId: admin.user.id, platformAdmin: false } })).response.status, 400, "admin não muda o próprio acesso");
   const demote = await call("POST", "/api/admin/users/set-admin", { session: adminSession, body: { userId: carla.user.id, platformAdmin: false } });
   assert.equal(demote.response.status, 200, JSON.stringify(demote.body));
-  assert.equal((await call("GET", "/api/admin/overview", { session: await carlaSession() })).response.status, 404, "após rebaixar, volta a 404");
+  assert.equal((await call("GET", "/api/admin/summary", { session: await carlaSession() })).response.status, 404, "após rebaixar, volta a 404");
 });
 
 test("fase 0: feedback, link de reunião e remoção da própria conta", async () => {
@@ -1692,6 +1754,21 @@ test("fase 0: feedback, link de reunião e remoção da própria conta", async (
     400,
   );
 
+  // The console reads it and marks it resolved (or opens it again); the dropped questions are simply ignored.
+  await call("POST", "/api/feedback", { session: host, body: { area: "registro", goal: "registrar ontem", impact: "blocked", workaround: "planilha", contactOk: true, contactEmail: "a@b.co" } });
+  const fbAdmin = await register("Feedback Admin", "feedback_admin_f0");
+  await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [fbAdmin.user.id]);
+  const fbAdminSession = await login("feedback_admin_f0");
+  const inbox = (await call("GET", "/api/admin/feedback", { session: fbAdminSession })).body as { items: Array<Record<string, unknown> & { id: string; goal: string; resolvedAt: string | null }> };
+  const blocked = inbox.items.find((item) => item.goal === "registrar ontem")!;
+  assert.equal(blocked.resolvedAt, null);
+  assert.ok(!("workaround" in blocked) && !("contact" in blocked), "sem as perguntas removidas");
+  const resolved = await call("POST", "/api/admin/feedback/resolve", { session: fbAdminSession, body: { id: blocked.id, resolved: true } });
+  assert.equal(resolved.response.status, 200, JSON.stringify(resolved.body));
+  const after = (await call("GET", "/api/admin/feedback", { session: fbAdminSession })).body as { items: Array<{ id: string; resolvedAt: string | null }> };
+  assert.ok(after.items.find((item) => item.id === blocked.id)?.resolvedAt, "marcado como resolvido");
+  assert.equal((await call("POST", "/api/admin/feedback/resolve", { session: host, body: { id: blocked.id, resolved: false } })).response.status, 404, "só o admin resolve");
+
   const soloGroup = await call("POST", "/api/groups", { session: host, body: { name: "Clube solo" } });
   const soloGroupId = (soloGroup.body as { id: string }).id;
   const sharedGroup = await call("POST", "/api/groups", { session: host, body: { name: "Clube com gente" } });
@@ -1711,7 +1788,7 @@ test("fase 0: feedback, link de reunião e remoção da própria conta", async (
   assert.match(removed.response.headers.get("set-cookie") ?? "", /__Host-goa_session=;|Max-Age=0/i);
   assert.equal((await call("GET", "/api/bootstrap", { session: host })).response.status, 200);
   assert.equal(
-    (await call("POST", "/api/feedback", { session: host, body: { area: "a", goal: "b", impact: "minor" } })).response.status,
+    (await call("POST", "/api/feedback", { session: host, body: { area: "conta", goal: "mandar uma ideia", impact: "minor" } })).response.status,
     201,
     "a sessão foi revogada, mas o feedback anônimo ainda funciona",
   );
@@ -2492,14 +2569,11 @@ test("cópia de modelo (fase 7): só a estrutura, nunca os itens, o escopo compa
   assert.equal(await count("SELECT count(*) AS n FROM challenge_items WHERE challenge_id = $1", (plain.body as { id: string }).id), 0);
 });
 
-test("insights da administração (fase 8): só contagens confirmadas, sem a equipe e sem conteúdo privado", async () => {
+test("insights da administração (fase 8): só contagens confirmadas, a equipe conta, e sem conteúdo privado", async () => {
   const admin = await register("Equipe", "equipe_insights");
   await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
   const staff = await login("equipe_insights");
   type Insights = {
-    includesStaff: boolean;
-    definitions: Record<string, string>;
-    overview: { challengesInProgress: number; accountsNewInWindow: number; weekly: unknown[] };
     creation: {
       challengesCreated: number; copiedFromChallenge: number; byRecipe: Array<{ recipe: string; count: number }>;
       firstRecord: { challengesCreated: number; withFirstRecord: number };
@@ -2528,27 +2602,18 @@ test("insights da administração (fase 8): só contagens confirmadas, sem a equ
   await call("POST", `/api/challenges/${cid}/entries`, { session: person, body: { itemId, values: { nota: 5, comentario: "Comentário Secreto" } } });
   await call("POST", `/api/challenges/${cid}/duplicate`, { session: person, body: { library: { suggested: true }, targetGroupId: otherGid } });
 
-  // atividade da própria equipe não entra por padrão
+  // a equipe conta como qualquer pessoa
   const staffGid = ((await call("POST", "/api/groups", { session: staff, body: { name: "Teste da equipe" } })).body as { id: string }).id;
   await call("POST", `/api/groups/${staffGid}/challenges`, {
     session: staff, body: { recipe: "cinema", title: "Demo", participantIds: [staff.user.id], items: [{ title: "F" }] },
   });
 
   const after = await insights();
-  assert.equal(after.creation.challengesCreated - before.creation.challengesCreated, 1, "conta o desafio da pessoa, não o da equipe");
+  assert.equal(after.creation.challengesCreated - before.creation.challengesCreated, 2, "o desafio da pessoa e o da equipe");
   assert.equal(after.creation.copiedFromChallenge - before.creation.copiedFromChallenge, 1);
-  assert.equal(cinema(after) - cinema(before), 2, "o original e a cópia entram por modelo; o da equipe não");
-  assert.equal(after.creation.firstRecord.challengesCreated - before.creation.firstRecord.challengesCreated, 2);
+  assert.equal(cinema(after) - cinema(before), 3, "o original, a cópia e o da equipe entram por modelo");
+  assert.equal(after.creation.firstRecord.challengesCreated - before.creation.firstRecord.challengesCreated, 3);
   assert.equal(after.creation.firstRecord.withFirstRecord - before.creation.firstRecord.withFirstRecord, 1, "só o original recebeu o primeiro registro");
-  assert.equal(after.overview.challengesInProgress - before.overview.challengesInProgress, 1);
-  assert.equal(after.overview.accountsNewInWindow - before.overview.accountsNewInWindow, 1);
-  assert.equal(after.overview.weekly.length, 8);
-  assert.equal(after.includesStaff, false);
-  assert.ok(after.definitions.confirmed.includes("Tentativas"), "explica que só ações confirmadas são contadas");
-
-  const withStaff = await insights("?includeStaff=1");
-  assert.equal(withStaff.includesStaff, true);
-  assert.ok(withStaff.creation.challengesCreated >= after.creation.challengesCreated + 1, "incluindo a equipe, o desafio de teste aparece");
 
   const serialized = JSON.stringify(after);
   for (const secret of ["Título Secreto", "Filme Secreto", "Comentário Secreto", "Grupo Confidencial", "pessoa_insights", "Pessoa Comum"]) {
@@ -3545,12 +3610,8 @@ test("o console da plataforma não vê texto privado: auditoria redigida e nada 
     body: { description: "Segunda versão da descrição privada, também longa o bastante para ser considerada prosa e portanto redigida." },
   });
 
-  const audit = (await call("GET", `/api/admin/audit?groupId=${gid}`, { session: adminSession })).body as {
-    events: Array<{ before: unknown; after: unknown }>;
-  };
-  const dump = JSON.stringify(audit.events);
-  assert.doesNotMatch(dump, /detalhes privados|descrição privada/, "a prosa da descrição não aparece na auditoria da plataforma");
-  assert.match(dump, /texto omitido/, "o campo que mudou continua visível, só o texto é substituído");
+  const dump = await adminConsoleDump(adminSession);
+  assert.doesNotMatch(dump, /detalhes privados|descrição privada|Grupo Público de Nome|Desafio de Grupo|Persona/, "nada do conteúdo do grupo chega ao console");
 
   // The platform admin has no bin listing at all.
   assert.equal((await call("GET", "/api/admin/trash", { session: adminSession })).response.status, 404);
@@ -3563,14 +3624,7 @@ test("o console da plataforma não vê texto privado: auditoria redigida e nada 
   const personalId = (personal.body as { id: string }).id;
   await call("DELETE", `/api/challenges/${personalId}`, { session: owner });
 
-  const allAudit = (await call("GET", "/api/admin/audit", { session: adminSession })).body as {
-    events: Array<{ action: string; personalScope?: boolean; before: unknown; after: unknown; challengeId: string | null }>;
-  };
-  assert.doesNotMatch(JSON.stringify(allAudit.events), /Diário Secreto/, "o título do desafio pessoal não aparece na auditoria da plataforma");
-  const personalEvents = allAudit.events.filter((event) => event.personalScope);
-  assert.ok(personalEvents.length > 0, "eventos do espaço pessoal ainda aparecem — só sem conteúdo");
-  assert.ok(personalEvents.every((event) => event.before === null && event.after === null && event.challengeId === null),
-    "eventos pessoais chegam sem before/after nem IDs de conteúdo");
+  assert.doesNotMatch(await adminConsoleDump(adminSession), /Diário Secreto|Stalker/, "nada do desafio pessoal chega ao console");
 });
 
 test("homepage: sem fixar, cores nem ordem manual; nada de preferência por pessoa", async () => {
@@ -6153,7 +6207,7 @@ test("P0: revogar consentimento nominal mascara a pessoa ao vivo sem tirar a vit
   assert.equal(back.viewerNameConsent, false, "quem sai e volta precisa autorizar o nome de novo");
 });
 
-test("P0: a auditoria da plataforma não vaza títulos, nomes nem rótulos curtos", async () => {
+test("P0: o console da plataforma não vaza títulos, nomes nem rótulos curtos", async () => {
   const admin = await register("P0 Admin", "p0_admin_priv");
   await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
   const adminSession = await login("p0_admin_priv");
@@ -6165,12 +6219,10 @@ test("P0: a auditoria da plataforma não vaza títulos, nomes nem rótulos curto
   const challengeId = (challenge.body as { id: string }).id;
   await call("POST", `/api/challenges/${challengeId}/metrics`, { session: owner, body: { label: "Métrica com Rótulo Privado", operation: "average", fieldId: ((await call("GET", `/api/challenges/${challengeId}`, { session: owner })).body as { entryTypes: Array<{ purpose: string; fields: Array<{ id: string; key: string }> }> }).entryTypes.find((t) => t.purpose === "rating")!.fields.find((f) => f.key === "nota")!.id } });
 
-  const audit = (await call("GET", `/api/admin/audit?groupId=${gid}`, { session: adminSession })).body as { events: unknown[] };
-  const dump = JSON.stringify(audit.events);
+  const dump = await adminConsoleDump(adminSession);
   assert.doesNotMatch(dump, /Título Curto Sensível/, "título de desafio (curto) não aparece");
   assert.doesNotMatch(dump, /Grupo Secreto XYZ/, "nome de grupo não aparece");
   assert.doesNotMatch(dump, /Métrica com Rótulo Privado/, "rótulo de métrica não aparece");
-  assert.match(dump, /"status":"(draft|active)"|"operation":"average"/, "valores estruturais continuam visíveis");
 });
 
 test("P0: um Hábito com período e sem checkpoints ativa e aceita check-in direto", async () => {
@@ -6921,7 +6973,7 @@ test("E: conta desativada não lê dados privados por GET; admin desativado perd
   const admin = await register("E Admin", "e_admin_desativa");
   await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
   const adminSession = await login("e_admin_desativa");
-  assert.equal((await call("GET", "/api/admin/overview", { session: adminSession })).response.status, 200);
+  assert.equal((await call("GET", "/api/admin/summary", { session: adminSession })).response.status, 200);
 
   const person = await register("E Pausa", "e_pausa_conta");
   const gid = ((await call("POST", "/api/groups", { session: person, body: { name: "Grupo Pausa" } })).body as { id: string }).id;
@@ -6933,32 +6985,67 @@ test("E: conta desativada não lê dados privados por GET; admin desativado perd
 
   await call("POST", "/api/account/deactivate", { session: adminSession, body: {} });
   const adminRelog = await login("e_admin_desativa");
-  assert.equal((await call("GET", "/api/admin/overview", { session: adminRelog })).response.status, 404, "admin desativado não abre o console");
+  assert.equal((await call("GET", "/api/admin/summary", { session: adminRelog })).response.status, 404, "admin desativado não abre o console");
 });
 
-test("E: não há redefinição de senha por link — nem pública, nem pelo /admin", async () => {
+test("E: link de nova senha emitido pelo /admin: uso único, 1 hora, registrado", async () => {
   const admin = await register("E Suporte", "e_suporte_reset");
   await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
   const adminSession = await login("e_suporte_reset");
   const userReg = await call("POST", "/api/auth/register", { body: { name: "E Usuário", username: "e_usuario_reset", password: "uma senha segura 123", email: "e_usuario_reset@example.com" } });
   const userId = (userReg.body as { user: { id: string } }).user.id;
 
-  // Um link emitido pelo admin seria assumir a conta (o admin vê o e-mail aqui e
-  // fabricaria qualquer "a pessoa pediu"); um fluxo público precisa de e-mail
-  // para entregar o link, e e-mail está fora do escopo da V1. Nenhuma das rotas
-  // existe.
-  for (const path of ["/api/auth/forgot", "/api/auth/reset", "/api/admin/users/reset-link"]) {
-    assert.equal(
-      (await call("POST", path, { session: adminSession, body: { email: "e_usuario_reset@example.com", userId, token: "x".repeat(43), password: "outra senha bem forte 1" } })).response.status,
-      404,
-      `${path} não existe`,
-    );
+  const loginAs = (password: string) => call("POST", "/api/auth/login", { body: { username: "e_usuario_reset", password } });
+  const userSession = await loginAs("uma senha segura 123");
+  assert.equal(userSession.response.status, 200);
+
+  // Only an admin issues a link, never for themselves or another admin, and the raw token rides in the fragment.
+  assert.equal((await call("POST", "/api/admin/users/reset-link", { session: await login("e_usuario_reset"), body: { userId } })).response.status, 404, "não-admin não gera link");
+  assert.equal((await call("POST", "/api/admin/users/reset-link", { session: adminSession, body: { userId: admin.user.id } })).response.status, 400, "nem para a própria conta");
+  const first = await call("POST", "/api/admin/users/reset-link", { session: adminSession, body: { userId } });
+  assert.equal(first.response.status, 200, JSON.stringify(first.body));
+  const firstToken = (first.body as { path: string }).path.split("#")[1];
+  assert.match((first.body as { path: string }).path, /^\/nova-senha#[A-Za-z0-9_-]{43}$/);
+  const stored = await adminPool.query<{ token_hash: string }>("SELECT token_hash FROM password_reset_tokens WHERE user_id = $1", [userId]);
+  assert.equal(stored.rowCount, 1);
+  assert.notEqual(stored.rows[0].token_hash, firstToken, "o banco guarda só o hash");
+
+  // A second link kills the first; the panel shows the open one.
+  const second = await call("POST", "/api/admin/users/reset-link", { session: adminSession, body: { userId } });
+  const token = (second.body as { path: string }).path.split("#")[1];
+  assert.equal((await call("POST", "/api/auth/reset/check", { body: { token: firstToken } })).response.status, 400, "o primeiro link morreu");
+  const check = await call("POST", "/api/auth/reset/check", { body: { token } });
+  assert.equal(check.response.status, 200, JSON.stringify(check.body));
+  assert.equal((check.body as { username: string }).username, "e_usuario_reset");
+  const listed = (await call("GET", "/api/admin/users?q=e_usuario_reset", { session: adminSession })).body as { users: Array<{ id: string; resetLinkExpiresAt: string | null }> };
+  assert.ok(listed.users.find((u) => u.id === userId)?.resetLinkExpiresAt, "o painel mostra o link aberto");
+
+  // Too short a password leaves the link alive; a good one spends it, signs every device out and works at login.
+  assert.equal((await call("POST", "/api/auth/reset", { body: { token, password: "curta" } })).response.status, 400);
+  const used = await call("POST", "/api/auth/reset", { body: { token, password: "outra senha bem forte 1" } });
+  assert.equal(used.response.status, 200, JSON.stringify(used.body));
+  assert.equal((await call("POST", "/api/auth/reset", { body: { token, password: "mais uma senha forte 2" } })).response.status, 400, "link de uso único");
+  const live = await adminPool.query("SELECT 1 FROM sessions WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
+  assert.equal(live.rowCount, 0, "a troca encerra todas as sessões");
+  assert.equal((await loginAs("uma senha segura 123")).response.status, 401, "a senha antiga não entra mais");
+  assert.equal((await loginAs("outra senha bem forte 1")).response.status, 200, "a nova entra");
+
+  // An expired link is refused, and cancelling removes an open one.
+  const third = await call("POST", "/api/admin/users/reset-link", { session: adminSession, body: { userId } });
+  const expired = (third.body as { path: string }).path.split("#")[1];
+  await adminPool.query("UPDATE password_reset_tokens SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE user_id = $1 AND used_at IS NULL", [userId]);
+  assert.equal((await call("POST", "/api/auth/reset", { body: { token: expired, password: "senha depois do prazo 3" } })).response.status, 400, "link vencido não vale");
+  await call("POST", "/api/admin/users/reset-link", { session: adminSession, body: { userId } });
+  const cancelled = await call("POST", "/api/admin/users/reset-link/cancel", { session: adminSession, body: { userId } });
+  assert.equal((cancelled.body as { cancelled: boolean }).cancelled, true);
+
+  // Each step is in the console's log.
+  const log = (await call("GET", "/api/admin/system", { session: adminSession })).body as { adminActions: Array<{ action: string; target: string | null }> };
+  const actions = log.adminActions.filter((row) => row.target === "e_usuario_reset").map((row) => row.action);
+  for (const action of ["password_link.created", "password_link.used", "password_link.cancelled"]) {
+    assert.ok(actions.includes(action), `${action} registrado`);
   }
-  // E o painel não expõe mais nenhum indicador de "reset pedido".
-  const users = (await call("GET", "/api/admin/users", { session: adminSession })).body as {
-    users: Array<Record<string, unknown>>;
-  };
-  assert.ok(users.users.every((u) => !("pendingReset" in u)), "sem indicador de reset no /admin");
+  assert.ok(userSession.response.ok);
 });
 
 test("E: a publicação nominal não expõe ids internos de participante", async () => {
@@ -8812,7 +8899,10 @@ test("limites de ritmo: a janela conta por chave, recusa com 429 e Retry-After, 
     await rateLimit("register", null);
 
     // A whole window later the same key starts again from one.
-    await adminPool.query("UPDATE rate_limits SET window_started_at = now() - interval '2 hours' WHERE key = $1", [`register:${subject}`]);
+    // The table holds a hash of the subject (an IP, in production), never the subject itself.
+    const hashed = `register:${createHash("sha256").update(subject).digest("base64url")}`;
+    assert.equal((await adminPool.query("SELECT 1 FROM rate_limits WHERE key LIKE $1", [`%${subject}%`])).rowCount, 0, "a chave não guarda o endereço");
+    await adminPool.query("UPDATE rate_limits SET window_started_at = now() - interval '2 hours' WHERE key = $1", [hashed]);
     await rateLimit("register", subject);
   } finally {
     process.env.GOA_RATE_LIMITS = previous;

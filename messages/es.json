@@ -208,6 +208,8 @@
       "invalid_username": "Usa de 3 a 32 letras minúsculas, números, punto, guion o guion bajo.",
       "invalid_current_password": "Contraseña incorrecta.",
       "login_limited": "Demasiados intentos. Espera 15 minutos.",
+      "invalid_reset_link": "Este enlace ya no sirve. Pide uno nuevo a quien te lo envió.",
+      "invalid_password": "La nueva contraseña necesita al menos 10 caracteres.",
       "invite_not_found": "Este enlace no lleva a ninguna parte.",
       "invite_expired": "Este enlace caducó.",
       "invite_revoked": "Este enlace fue desactivado.",
@@ -1525,18 +1527,7 @@
       "idea": "Solo una idea para el futuro"
     },
     "impactRequired": "Elige el impacto.",
-    "q6": "¿Cómo resuelves esto hoy?",
-    "q6None": "No lo resuelvo / no aplica",
-    "workaround": {
-      "spreadsheet": "Planilla",
-      "whatsapp": "WhatsApp",
-      "notion": "Notion",
-      "other_app": "Otra app",
-      "none": "No lo resuelvo"
-    },
     "q7": "¿Qué cambio te haría volver más veces o recomendar Goa?",
-    "q8": "¿Podemos contactarte sobre esto?",
-    "q8Placeholder": "Tu correo (opcional)",
     "sending": "Enviando…",
     "send": "Enviar",
     "thanksTitle": "Recibido. ¡Gracias!",
@@ -2607,6 +2598,23 @@
     "suggestion": "Sugerencia",
     "suggestionHint": "Se crea con la copia.",
     "loading": "Cargando bibliotecas…"
+  },
+  "newPasswordPage": {
+    "title": "Nueva contraseña",
+    "lede": "Elige la contraseña con la que vas a entrar.",
+    "for": "Para @{username}",
+    "checking": "Revisando el enlace…",
+    "invalid": "Este enlace ya no sirve.",
+    "invalidHint": "Dura una hora y sirve una sola vez. Pide uno nuevo a quien te lo envió.",
+    "password": "Nueva contraseña",
+    "confirmation": "Repite la contraseña",
+    "hint": "Al menos 10 caracteres.",
+    "mismatch": "Las dos contraseñas no coinciden.",
+    "save": "Guardar contraseña",
+    "saving": "Guardando…",
+    "done": "Contraseña cambiada.",
+    "doneHint": "Cerraste sesión en todos los dispositivos. Entra con la nueva contraseña.",
+    "signIn": "Entrar"
   },
   "privacy": {
     "title": "Privacidad",

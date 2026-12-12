@@ -208,6 +208,8 @@
       "invalid_username": "Use 3 to 32 lowercase letters, numbers, dot, hyphen, or underscore.",
       "invalid_current_password": "Wrong password.",
       "login_limited": "Too many attempts. Wait 15 minutes.",
+      "invalid_reset_link": "This link no longer works. Ask whoever sent it for a new one.",
+      "invalid_password": "The new password needs at least 10 characters.",
       "invite_not_found": "This link doesn't lead anywhere.",
       "invite_expired": "This link has expired.",
       "invite_revoked": "This link was switched off.",
@@ -1520,18 +1522,7 @@
       "idea": "Just an idea for later"
     },
     "impactRequired": "Choose the impact.",
-    "q6": "How do you handle this today?",
-    "q6None": "I don't / not applicable",
-    "workaround": {
-      "spreadsheet": "Spreadsheet",
-      "whatsapp": "WhatsApp",
-      "notion": "Notion",
-      "other_app": "Another app",
-      "none": "I don't"
-    },
     "q7": "What change would bring you back more often or make you recommend Goa?",
-    "q8": "Can we contact you about this?",
-    "q8Placeholder": "Your email (optional)",
     "sending": "Sending…",
     "send": "Send",
     "thanksTitle": "Got it. Thank you!",
@@ -2602,6 +2593,23 @@
     "suggestion": "Suggestion",
     "suggestionHint": "Created with the copy.",
     "loading": "Loading libraries…"
+  },
+  "newPasswordPage": {
+    "title": "New password",
+    "lede": "Choose the password you'll sign in with.",
+    "for": "For @{username}",
+    "checking": "Checking the link…",
+    "invalid": "This link no longer works.",
+    "invalidHint": "It lasts an hour and works once. Ask whoever sent it for a new one.",
+    "password": "New password",
+    "confirmation": "Repeat the password",
+    "hint": "At least 10 characters.",
+    "mismatch": "The two passwords don't match.",
+    "save": "Save password",
+    "saving": "Saving…",
+    "done": "Password changed.",
+    "doneHint": "You've been signed out everywhere. Sign in with the new password.",
+    "signIn": "Sign in"
   },
   "privacy": {
     "title": "Privacy",

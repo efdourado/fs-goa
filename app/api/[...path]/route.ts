@@ -15,14 +15,17 @@ import {
 } from "@/lib/auth";
 import { cancelOAuth, completeOAuth, finishOAuth, oauthPendingInfo, parseProvider, startOAuth } from "@/lib/oauth";
 import {
-  adminAudit,
   adminInsights,
-  adminOverview,
-  adminSystemAudit,
+  adminSummary,
+  adminSystem,
   adminUsers,
+  cancelResetLink,
+  checkResetLink,
+  createResetLink,
   revokeUserSessions,
   setUserDisabled,
   setUserPlatformAdmin,
+  redeemResetLink,
 } from "@/lib/admin";
 import {
   challengeArchive,
@@ -33,7 +36,7 @@ import {
   purgeTrashItem,
   restoreTrashItem,
 } from "@/lib/goa/trash";
-import { adminFeedback, submitFeedback } from "@/lib/feedback";
+import { adminFeedback, setFeedbackResolved, submitFeedback } from "@/lib/feedback";
 import {
   addGroupCatalogItem,
   addGroupCatalogItemsInBulk,
@@ -182,12 +185,11 @@ export async function GET(request: Request): Promise<Response> {
     }
     if (path[0] === "admin") {
       await requirePlatformAdminSession(request);
-      if (isPath(path, "admin", "overview")) return json(await adminOverview());
+      if (isPath(path, "admin", "summary")) return json(await adminSummary(new URL(request.url).searchParams));
       if (isPath(path, "admin", "insights")) return json(await adminInsights(new URL(request.url).searchParams));
-      if (isPath(path, "admin", "users")) return json(await adminUsers());
+      if (isPath(path, "admin", "users")) return json(await adminUsers(new URL(request.url).searchParams));
       if (isPath(path, "admin", "feedback")) return json(await adminFeedback());
-      if (isPath(path, "admin", "audit")) return json(await adminAudit(new URL(request.url).searchParams));
-      if (isPath(path, "admin", "system-audit")) return json(await adminSystemAudit(new URL(request.url).searchParams));
+      if (isPath(path, "admin", "system")) return json(await adminSystem());
       return notFound();
     }
     // The doors anyone can knock on without an account: counted per address.
@@ -313,10 +315,18 @@ export async function POST(request: Request): Promise<Response> {
       const session = await requireMutationSession(request, { allowDeactivated: true });
       return json({ ok: true }, 200, { "set-cookie": await logoutSession(session) });
     }
-    // Self-service password reset (`auth/forgot`, `auth/reset`) is withdrawn until
-    // there is an e-mail channel to deliver the link — see the note in lib/auth.ts.
-    // 404 for everyone (not 401), the same as any route that does not exist.
-    if (isPath(path, "auth", "forgot") || isPath(path, "auth", "reset")) notFound();
+    // A new-password link an admin handed over (there is no e-mail channel, so no "forgot password" route).
+    if (isPath(path, "auth", "forgot")) notFound();
+    if (isPath(path, "auth", "reset", "check")) {
+      requireMutationOrigin(request);
+      await rateLimit("login", clientIp(request));
+      return json(await checkResetLink(await readJsonObject(request)));
+    }
+    if (isPath(path, "auth", "reset")) {
+      requireMutationOrigin(request);
+      await rateLimit("login", clientIp(request));
+      return json(await redeemResetLink(await readJsonObject(request)));
+    }
 
     if (isPath(path, "feedback")) {
       requireMutationOrigin(request);
@@ -337,6 +347,9 @@ export async function POST(request: Request): Promise<Response> {
       if (isPath(path, "admin", "users", "revoke-sessions")) {
         return json(await revokeUserSessions(adminSession, adminBody));
       }
+      if (isPath(path, "admin", "users", "reset-link")) return json(await createResetLink(adminSession, adminBody));
+      if (isPath(path, "admin", "users", "reset-link", "cancel")) return json(await cancelResetLink(adminSession, adminBody));
+      if (isPath(path, "admin", "feedback", "resolve")) return json(await setFeedbackResolved(adminBody));
       return notFound();
     }
 

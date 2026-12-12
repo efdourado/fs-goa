@@ -50,6 +50,8 @@ export const users = pgTable(
       sql`char_length(btrim(${table.displayName})) between 1 and 80`,
     ),
     check("users_username_check", sql`char_length(${table.username}) between 3 and 32`),
+    // /admin lists the newest accounts first, a page at a time.
+    index("users_created_idx").on(table.createdAt.desc(), table.id),
   ],
 );
 
@@ -172,14 +174,8 @@ export const loginAttempts = pgTable(
   ],
 );
 
-// Single-use password-reset tokens. Only the SHA-256 (base64url) of the token is
-// stored; the raw token would live only in the reset link.
-//
-// DORMANT since 2026-09-06: the self-service reset flow (the "forgot password"
-// screen, `/api/auth/forgot`, `/api/auth/reset`) was withdrawn because there is
-// no e-mail channel to deliver the link and wiring a mail provider is out of
-// scope for V1 (docs/architecture.md › Fora de escopo). Nothing reads or writes this table right now — it
-// is kept so the flow can be switched back on as a code change only.
+// Single-use "new password" links a platform admin hands to a person (by message, there is no e-mail
+// channel). Only the SHA-256 (base64url) of the token is stored; the raw token lives only in the link.
 export const passwordResetTokens = pgTable(
   "password_reset_tokens",
   {
@@ -210,3 +206,19 @@ export const passwordResetTokens = pgTable(
   ],
 );
 
+
+/** What a platform admin did to someone's account (a new-password link, a ban, admin access): no content. */
+export const adminActions = pgTable(
+  "admin_actions",
+  {
+    id: text("id").primaryKey(),
+    actorUserId: text("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    targetUserId: text("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    createdAt: timestamptz("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("admin_actions_created_idx").on(table.createdAt),
+    check("admin_actions_action_check", sql`char_length(btrim(${table.action})) between 1 and 60`),
+  ],
+);

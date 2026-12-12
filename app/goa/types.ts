@@ -680,7 +680,11 @@ export type Screen =
   | { kind: "about" }
   /** The dock's own pages: the member-request inbox, and everything about you (account, preferences, sign out). */
   | { kind: "activity" }
-  | { kind: "you" };
+  | { kind: "you" }
+  /** `/admin`: the platform console, only for platform admins. */
+  | { kind: "platform"; section: PlatformSection };
+
+export type PlatformSection = "summary" | "people" | "feedback" | "usage" | "system";
 
 /** What duplicating a challenge (or a template) hands back. */
 export interface CopyResult {

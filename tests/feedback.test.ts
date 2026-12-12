@@ -24,7 +24,7 @@ test("feedback exige área e objetivo", async () => {
 
 test("feedback valida o impacto contra o conjunto conhecido", async () => {
   assert.equal((await rejectionCode({ ...valid, impact: "catastrófico" })).code, "invalid_impact");
-  assert.equal((await rejectionCode({ area: "x", goal: "y" })).code, "invalid_impact");
+  assert.equal((await rejectionCode({ area: "início", goal: "criar um desafio" })).code, "invalid_impact");
 });
 
 test("feedback rejeita facilidade fora de 1..5", async () => {
@@ -33,7 +33,7 @@ test("feedback rejeita facilidade fora de 1..5", async () => {
   assert.equal((await rejectionCode({ ...valid, ease: 2.5 })).code, "invalid_ease");
 });
 
-test("feedback rejeita textos longos demais e e-mail de contato inválido", async () => {
+test("feedback rejeita textos longos demais", async () => {
   assert.equal((await rejectionCode({ ...valid, friction: "x".repeat(4001) })).status, 400);
-  assert.equal((await rejectionCode({ ...valid, contactOk: true, contactEmail: "sem-arroba" })).code, "invalid_email");
+  assert.equal((await rejectionCode({ ...valid, wish: "x".repeat(4001) })).status, 400);
 });

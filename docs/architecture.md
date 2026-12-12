@@ -12,8 +12,10 @@ navegador ──JSON + cookie HTTP-only──▶ Next.js (route handlers) ──
 
 - **Uma SPA, várias URLs.** Toda página (`app/**/page.tsx`) monta `app/GoaApp.tsx`;
   a URL só decide a tela inicial (`app/goa/navigation.ts`). Voltar sobe para a tela
-  pai, nomeada no botão. Exceções renderizadas no servidor: `/admin`,
-  `/results/:token` e o documento de exportação (`/challenges/:id/export`).
+  pai, nomeada no botão. `/admin` também é uma tela do GoaApp, mas a página devolve
+  404 no servidor para quem não é `platform_admin`. Exceções renderizadas no
+  servidor: `/results/:token`, `/nova-senha` e o documento de exportação
+  (`/challenges/:id/export`).
 - **Um roteador.** `app/api/[...path]/route.ts` casa caminhos e delega para `lib/`;
   nenhuma regra de acesso mora nele.
 - **Tudo dinâmico, nada no build.** Route handlers Node com `force-dynamic`; o
@@ -30,7 +32,7 @@ app/
     story/              o fio: model.ts (puro) → thread-*.tsx (desenho) + almanac.tsx (páginas) + pages.tsx (PNG)
     export/             o documento imprimível de um desafio (PDF pelo navegador)
     score.ts            a pontuação Goa, matemática pura
-  admin/ results/       páginas renderizadas no servidor (as demais montam GoaApp)
+  results/ nova-senha/  páginas renderizadas no servidor (as demais montam GoaApp)
 lib/
   auth.ts security.ts http.ts db.ts limits.ts   contas, sessões, CSRF, respostas, pool, limites
   goa/domain/           grupos, convites, criação de desafios, acesso, auditoria
@@ -171,16 +173,23 @@ continua, a tela avisa).
 
 ### Administração e privacidade
 
-`platform_admin` só abre `/admin`: contas, sessões, uso agregado, limites, erros,
-feedback e auditoria **sem conteúdo**. Não vê títulos pessoais, comentários,
-notas ou respostas; não tem lixeira global, não apaga conteúdo de terceiros e não
-redefine senhas. A auditoria guarda ator, ação, entidade e campos alterados, com
-texto longo redigido.
+`platform_admin` só abre `/admin` (Resumo, Pessoas, Feedback, Uso, Sistema):
+contagens, datas e quem fez o quê, **sem conteúdo**. Não vê títulos pessoais,
+comentários, notas ou respostas; não tem lixeira global e não apaga conteúdo de
+terceiros. A auditoria de grupo (`audit_events`) guarda ator, ação, entidade e
+campos alterados, com texto longo redigido, e não aparece no console.
+
+Sem canal de e-mail, quem perde a senha recebe do admin um **link de nova senha**
+(`/nova-senha#token`, só o hash fica em `password_reset_tokens`): vale 1 hora e
+uma vez, a pessoa escolhe a senha (o admin nunca vê nem define) e sai de todos
+os aparelhos. Nunca para a própria conta nem para outro admin. É uma troca
+aceita: quem emite o link poderia abri-lo, por isso cada link, uso e
+cancelamento, assim como desativar, dar ou tirar admin e encerrar sessões, fica
+em `admin_actions`, que o painel não apaga.
 
 ### Fora de escopo
 
-E-mail (por isso a redefinição de senha por link está desligada; a tabela
-`password_reset_tokens` fica dormente), integrações externas, importar XLSX/PDF,
+E-mail (por isso não há "esqueci a senha" público), integrações externas, importar XLSX/PDF,
 app nativo, feed social, fórmulas livres.
 
 ## Segurança
@@ -194,7 +203,8 @@ app nativo, feed social, fórmulas livres.
 - Cabeçalhos de segurança em `next.config.ts` (frame, nosniff, CSP sem scripts,
   nonces de script ainda pendentes); páginas públicas sem dados privados.
 - Limites de ritmo (`lib/rate-limit.ts`, tabela `rate_limits`): por IP no cadastro,
-  login, feedback e links públicos; por conta em toda escrita (por minuto e por dia).
+  login, feedback, links públicos e link de nova senha; por conta em toda escrita
+  (por minuto e por dia). A chave guarda o hash do IP, nunca o endereço.
   429 com `Retry-After`; se o contador falhar, a requisição passa.
 - Uma visita sem sessão nunca recebe as métricas cruas: só a cópia mascarada da
   vitrine (nomes só de quem consentiu, ids opacos). `varredura de vazamento` e

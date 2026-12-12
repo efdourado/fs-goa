@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { getPool } from "./db";
 import { ApiError } from "./http";
 
@@ -46,7 +48,8 @@ export async function rateLimit(rule: Rule, subject: string | null): Promise<voi
          hits = CASE WHEN rate_limits.window_started_at <= now() - make_interval(secs => $2) THEN 1 ELSE rate_limits.hits + 1 END,
          window_started_at = CASE WHEN rate_limits.window_started_at <= now() - make_interval(secs => $2) THEN now() ELSE rate_limits.window_started_at END
        RETURNING hits, ceil(extract(epoch FROM window_started_at + make_interval(secs => $2) - now()))::int AS retry_after`,
-      [`${rule}:${subject}`, windowSeconds],
+      // The key holds a hash of the subject, so the table never stores an IP address.
+      [`${rule}:${createHash("sha256").update(subject).digest("base64url")}`, windowSeconds],
     );
     hits = result.rows[0]?.hits ?? 0;
     retryAfter = Math.max(1, result.rows[0]?.retry_after ?? windowSeconds);

@@ -35,7 +35,8 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 | `/challenges/new` · `/challenges/:id` · `/challenges/:id/manage` | criar · participar · gerenciar |
 | `/challenges/:id/export` | **servidor**, o documento imprimível (salvar como PDF) |
 | `/results/:token` | **servidor**, o fio público, anônimo por padrão |
-| `/admin` | **servidor**, console do `platform_admin` |
+| `/admin` | console do `platform_admin` (`?s=people\|feedback\|usage\|system`); 404 no servidor para os demais |
+| `/nova-senha` | **servidor**, onde o link de nova senha cai (token no fragmento) |
 
 ## Conta
 
@@ -50,8 +51,9 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 | `POST /api/account/deactivate` · `reactivate` | mutação | reversível |
 | `GET /api/account/deletion-preview` · `POST /api/account/delete` | sessão · mutação | exclusão definitiva, com `{ password }` |
 | `POST /api/feedback` | origem | aceita anônimo |
+| `POST /api/auth/reset/check` · `POST /api/auth/reset` | origem, limite por IP | `{ token }` diz para quem é · `{ token, password }` troca, gasta o link e encerra as sessões |
 
-Sem redefinição por link: `/api/auth/forgot` e `/reset` respondem `404` até haver e-mail.
+Sem "esqueci a senha" público (`/api/auth/forgot` responde `404`): o link vem do admin.
 
 ## Grupos e convites
 
@@ -139,6 +141,11 @@ só a partir da lixeira, com confirmação proporcional.
 
 ## Admin
 
-`GET /api/admin/{overview,insights,users,feedback,audit,system-audit}` e
-`POST /api/admin/users/{disable,set-admin,revoke-sessions}`, só metadados, nunca
-conteúdo de grupos ou desafios.
+`GET /api/admin/{summary,insights,users,feedback,system}` (`summary` e `insights`
+aceitam `?days=7|30|90`; `users` aceita `?filter=all|active|idle|off&q=&page=` e
+devolve 30 por página, só entre as 600 contas mais recentes, no máximo 20 páginas, com
+`capped` quando há mais; a busca filtra antes desse corte), `POST /api/admin/users/{disable,set-admin,revoke-sessions}`,
+`POST /api/admin/users/reset-link` (`{ userId }` → `{ path, expiresAt }`) e
+`…/reset-link/cancel`, `POST /api/admin/feedback/resolve` (`{ id, resolved }`). Só
+metadados, nunca conteúdo de grupos ou desafios; toda ação sobre uma conta entra
+em `admin_actions`.

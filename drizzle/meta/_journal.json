@@ -610,6 +610,20 @@
       "when": 1796572800000,
       "tag": "0086_duplicate_within_personal_space",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796659200000,
+      "tag": "0087_admin_console_lean_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796745600000,
+      "tag": "0088_users_created_index",
+      "breakpoints": true
     }
   ]
 }

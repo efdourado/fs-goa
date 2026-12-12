@@ -18,6 +18,7 @@ import { QuickCreateScreen } from "./goa/screens/quick-create";
 import { AccountScreen } from "./goa/screens/account";
 import { AccountDeactivatedScreen } from "./goa/screens/account-deactivated";
 import { AdminScreen } from "./goa/screens/admin";
+import { PlatformScreen } from "./goa/screens/platform";
 import { AuthDialog } from "./goa/screens/auth";
 import { OAuthFinishScreen } from "./goa/screens/oauth-finish";
 import { CreateChallengeScreen, type LeaveGuard } from "./goa/screens/create-challenge";
@@ -758,7 +759,9 @@ function GoaAppContent() {
   } else if (screen.kind === "about") {
     content = <AboutScreen onBack={goUp} backLabel={backLabel} />;
   } else if (screen.kind === "you") {
-    content = <YouScreen user={user} challengeCount={bootstrap.challenges.length} groupCount={bootstrap.groups.filter((group) => group.kind !== "personal").length} onAccount={() => setScreen({ kind: "account" })} onTemplates={() => setScreen({ kind: "templates" })} onTrash={() => setScreen({ kind: "personal-trash" })} onAbout={() => setScreen({ kind: "about" })} onLogout={logout} />;
+    content = <YouScreen user={user} challengeCount={bootstrap.challenges.length} groupCount={bootstrap.groups.filter((group) => group.kind !== "personal").length} onAccount={() => setScreen({ kind: "account" })} onTemplates={() => setScreen({ kind: "templates" })} onTrash={() => setScreen({ kind: "personal-trash" })} onAbout={() => setScreen({ kind: "about" })} onAdmin={() => setScreen({ kind: "platform", section: "summary" })} onLogout={logout} />;
+  } else if (screen.kind === "platform" && user.platformAdmin) {
+    content = <PlatformScreen section={screen.section} onSection={(section) => setScreen({ kind: "platform", section })} viewerId={user.id} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} />;
   } else if (screen.kind === "activity") {
     content = <ActivityScreen notifications={bootstrap.memberRequests ?? []} onAcceptRequest={(id) => respondToMemberRequest(id, "accept")} onDeclineRequest={(id) => respondToMemberRequest(id, "decline")} />;
   } else if (screen.kind === "quick-create") {

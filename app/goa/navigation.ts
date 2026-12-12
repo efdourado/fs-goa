@@ -1,5 +1,6 @@
-import type { AdminTab, ParticipantTab, Screen } from "./types";
+import type { AdminTab, ParticipantTab, PlatformSection, Screen } from "./types";
 
+const PLATFORM_SECTIONS = new Set<PlatformSection>(["summary", "people", "feedback", "usage", "system"]);
 const PARTICIPANT_TABS = new Set<ParticipantTab>(["today", "grupo", "results"]);
 const ADMIN_TABS = new Set<AdminTab>([
   "overview",
@@ -40,6 +41,10 @@ export function screenFromUrl(pathname: string, search = ""): Screen | null {
   if (parts[0] === "sobre" && parts.length === 1) return { kind: "about" };
   if (parts[0] === "atividade" && parts.length === 1) return { kind: "activity" };
   if (parts[0] === "voce" && parts.length === 1) return { kind: "you" };
+  if (parts[0] === "admin" && parts.length === 1) {
+    const requested = params.get("s") as PlatformSection | null;
+    return { kind: "platform", section: requested && PLATFORM_SECTIONS.has(requested) ? requested : "summary" };
+  }
   if (parts[0] === "start" && parts.length === 1) {
     const groupId = params.get("group");
     if (groupId) return { kind: "quick-create", into: { groupId } };
@@ -132,6 +137,8 @@ export function urlForScreen(screen: Screen): string | null {
       return `/modelos/${encodeURIComponent(screen.challengeId)}`;
     case "about":
       return "/sobre";
+    case "platform":
+      return `/admin${screen.section === "summary" ? "" : `?s=${screen.section}`}`;
     case "activity":
       return "/atividade";
     case "you":
@@ -218,6 +225,7 @@ export function backTargetFor(screen: Screen, lookup: BackLookup): BackTarget | 
     case "create-personal-challenge":
       return HOME;
     case "personal-trash":
+    case "platform":
       return { screen: { kind: "you" }, label: { kind: "you" } };
     case "challenge": {
       const challenge = lookup.challenge(screen.challengeId);
