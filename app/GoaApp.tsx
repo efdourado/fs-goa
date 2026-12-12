@@ -136,6 +136,13 @@ function GoaAppContent() {
   // before — so popping history from there would skip past where "Back" should land.
   const currentEntryPushed = useRef(false);
 
+  // Screens change without a page load, so the tab title follows here: the console is "Goa · gestão" (as
+  // /admin's own metadata says on a cold load), everything else is "Goa".
+  const inConsole = screen.kind === "platform";
+  useEffect(() => {
+    document.title = inConsole ? "Goa · gestão" : "Goa";
+  }, [inConsole]);
+
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
