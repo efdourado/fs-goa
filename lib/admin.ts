@@ -40,7 +40,7 @@ export async function adminSummary(params: URLSearchParams) {
   return withClient(async (client) => {
     const totals = (await client.query<{
       accounts: number; active_people: number; returning_people: number;
-      challenges_open: number; challenges_used: number; feedback_open: number; feedback_blocked: number;
+      challenges_open: number; challenges_used: number; feedback_received: number; feedback_blocked: number;
     }>(
       `SELECT
         (SELECT count(*)::int FROM users u WHERE u.deleted_at IS NULL) AS accounts,
@@ -52,8 +52,8 @@ export async function adminSummary(params: URLSearchParams) {
         (SELECT count(*)::int FROM challenges c WHERE c.deleted_at IS NULL AND c.status = 'active') AS challenges_open,
         (SELECT count(DISTINCT e.challenge_id)::int FROM entries e JOIN challenges c ON c.id = e.challenge_id
           WHERE e.deleted_at IS NULL AND c.deleted_at IS NULL AND e.created_at > ${since}) AS challenges_used,
-        (SELECT count(*)::int FROM feedback f WHERE f.resolved_at IS NULL) AS feedback_open,
-        (SELECT count(*)::int FROM feedback f WHERE f.resolved_at IS NULL AND f.impact = 'blocked') AS feedback_blocked`,
+        (SELECT count(*)::int FROM feedback f WHERE f.created_at > ${since}) AS feedback_received,
+        (SELECT count(*)::int FROM feedback f WHERE f.created_at > ${since} AND f.impact = 'blocked') AS feedback_blocked`,
       [days],
     )).rows[0];
 
@@ -75,7 +75,7 @@ export async function adminSummary(params: URLSearchParams) {
       returningPeople: totals.returning_people,
       challengesOpen: totals.challenges_open,
       challengesUsed: totals.challenges_used,
-      feedbackOpen: totals.feedback_open,
+      feedbackReceived: totals.feedback_received,
       feedbackBlocked: totals.feedback_blocked,
       weekly: weekly.rows.map((row) => ({ week: row.week, accountsCreated: row.accounts, entriesRecorded: row.entries })),
     };

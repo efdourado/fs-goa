@@ -146,6 +146,6 @@ aceitam `?days=7|30|90`; `users` aceita `?filter=all|active|idle|off&q=&page=` e
 devolve 30 por página, só entre as 600 contas mais recentes, no máximo 20 páginas, com
 `capped` quando há mais; a busca filtra antes desse corte), `POST /api/admin/users/{disable,set-admin,revoke-sessions}`,
 `POST /api/admin/users/reset-link` (`{ userId }` → `{ path, expiresAt }`) e
-`…/reset-link/cancel`, `POST /api/admin/feedback/resolve` (`{ id, resolved }`). Só
+`…/reset-link/cancel`. Só
 metadados, nunca conteúdo de grupos ou desafios; toda ação sobre uma conta entra
 em `admin_actions`.

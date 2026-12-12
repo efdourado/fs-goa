@@ -9,7 +9,7 @@ import { useGoaFormat } from "../format";
 import { Segmented } from "../Segmented";
 import { StateButton } from "../state-button";
 import type { PlatformSection } from "../types";
-import { BackButton, Button, CopyCheckIcon, cx, EmptyState, FaceEmptyState, StatusMessage } from "../ui";
+import { BackButton, Button, CopyCheckIcon, cx, FaceEmptyState, Select, StatusMessage } from "../ui";
 
 /*
  * `/admin`, the platform console. Internal, so its words are Portuguese only (like the server's errors).
@@ -23,7 +23,7 @@ interface Summary {
   returningPeople: number;
   challengesOpen: number;
   challengesUsed: number;
-  feedbackOpen: number;
+  feedbackReceived: number;
   feedbackBlocked: number;
   weekly: Array<{ week: string; accountsCreated: number; entriesRecorded: number }>;
 }
@@ -56,7 +56,6 @@ interface Person {
 interface FeedbackItem {
   id: string;
   createdAt: string;
-  resolvedAt: string | null;
   area: string;
   goal: string;
   impact: string;
@@ -89,6 +88,8 @@ const SECTIONS: Array<{ id: PlatformSection; label: string }> = [
 const panel = "rounded-[20px] border border-[var(--line)] bg-[var(--paper)]";
 const muted = "text-[var(--muted)]";
 const h2 = "text-[17px] font-medium tracking-tight";
+/** The one filter drop-down under a section title (People, Feedback): a pill as tall as the search box. */
+const filterSelect = "h-9 w-48";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -119,11 +120,6 @@ function formatDate(value: string): string {
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-
-function withinDays<T extends { createdAt: string }>(items: T[], days: number): T[] {
-  const since = Date.now() - days * 86_400_000;
-  return items.filter((item) => new Date(item.createdAt).getTime() >= since);
 }
 
 function signInLabel(person: Person): string {
@@ -254,7 +250,6 @@ export function PlatformScreen({ section, onSection, viewerId, csrfToken, onBack
   const [days, setDays] = useState<"7" | "30" | "90">("30");
   const query = `days=${days}`;
   const summary = useLoad<Summary>(`/api/admin/summary?${query}`);
-  const feedbackOpen = summary.data?.feedbackOpen ?? 0;
 
   const windowControls = (
     <Segmented
@@ -293,9 +288,6 @@ export function PlatformScreen({ section, onSection, viewerId, csrfToken, onBack
                       )}
                     />
                     {item.label}
-                    {item.id === "feedback" && feedbackOpen ? (
-                      <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[var(--main)] px-1.5 text-[11px] font-medium text-white">{feedbackOpen}</span>
-                    ) : null}
                   </StateButton>
                 </li>
               );
@@ -306,7 +298,7 @@ export function PlatformScreen({ section, onSection, viewerId, csrfToken, onBack
         <div className="min-w-0 flex-1">
           {section === "summary" ? <SummarySection state={summary} controls={windowControls} onSection={onSection} /> : null}
           {section === "people" ? <PeopleSection viewerId={viewerId} csrfToken={csrfToken} onChanged={summary.reload} /> : null}
-          {section === "feedback" ? <FeedbackSection csrfToken={csrfToken} onChanged={summary.reload} /> : null}
+          {section === "feedback" ? <FeedbackSection /> : null}
           {section === "usage" ? <UsageSection query={query} controls={windowControls} /> : null}
           {section === "system" ? <SystemSection /> : null}
         </div>
@@ -352,8 +344,8 @@ function SummarySection({ state, controls, onSection }: {
             <Stat label="Voltaram em 2+ dias" value={data.returningPeople} of={`de ${data.activePeople}`} hint="o melhor sinal de hábito" />
             <Stat label="Desafios em uso" value={data.challengesUsed} of={`de ${data.challengesOpen} abertos`} hint="com registro na janela" />
             <Stat
-              label="Feedback aberto"
-              value={data.feedbackOpen}
+              label="Feedback recebido"
+              value={data.feedbackReceived}
               hint={data.feedbackBlocked ? `${data.feedbackBlocked} bloqueou alguém` : "nada bloqueando"}
               hintTone={data.feedbackBlocked ? "text-[var(--danger)]" : undefined}
               onClick={() => onSection("feedback")}
@@ -449,25 +441,18 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
         title="Pessoas"
         below={(
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtro">
-              {filters.map((item) => (
-                <StateButton
-                  key={item.id}
-                  type="button"
-                  aria-pressed={filter === item.id}
-                  onClick={() => { setFilter(item.id); setPage(1); }}
-                  className={cx(
-                    "inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[13px] transition",
-                    filter === item.id
-                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
-                      : "border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]",
-                  )}
-                >
-                  {item.dot ? <span aria-hidden="true" className={cx("h-2 w-2 rounded-full", STATE_DOT[item.dot].tone)} /> : null}
-                  {item.label}
-                </StateButton>
-              ))}
-            </div>
+            <Select
+              look="filter"
+              ariaLabel="Filtro"
+              className={filterSelect}
+              value={filter}
+              onChange={(next) => { setFilter(next); setPage(1); }}
+              options={filters.map((item) => ({
+                value: item.id,
+                label: item.label,
+                icon: item.dot ? <span aria-hidden="true" className={cx("h-2 w-2 flex-none rounded-full", STATE_DOT[item.dot].tone)} /> : undefined,
+              }))}
+            />
             <label className="w-full sm:ml-auto sm:w-64">
               <span className="sr-only">Buscar</span>
               <input
@@ -729,94 +714,58 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
   );
 }
 
-function FeedbackSection({ csrfToken, onChanged }: { csrfToken: string; onChanged: () => void }) {
-  const f = useGoaFormat();
-  const { data, error, reload } = useLoad<{ items: FeedbackItem[] }>("/api/admin/feedback");
-  const [tab, setTab] = useState<"open" | "done">("open");
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+type FeedbackFilter = "all" | keyof typeof IMPACT;
+
+/** The inbox is for reading: newest first, one drop-down narrows it to an impact. Nothing to mark or clear. */
+function FeedbackSection() {
+  const { data, error } = useLoad<{ items: FeedbackItem[] }>("/api/admin/feedback");
+  const [filter, setFilter] = useState<FeedbackFilter>("all");
   const items = data?.items ?? [];
-  const open = items.filter((item) => !item.resolvedAt);
-  const done = items.filter((item) => item.resolvedAt);
-  const shown = (tab === "open" ? open : done).slice().sort((a, b) =>
-    tab === "open" ? (IMPACT[a.impact]?.order ?? 9) - (IMPACT[b.impact]?.order ?? 9) || b.createdAt.localeCompare(a.createdAt) : 0);
-
-  const recent = withinDays(items, 30);
-  const eased = recent.filter((item) => item.ease !== null);
-  const averageEase = eased.length ? eased.reduce((sum, item) => sum + (item.ease ?? 0), 0) / eased.length : null;
-
-  async function toggle(item: FeedbackItem) {
-    setBusyId(item.id);
-    setActionError(null);
-    try {
-      await apiRequest("/api/admin/feedback/resolve", { method: "POST", body: { id: item.id, resolved: !item.resolvedAt }, csrfToken });
-      reload();
-      onChanged();
-    } catch (cause) {
-      setActionError(f.error(cause));
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const shown = filter === "all" ? items : items.filter((item) => item.impact === filter);
+  const options = [
+    { value: "all" as FeedbackFilter, label: `Todos · ${items.length}` },
+    ...Object.entries(IMPACT).map(([key, value]) => ({
+      value: key as FeedbackFilter,
+      label: `${value.label} · ${items.filter((item) => item.impact === key).length}`,
+    })),
+  ];
 
   return (
     <>
       <SectionHeading
         title="Feedback"
-        description="O que as pessoas contaram. Mostra atrito, não prova se gostam do app."
-        action={(
-          <Segmented
-            ariaLabel="Caixa"
-            className="w-60"
-            value={tab}
-            onChange={setTab}
-            options={[{ value: "open", label: `Abertos · ${open.length}` }, { value: "done", label: `Resolvidos · ${done.length}` }]}
+        below={(
+          <Select
+            look="filter"
+            ariaLabel="Impacto"
+            className={filterSelect}
+            value={filter}
+            onChange={setFilter}
+            options={options}
           />
         )}
       />
-      <StatusMessage error={error ?? actionError} />
+      <StatusMessage error={error} />
       {!data ? <Loading /> : (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div className="space-y-3">
-            {shown.length ? shown.map((item) => {
-              const impact = IMPACT[item.impact] ?? { label: item.impact, tone: "bg-[var(--wash)] text-[var(--muted)]", order: 9 };
-              return (
-                <article key={item.id} className={cx(panel, "space-y-2.5 p-5", item.resolvedAt && "opacity-75")}>
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                    <Chip tone={impact.tone}>{impact.label}</Chip>
-                    <span className="text-sm font-medium">{item.area}</span>
-                    {item.succeeded === false ? <span className="text-xs text-[var(--danger)]">não conseguiu</span> : null}
-                    {item.ease !== null ? <span className={cx("text-xs", muted)}>facilidade {item.ease}/5</span> : null}
-                    <span className={cx("ml-auto text-xs", muted)}>{item.username ? `@${item.username}` : "sem conta"} · {formatWhen(item.createdAt)}</span>
-                  </div>
-                  <p className="text-[15px] leading-6">{item.goal}</p>
-                  {item.friction ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Atrapalhou:</span> {item.friction}</p> : null}
-                  {item.wish ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Pediu:</span> {item.wish}</p> : null}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className={cx("font-mono text-[11px]", muted)}>{item.route ?? ""}</span>
-                    <Button variant="secondary" disabled={busyId === item.id} onClick={() => toggle(item)}>
-                      {item.resolvedAt ? "Reabrir" : "Marcar como resolvido"}
-                    </Button>
-                  </div>
-                </article>
-              );
-            }) : <EmptyState title={tab === "open" ? "Nada aberto." : "Nada resolvido ainda."} />}
-          </div>
-          <aside className={cx(panel, "p-5")}>
-            <h2 className={h2}>Últimos 30 dias</h2>
-            <ul className="mt-2 divide-y divide-[var(--line)] text-sm">
-              {Object.entries(IMPACT).map(([key, value]) => (
-                <li key={key} className="flex justify-between py-2.5">
-                  <span>{value.label}</span>
-                  <span className="tabular-nums">{recent.filter((item) => item.impact === key).length}</span>
-                </li>
-              ))}
-              <li className="flex justify-between py-2.5">
-                <span>Facilidade média</span>
-                <span className="tabular-nums">{averageEase === null ? "—" : `${averageEase.toFixed(1).replace(".", ",")} / 5`}</span>
-              </li>
-            </ul>
-          </aside>
+        <div className="space-y-3">
+          {shown.length ? shown.map((item) => {
+            const impact = IMPACT[item.impact] ?? { label: item.impact, tone: "bg-[var(--wash)] text-[var(--muted)]", order: 9 };
+            return (
+              <article key={item.id} className={cx(panel, "space-y-2.5 p-5")}>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <Chip tone={impact.tone}>{impact.label}</Chip>
+                  <span className="text-sm font-medium">{item.area}</span>
+                  {item.succeeded === false ? <span className="text-xs text-[var(--danger)]">não conseguiu</span> : null}
+                  {item.ease !== null ? <span className={cx("text-xs", muted)}>facilidade {item.ease}/5</span> : null}
+                  <span className={cx("ml-auto text-xs", muted)}>{item.username ? `@${item.username}` : "sem conta"} · {formatWhen(item.createdAt)}</span>
+                </div>
+                <p className="text-[15px] leading-6">{item.goal}</p>
+                {item.friction ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Atrapalhou:</span> {item.friction}</p> : null}
+                {item.wish ? <p className={cx("text-sm leading-6", muted)}><span className="text-[var(--ink)]">Pediu:</span> {item.wish}</p> : null}
+                {item.route ? <p className={cx("font-mono text-[11px]", muted)}>{item.route}</p> : null}
+              </article>
+            );
+          }) : <FaceEmptyState title={items.length ? "Nada com esse impacto." : "Nenhum feedback ainda."} />}
         </div>
       )}
     </>

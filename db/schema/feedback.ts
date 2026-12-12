@@ -26,7 +26,6 @@ export const feedback = pgTable(
     friction: text("friction"),
     impact: text("impact").notNull(),
     wish: text("wish"),
-    resolvedAt: timestamptz("resolved_at"),
     createdAt: timestamptz("created_at").defaultNow().notNull(),
   },
   (table) => [

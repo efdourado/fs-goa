@@ -304,12 +304,16 @@ export interface SelectOption<T extends string = string> {
   disabled?: boolean;
   /** Options sharing a group sit under its name, like an `<optgroup>`. */
   group?: string;
+  /** A small mark before the label (a status ring), in the list and on the trigger. */
+  icon?: ReactNode;
 }
 
 const selectLooks = {
   field: inputClass,
   pill: "min-h-10 rounded-full border border-[var(--line)] bg-transparent px-4 text-sm text-[var(--ink)] transition duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] hover:border-[var(--muted)] focus-visible:border-[var(--field-focus)] focus-visible:shadow-[0_0_0_2px_var(--field-halo)] disabled:cursor-not-allowed disabled:opacity-55",
   bare: "",
+  /** A section's filter: a muted filled pill, 36px like the search box beside it. */
+  filter: "min-h-9 rounded-full border border-[var(--line)] bg-[var(--wash)] px-3.5 text-[13px] text-[var(--ink)] transition hover:border-[var(--control-line)] focus-visible:border-[var(--field-focus)] focus-visible:shadow-[0_0_0_2px_var(--field-halo)] disabled:cursor-not-allowed disabled:opacity-55",
 };
 
 /**
@@ -447,7 +451,10 @@ export function Select<T extends string>({
         onKeyDown={onTriggerKey}
         className={cx("flex min-w-0 cursor-pointer items-center justify-between gap-2 text-left outline-none disabled:cursor-not-allowed", selectLooks[look], className)}
       >
-        <span className={cx("min-w-0 truncate", !selected && "text-[var(--muted)]")}>{selected?.label ?? placeholder ?? ""}</span>
+        <span className={cx("flex min-w-0 items-center gap-2", !selected && "text-[var(--muted)]")}>
+          {selected?.icon}
+          <span className="min-w-0 truncate">{selected?.label ?? placeholder ?? ""}</span>
+        </span>
         {chevron ? <SwitchIcon className="h-3.5 w-3.5 flex-none text-[var(--muted)]" /> : null}
       </StateButton>
       {name ? <input type="hidden" name={name} value={value} /> : null}
@@ -483,7 +490,10 @@ export function Select<T extends string>({
                 chosen && "font-medium",
               )}
             >
-              <span className="min-w-0 truncate">{option.label || "\u00a0"}</span>
+              <span className="flex min-w-0 items-center gap-2.5">
+                {option.icon}
+                <span className="min-w-0 truncate">{option.label || "\u00a0"}</span>
+              </span>
               {chosen ? <CircleCheckIcon className="h-4 w-4 flex-none text-[var(--ink)]" /> : null}
             </StateButton>
             </Fragment>

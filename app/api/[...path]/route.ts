@@ -36,7 +36,7 @@ import {
   purgeTrashItem,
   restoreTrashItem,
 } from "@/lib/goa/trash";
-import { adminFeedback, setFeedbackResolved, submitFeedback } from "@/lib/feedback";
+import { adminFeedback, submitFeedback } from "@/lib/feedback";
 import {
   addGroupCatalogItem,
   addGroupCatalogItemsInBulk,
@@ -349,7 +349,6 @@ export async function POST(request: Request): Promise<Response> {
       }
       if (isPath(path, "admin", "users", "reset-link")) return json(await createResetLink(adminSession, adminBody));
       if (isPath(path, "admin", "users", "reset-link", "cancel")) return json(await cancelResetLink(adminSession, adminBody));
-      if (isPath(path, "admin", "feedback", "resolve")) return json(await setFeedbackResolved(adminBody));
       return notFound();
     }
 

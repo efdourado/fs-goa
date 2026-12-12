@@ -1,5 +1,5 @@
 -- Feedback keeps only what the form asks and the admin reads: the never-filled context columns and the
--- contact / workaround questions go, and an item can be marked resolved.
+-- contact / workaround questions go.
 ALTER TABLE "feedback" DROP CONSTRAINT IF EXISTS "feedback_contact_email_check";
 --> statement-breakpoint
 ALTER TABLE "feedback" DROP CONSTRAINT IF EXISTS "feedback_workaround_check";
@@ -15,8 +15,6 @@ ALTER TABLE "feedback" DROP COLUMN IF EXISTS "contact_email";
 ALTER TABLE "feedback" DROP COLUMN IF EXISTS "contact_ok";
 --> statement-breakpoint
 ALTER TABLE "feedback" DROP COLUMN IF EXISTS "workaround";
---> statement-breakpoint
-ALTER TABLE "feedback" ADD COLUMN IF NOT EXISTS "resolved_at" timestamp with time zone;
 --> statement-breakpoint
 -- Rate-limit keys now hold a hash of the address, never the address itself; the old counters are only minutes old.
 DELETE FROM "rate_limits";

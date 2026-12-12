@@ -1754,20 +1754,18 @@ test("fase 0: feedback, link de reunião e remoção da própria conta", async (
     400,
   );
 
-  // The console reads it and marks it resolved (or opens it again); the dropped questions are simply ignored.
+  // The console only reads it, newest first, and counts it in the summary window; the dropped questions are ignored.
   await call("POST", "/api/feedback", { session: host, body: { area: "registro", goal: "registrar ontem", impact: "blocked", workaround: "planilha", contactOk: true, contactEmail: "a@b.co" } });
   const fbAdmin = await register("Feedback Admin", "feedback_admin_f0");
   await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [fbAdmin.user.id]);
   const fbAdminSession = await login("feedback_admin_f0");
-  const inbox = (await call("GET", "/api/admin/feedback", { session: fbAdminSession })).body as { items: Array<Record<string, unknown> & { id: string; goal: string; resolvedAt: string | null }> };
-  const blocked = inbox.items.find((item) => item.goal === "registrar ontem")!;
-  assert.equal(blocked.resolvedAt, null);
-  assert.ok(!("workaround" in blocked) && !("contact" in blocked), "sem as perguntas removidas");
-  const resolved = await call("POST", "/api/admin/feedback/resolve", { session: fbAdminSession, body: { id: blocked.id, resolved: true } });
-  assert.equal(resolved.response.status, 200, JSON.stringify(resolved.body));
-  const after = (await call("GET", "/api/admin/feedback", { session: fbAdminSession })).body as { items: Array<{ id: string; resolvedAt: string | null }> };
-  assert.ok(after.items.find((item) => item.id === blocked.id)?.resolvedAt, "marcado como resolvido");
-  assert.equal((await call("POST", "/api/admin/feedback/resolve", { session: host, body: { id: blocked.id, resolved: false } })).response.status, 404, "só o admin resolve");
+  const inbox = (await call("GET", "/api/admin/feedback", { session: fbAdminSession })).body as { items: Array<Record<string, unknown> & { id: string; goal: string }> };
+  const blocked = inbox.items[0]!;
+  assert.equal(blocked.goal, "registrar ontem", "o mais novo vem primeiro");
+  assert.ok(!("workaround" in blocked) && !("contact" in blocked) && !("resolvedAt" in blocked), "sem as perguntas removidas nem estado de resolvido");
+  assert.equal((await call("POST", "/api/admin/feedback/resolve", { session: fbAdminSession, body: { id: blocked.id, resolved: true } })).response.status, 404, "não há mais o que resolver");
+  const fbSummary = (await call("GET", "/api/admin/summary", { session: fbAdminSession })).body as { feedbackReceived: number; feedbackBlocked: number };
+  assert.ok(fbSummary.feedbackReceived >= 3 && fbSummary.feedbackBlocked >= 1, JSON.stringify(fbSummary));
 
   const soloGroup = await call("POST", "/api/groups", { session: host, body: { name: "Clube solo" } });
   const soloGroupId = (soloGroup.body as { id: string }).id;

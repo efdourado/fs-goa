@@ -110,7 +110,6 @@ export async function adminFeedback() {
     const result = await client.query<{
       id: string;
       created_at: Date;
-      resolved_at: Date | null;
       area: string;
       goal: string;
       impact: string;
@@ -121,7 +120,7 @@ export async function adminFeedback() {
       route: string | null;
       username: string | null;
     }>(
-      `SELECT f.id, f.created_at, f.resolved_at, f.area, f.goal, f.impact, f.succeeded, f.ease, f.friction,
+      `SELECT f.id, f.created_at, f.area, f.goal, f.impact, f.succeeded, f.ease, f.friction,
               f.wish, f.route, u.username
          FROM feedback f LEFT JOIN users u ON u.id = f.user_id
         ORDER BY f.created_at DESC
@@ -131,7 +130,6 @@ export async function adminFeedback() {
       items: result.rows.map((row) => ({
         id: row.id,
         createdAt: row.created_at.toISOString(),
-        resolvedAt: row.resolved_at ? row.resolved_at.toISOString() : null,
         area: row.area,
         goal: row.goal,
         impact: row.impact,
@@ -143,19 +141,5 @@ export async function adminFeedback() {
         username: row.username,
       })),
     };
-  });
-}
-
-/** Marks a feedback item resolved, or opens it again. */
-export async function setFeedbackResolved(body: Record<string, unknown>) {
-  const id = stringValue(body, "id", { min: 1, max: 100 })!;
-  const resolved = body.resolved === true;
-  return withClient(async (client) => {
-    const result = await client.query(
-      `UPDATE feedback SET resolved_at = ${resolved ? "coalesce(resolved_at, now())" : "NULL"} WHERE id = $1`,
-      [id],
-    );
-    if (!result.rowCount) throw new ApiError(404, "not_found", "Feedback não encontrado.");
-    return { id, resolved };
   });
 }
