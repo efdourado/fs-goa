@@ -72,7 +72,9 @@ function personHistory(history: NormalisedRating[], personId: string, excludeTit
   const byTitle = new Map<string, number[]>();
   for (const row of history) {
     if (row.personId !== personId || row.titleKey === excludeTitle) continue;
-    byTitle.set(row.titleKey, [...(byTitle.get(row.titleKey) ?? []), row.value]);
+    const values = byTitle.get(row.titleKey);
+    if (values) values.push(row.value);
+    else byTitle.set(row.titleKey, [row.value]);
   }
   return new Map([...byTitle.entries()].map(([title, values]) => [title, mean(values)]));
 }
@@ -141,7 +143,11 @@ export function scoreTitle(
 /** A person's titles in a context, one value each (several entries on one title averaged). */
 export function historiesByPerson(history: NormalisedRating[]): Map<string, Map<string, number>> {
   const people = new Map<string, NormalisedRating[]>();
-  for (const row of history) people.set(row.personId, [...(people.get(row.personId) ?? []), row]);
+  for (const row of history) {
+    const list = people.get(row.personId);
+    if (list) list.push(row);
+    else people.set(row.personId, [row]);
+  }
   return new Map([...people.entries()].map(([personId, rows]) => [personId, personHistory(rows, personId, "")]));
 }
 

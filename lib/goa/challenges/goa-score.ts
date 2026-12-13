@@ -10,7 +10,7 @@ import {
   type TitleTraits,
 } from "../../../app/goa/score";
 import { ratingFieldsSql } from "./rating";
-import { unsealedEntrySql } from "./reveal";
+import { sealedSql } from "./reveal";
 
 /**
  * The Goa score on the server (formula in `app/goa/score.ts`): reads every rating given in a group — each entry's
@@ -40,28 +40,33 @@ async function groupRatingRows(client: Pick<PoolClient, "query">, groupId: strin
     value: number; lo: number; hi: number; nominated: boolean; visibility: string; closed: boolean;
     genre: string | null; author: string | null; year: number | null; runtime: number | null; pages: number | null;
   }>(
-    `SELECT c.id AS challenge_id, it.id AS item_id, e.entry_type_id, cat.id AS catalog_item_id, cat.kind, e.participant_user_id AS person_id,
-            er.value, er.lo, er.hi, false AS nominated,
+    `WITH c AS MATERIALIZED (
+       -- The group's challenges, each with the fields that make "the rating", resolved once per challenge rather
+       -- than once per entry (MATERIALIZED keeps the planner from folding it back into the per-entry part).
+       SELECT c.id, c.status, coalesce(${ratingFieldsSql("c")}, ARRAY(
+                SELECT f.id FROM challenge_fields f
+                 WHERE f.challenge_id = c.id AND f.kind = 'rating' AND f.settings->>'inRanking' = 'true')) AS rating_ids
+         FROM challenges c
+        WHERE c.group_id = $1 AND c.deleted_at IS NULL AND c.status <> 'draft'
+     )
+     SELECT c.id AS challenge_id, it.id AS item_id, e.entry_type_id, cat.id AS catalog_item_id, cat.kind, e.participant_user_id AS person_id,
+            avg((rev.number_scaled - rf.min_scaled)::float8 / (rf.max_scaled - rf.min_scaled)) AS value,
+            avg(rf.min_scaled::float8 / (10 ^ rf.number_scale)) AS lo,
+            avg(rf.max_scaled::float8 / (10 ^ rf.number_scale)) AS hi,
+            false AS nominated,
             t.visibility_policy AS visibility, c.status = 'closed' AS closed,
             cat.main_genre AS genre, cat.author, cat.year, cat.runtime_minutes AS runtime, cat.page_count AS pages
-       FROM challenges c
+       FROM c
        JOIN challenge_items it ON it.challenge_id = c.id AND it.archived_at IS NULL
        LEFT JOIN catalog_items cat ON cat.id = it.catalog_item_id
-       JOIN entries e ON e.item_id = it.id AND e.deleted_at IS NULL AND e.participant_user_id IS NOT NULL
-        AND ${unsealedEntrySql("e")}
+       JOIN entries e ON e.item_id = it.id AND e.challenge_id = c.id AND e.deleted_at IS NULL AND e.participant_user_id IS NOT NULL
        JOIN entry_types t ON t.id = e.entry_type_id AND t.challenge_id = c.id
         AND t.purpose IN ('rating', 'completion') AND t.answer_scope = 'individual'
-       CROSS JOIN LATERAL (
-         SELECT avg((rev.number_scaled - rf.min_scaled)::float8 / (rf.max_scaled - rf.min_scaled)) AS value,
-                avg(rf.min_scaled::float8 / (10 ^ rf.number_scale)) AS lo,
-                avg(rf.max_scaled::float8 / (10 ^ rf.number_scale)) AS hi
-           FROM entry_values rev
-           JOIN challenge_fields rf ON rf.id = rev.field_id AND rf.kind = 'rating'
-          WHERE rev.entry_id = e.id AND rev.number_scaled IS NOT NULL AND rf.max_scaled > rf.min_scaled
-            AND (${ratingFieldsSql("c")} IS NULL AND rf.settings->>'inRanking' = 'true'
-                 OR rev.field_id = ANY((${ratingFieldsSql("c")})::text[]))
-       ) er
-      WHERE c.group_id = $1 AND c.deleted_at IS NULL AND c.status <> 'draft' AND er.value IS NOT NULL`,
+        AND NOT (${sealedSql("t", "c", "it")})
+       -- Each entry's rating: the average of its rating fields, normalised per field so /5 and /10 mix.
+       JOIN entry_values rev ON rev.entry_id = e.id AND rev.field_id = ANY(c.rating_ids) AND rev.number_scaled IS NOT NULL
+       JOIN challenge_fields rf ON rf.id = rev.field_id AND rf.kind = 'rating' AND rf.max_scaled > rf.min_scaled
+      GROUP BY c.id, c.status, it.id, e.id, t.id, cat.id`,
     [groupId],
   );
   return result.rows.map((row) => ({
@@ -92,7 +97,9 @@ class GroupScores {
     for (const row of rows) {
       this.traits.set(row.titleKey, row.traits);
       const key = GroupScores.contextOf(row);
-      contexts.set(key, [...(contexts.get(key) ?? []), row]);
+      const list = contexts.get(key);
+      if (list) list.push(row);
+      else contexts.set(key, [row]);
     }
     for (const [key, list] of contexts) this.histories.set(key, historiesByPerson(list));
   }
@@ -119,7 +126,12 @@ function onScale(score: number, rows: ScoreRow[]): number {
 
 function byKey<T>(rows: T[], keyOf: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
-  for (const row of rows) groups.set(keyOf(row), [...(groups.get(keyOf(row)) ?? []), row]);
+  for (const row of rows) {
+    const key = keyOf(row);
+    const list = groups.get(key);
+    if (list) list.push(row);
+    else groups.set(key, [row]);
+  }
   return groups;
 }
 
@@ -143,8 +155,11 @@ export interface ItemScoreValue { value: number; count: number }
  * Each item's score in one challenge, on the challenge's rating scale (unrounded) — what its ranking and podium are
  * ordered by — from the ratings `viewerId` may see. Items nobody rated are absent.
  */
-export async function challengeItemScores(client: Pick<PoolClient, "query">, challengeId: string, viewerId: string | null): Promise<Record<string, ItemScoreValue>> {
-  const groupId = (await client.query<{ group_id: string }>("SELECT group_id FROM challenges WHERE id = $1", [challengeId])).rows[0]?.group_id;
+export async function challengeItemScores(
+  client: Pick<PoolClient, "query">, challengeId: string, viewerId: string | null, knownGroupId?: string,
+): Promise<Record<string, ItemScoreValue>> {
+  const groupId = knownGroupId
+    ?? (await client.query<{ group_id: string }>("SELECT group_id FROM challenges WHERE id = $1", [challengeId])).rows[0]?.group_id;
   if (!groupId) return {};
   const scores = new GroupScores(visibleTo(await groupRatingRows(client, groupId), viewerId));
   const result: Record<string, ItemScoreValue> = {};

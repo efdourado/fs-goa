@@ -230,7 +230,9 @@ export function buildExportModel(input: {
   const childrenOf = new Map<Id, Entry[]>();
   for (const entry of visible) {
     if (!entry.parentEntryId) continue;
-    childrenOf.set(entry.parentEntryId, [...(childrenOf.get(entry.parentEntryId) ?? []), entry]);
+    const siblings = childrenOf.get(entry.parentEntryId);
+    if (siblings) siblings.push(entry);
+    else childrenOf.set(entry.parentEntryId, [entry]);
   }
 
   // People: the challenge's participants first, in their order, then anyone else an entry names.
@@ -289,7 +291,9 @@ export function buildExportModel(input: {
   const diaryEntries: Entry[] = [];
   for (const entry of topLevel) {
     if (!sessionMode && entry.itemId && itemById.has(entry.itemId)) {
-      byItem.set(entry.itemId, [...(byItem.get(entry.itemId) ?? []), entry]);
+      const list = byItem.get(entry.itemId);
+      if (list) list.push(entry);
+      else byItem.set(entry.itemId, [entry]);
     } else {
       diaryEntries.push(entry);
     }
