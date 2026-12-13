@@ -43,7 +43,8 @@ test("reaproveita métricas calculadas no detalhe sem consultá-las novamente", 
       queries.push(sql);
       if (sql.includes("SELECT results_published_at")) {
         // Closed round: the frozen `result_blocks` are what the detail renders.
-        return { rows: [{ results_published_at: null, status: "closed" }] };
+        // Total records for the Wrapped cover come with it: 0 entries means no live-ranking pass.
+        return { rows: [{ results_published_at: null, status: "closed", total_entries: 0 }] };
       }
       if (sql.includes("FROM result_blocks")) {
         return {
@@ -59,10 +60,6 @@ test("reaproveita métricas calculadas no detalhe sem consultá-las novamente", 
           }],
         };
       }
-      // Total records for the Wrapped cover — 0 entries means no live-ranking pass.
-      if (sql.includes("SELECT count(*)::int AS count FROM entries")) {
-        return { rows: [{ count: 0 }] };
-      }
       throw new Error(`Consulta inesperada: ${sql}`);
     },
   } as unknown as PoolClient;
@@ -71,6 +68,6 @@ test("reaproveita métricas calculadas no detalhe sem consultá-las novamente", 
   const result = await resultForChallenge(client, "challenge-1", [metric]);
 
   assert.deepEqual(result.metrics, [metric]);
-  assert.equal(queries.length, 3);
+  assert.equal(queries.length, 2);
   assert.ok(queries.every((sql) => !sql.includes("FROM challenge_metrics")));
 });

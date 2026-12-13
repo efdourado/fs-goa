@@ -91,19 +91,18 @@ export function purposeOf(type: Pick<EntryTypeRow, "submission_mode" | "purpose"
  * The type the single-type surfaces (challenge detail's flat `fields`, the
  * metrics tab, activation readiness) default to. When a challenge carries an
  * "expectativa" type alongside the real one, that extra type never wins.
+ * `types` in `entryTypesForChallenge` order (oldest first), so the oldest wins a tie.
  */
+export function primaryOf(types: EntryTypeRow[]): EntryTypeRow | null {
+  const rank = (type: EntryTypeRow) => (type.is_primary ? 0 : 2) + (type.purpose === "expectation" ? 1 : 0);
+  return [...types].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+}
+
 export async function primaryEntryType(
   client: PoolClient,
   challengeId: string,
 ): Promise<EntryTypeRow | null> {
-  return oneOrNull<EntryTypeRow>(
-    client,
-    `SELECT ${SELECT_COLUMNS} FROM entry_types
-      WHERE challenge_id = $1 AND archived_at IS NULL
-      ORDER BY is_primary DESC, (coalesce(purpose, '') = 'expectation'), created_at
-      LIMIT 1`,
-    [challengeId],
-  );
+  return primaryOf(await entryTypesForChallenge(client, challengeId));
 }
 
 /**
@@ -112,11 +111,7 @@ export async function primaryEntryType(
  * (a rating = "assisti e avaliei", a check-in = "fiz hoje" — an expectation or a
  * mid-round progress note never counts).
  */
-export async function completionEntryType(
-  client: PoolClient,
-  challengeId: string,
-): Promise<EntryTypeRow | null> {
-  const types = await entryTypesForChallenge(client, challengeId);
+export function completionOf(types: EntryTypeRow[]): EntryTypeRow | null {
   return (
     types.find((type) => type.purpose === "completion")
     // A visit that holds records (a workout) is the "done" signal — not one of the records inside it.
@@ -126,6 +121,13 @@ export async function completionEntryType(
     ?? types[0]
     ?? null
   );
+}
+
+export async function completionEntryType(
+  client: PoolClient,
+  challengeId: string,
+): Promise<EntryTypeRow | null> {
+  return completionOf(await entryTypesForChallenge(client, challengeId));
 }
 
 export async function entryTypesForChallenge(

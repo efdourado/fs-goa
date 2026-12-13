@@ -4,8 +4,8 @@ import { storyFromChallenge, type StoryInput } from "../../../app/goa/story/mode
 import type { ChallengeDetail, Entry } from "../../../app/goa/types";
 import { dateKeyInSaoPaulo } from "../../../app/goa/utils";
 import { buildChallengeDetail, type DetailChallengeRow } from "./detail";
-import { entryValues } from "./entries";
-import { unsealedEntrySql } from "./reveal";
+import { challengeEntryValues } from "./entries";
+import { sealedSql } from "./reveal";
 
 /**
  * "The thread" for a PUBLIC page (a published results link, a template preview, the front page), built on
@@ -19,8 +19,8 @@ import { unsealedEntrySql } from "./reveal";
  *  · no words at all — comments and notes are dropped. The old showcase only ever showed comments the
  *    owner picked one by one; with no picking step left, none go public by default.
  */
-export async function publicStoryInput(client: PoolClient, row: DetailChallengeRow): Promise<StoryInput> {
-  const detail = await buildChallengeDetail(client, row, { userId: null, role: null, isParticipant: false }, { participants: [], result: null });
+export async function publicStoryInput(client: PoolClient, row: DetailChallengeRow, reader?: PoolClient): Promise<StoryInput> {
+  const detail = await buildChallengeDetail(client, row, { userId: null, role: null, isParticipant: false }, { participants: [], result: null, reader });
   const participants = await client.query<{ id: string; display_name: string; name_consent: boolean }>(
     `SELECT u.id, u.display_name, cp.name_consent FROM challenge_participants cp JOIN users u ON u.id = cp.user_id
       WHERE cp.challenge_id = $1 AND cp.removed_at IS NULL ORDER BY u.display_name`,
@@ -34,10 +34,12 @@ export async function publicStoryInput(client: PoolClient, row: DetailChallengeR
     `SELECT e.id, e.item_id, e.entry_type_id, e.parent_entry_id, e.participant_user_id,
             e.occurred_on::text AS occurred_on, e.submitted_at
        FROM entries e JOIN entry_types t ON t.id = e.entry_type_id
+       JOIN challenges c ON c.id = e.challenge_id
+       LEFT JOIN challenge_items i ON i.id = e.item_id
       WHERE e.challenge_id = $1 AND e.deleted_at IS NULL AND e.participant_user_id IS NOT NULL
         AND t.visibility_policy <> 'author_only'
         AND (t.visibility_policy <> 'after_close' OR $2::boolean)
-        AND ${unsealedEntrySql("e")}`,
+        AND NOT (${sealedSql("t", "c", "i")})`,
     [row.id, closed],
   );
 
@@ -63,7 +65,7 @@ export async function publicStoryInput(client: PoolClient, row: DetailChallengeR
   }
   const nameOf = (id: string) => labels.get(id) ?? realName(id);
 
-  const values = await entryValues(client, entries.rows.map((entry) => entry.id));
+  const values = await challengeEntryValues(client, row.id);
   const publicEntries: Entry[] = entries.rows.map((entry) => ({
     id: entry.id,
     itemId: entry.item_id,

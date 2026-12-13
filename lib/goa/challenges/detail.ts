@@ -2,15 +2,15 @@ import type { PoolClient } from "pg";
 import { parseProgressTracking, type ProgressTracking } from "../../progress-tracking";
 
 import type { SessionContext } from "../../auth";
-import { inTransaction, oneOrNull, withClient } from "../../db";
+import { getPool, inTransaction, oneOrNull, withClient } from "../../db";
 import { challengeAccess, dateRange, writeAudit } from "../../goa-domain";
 import { ApiError, stringValue } from "../../http";
 import { generateOpaqueToken, hashToken } from "../../security";
 import {
   cardinalityOf,
-  completionEntryType,
+  completionOf,
   entryTypesForChallenge,
-  primaryEntryType,
+  primaryOf,
   purposeOf,
   schedulePolicyOf,
   targetPolicyOf,
@@ -197,19 +197,41 @@ export async function buildChallengeDetail(
   client: PoolClient,
   ch: DetailChallengeRow,
   viewer: { userId: string | null; role: string | null; isParticipant: boolean },
-  opts: { participants?: ParticipantRow[]; result?: unknown } = {},
+  opts: { participants?: ParticipantRow[]; result?: unknown; reader?: PoolClient } = {},
 ) {
   const challengeId = ch.id;
-  const fields = await fieldsForChallenge(client, challengeId);
-  const participants = opts.participants
-    ?? (await client.query<ParticipantRow>(
-      `SELECT u.id, u.display_name, u.username, cp.name_consent
-         FROM challenge_participants cp JOIN users u ON u.id = cp.user_id
-        WHERE cp.challenge_id = $1 AND cp.removed_at IS NULL ORDER BY u.display_name`,
-      [challengeId],
-    )).rows;
-  const allTypes = await entryTypesForChallenge(client, challengeId);
-  const primaryType = await primaryEntryType(client, challengeId);
+  // The reads below don't depend on each other. With `opts.reader` (a pool, outside any transaction) they go out
+  // together, one wave instead of a round trip each; inside a transaction they run one by one on its client.
+  const reader = opts.reader ?? client;
+  const all = opts.reader
+    ? <T extends readonly unknown[]>(tasks: { [K in keyof T]: () => Promise<T[K]> }) => Promise.all(tasks.map((task) => task())) as unknown as Promise<T>
+    : async <T extends readonly unknown[]>(tasks: { [K in keyof T]: () => Promise<T[K]> }) => {
+        const out: unknown[] = [];
+        for (const task of tasks) out.push(await task());
+        return out as unknown as T;
+      };
+  const [fields, participants, allTypes, liveMetrics, checkpoints, libraryRows, roundItems, ratingFieldIds, itemScores] = await all([
+    () => fieldsForChallenge(reader, challengeId),
+    async () => opts.participants
+      ?? (await reader.query<ParticipantRow>(
+        `SELECT u.id, u.display_name, u.username, cp.name_consent
+           FROM challenge_participants cp JOIN users u ON u.id = cp.user_id
+          WHERE cp.challenge_id = $1 AND cp.removed_at IS NULL ORDER BY u.display_name`,
+        [challengeId],
+      )).rows,
+    () => entryTypesForChallenge(reader, challengeId),
+    () => viewer.userId === null ? publicMetricsForChallenge(reader, challengeId) : metricsForChallenge(reader, challengeId),
+    // Checkpoints (dated sessions) are an always-available array, independent of
+    // whether the round also has items. `items` stays overloaded for the
+    // single-axis screens: a pure daily round still gets its checkpoints here.
+    () => detailCheckpoints(reader, challengeId, ch.status),
+    // The libraries the challenge draws items from — never shown on a public preview.
+    async () => viewer.userId === null ? [] : readChallengeLibraries(reader, challengeId, ch.group_id, ch.recipe_key),
+    () => detailItems(reader, challengeId, ch.status, viewer.userId === null),
+    () => challengeRatingFieldIds(reader, challengeId),
+    () => challengeItemScores(reader, challengeId, viewer.userId, ch.group_id),
+  ] as const);
+  const primaryType = primaryOf(allTypes);
   const challengeHasPeriod = ch.start_date !== null && ch.end_date !== null;
   const fieldsByType = new Map<string, typeof fields>();
   for (const field of fields) {
@@ -217,7 +239,7 @@ export async function buildChallengeDetail(
     list.push(field);
     fieldsByType.set(field.entryTypeId as string, list);
   }
-  const completionType = await completionEntryType(client, challengeId);
+  const completionType = completionOf(allTypes);
   const entryTypes = allTypes.map((type) => ({
     id: type.id,
     name: type.name,
@@ -238,7 +260,6 @@ export async function buildChallengeDetail(
   }));
   const primaryEntryTypeId = primaryType?.id ?? null;
   const completionEntryTypeId = completionType?.id ?? null;
-  const liveMetrics = viewer.userId === null ? await publicMetricsForChallenge(client, challengeId) : await metricsForChallenge(client, challengeId);
   // Rankings + affinity are computed live from the entries; `result_blocks` only
   // decides which of them show. The template preview passes its own `result`.
   const result = "result" in opts
@@ -259,16 +280,7 @@ export async function buildChallengeDetail(
   const primaryFields = primaryEntryTypeId
     ? fieldsByType.get(primaryEntryTypeId) ?? []
     : fields;
-  // Checkpoints (dated sessions) are an always-available array, independent of
-  // whether the round also has items. `items` stays overloaded for the
-  // single-axis screens: a pure daily round still gets its checkpoints here.
-  const checkpoints = await detailCheckpoints(client, challengeId, ch.status);
-  // The libraries the challenge draws items from — never shown on a public preview.
-  const libraries = viewer.userId === null
-    ? []
-    : (await readChallengeLibraries(client, challengeId, ch.group_id, ch.recipe_key))
-        .map(({ id, kind, source, label }) => ({ id, kind, source, label }));
-  const roundItems = await detailItems(client, challengeId, ch.status, viewer.userId === null);
+  const libraries = libraryRows.map(({ id, kind, source, label }) => ({ id, kind, source, label }));
   const items = submissionMode === "daily" && ch.start_date === null
     ? []
     : roundItems.length
@@ -296,9 +308,8 @@ export async function buildChallengeDetail(
     submissionMode,
     completionEntryTypeId,
     // What "the rating" of an item is read from, when a metric is named the challenge's rating (see rating.ts).
-    ratingFieldIds: await challengeRatingFieldIds(client, challengeId),
-    // Each item's Goa score — what rankings and averages are calculated with (see goa-score.ts).
-    itemScores: await challengeItemScores(client, challengeId, viewer.userId),
+    ratingFieldIds,
+    itemScores,
     viewerRole: viewer.role,
     isParticipant: viewer.isParticipant,
     // The viewer's own name-in-publication consent for this challenge (V1 §12).
@@ -328,6 +339,8 @@ export async function getChallengeDetail(session: SessionContext, challengeId: s
         role: access.challenge.role,
         isParticipant: access.challenge.is_participant,
       },
+      // A plain read, so its independent queries may go out together on the pool's other connections.
+      { reader: getPool() as unknown as PoolClient },
     );
   });
 }

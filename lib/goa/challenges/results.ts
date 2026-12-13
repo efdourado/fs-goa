@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import type { SessionContext } from "../../auth";
-import { inTransaction, oneOrNull, withClient } from "../../db";
+import { getPool, inTransaction, oneOrNull, withClient } from "../../db";
 // Direct module imports, not the `goa-domain` barrel — `leaveGroup` (in
 // `domain/groups`) calls into this file, and the barrel re-exports it, so going
 // through the barrel here would form an import cycle.
@@ -732,10 +732,12 @@ export async function resultForChallenge(
 ) {
   const challenge = await oneOrNull<{
     results_published_at: Date | null; result_share_token: string | null;
-    results_all_comments: boolean;
+    results_all_comments: boolean; total_entries: number;
   }>(
     client,
-    "SELECT results_published_at, result_share_token, results_all_comments FROM challenges WHERE id = $1",
+    `SELECT results_published_at, result_share_token, results_all_comments,
+            (SELECT count(*)::int FROM entries WHERE challenge_id = $1 AND deleted_at IS NULL) AS total_entries
+       FROM challenges WHERE id = $1`,
     [challengeId],
   );
   // Curated blocks are read regardless of round status — curating the showcase
@@ -798,11 +800,7 @@ export async function resultForChallenge(
       ? liveCommentText.get(`${block.source_entry_id}:${block.source_field_id}`)
       : undefined) ?? block.body_snapshot ?? "";
 
-  const totalEntries = (await oneOrNull<{ count: number }>(
-    client,
-    "SELECT count(*)::int AS count FROM entries WHERE challenge_id = $1 AND deleted_at IS NULL",
-    [challengeId],
-  ))?.count ?? 0;
+  const totalEntries = challenge?.total_entries ?? 0;
 
   const rankingBlock = blocksResult.rows.find((block) => block.kind === "ranking");
   const affinityBlock = blocksResult.rows.find((block) => block.kind === "affinity");
@@ -1682,12 +1680,18 @@ export async function publicResults(token: string) {
     );
     if (!row) throw new ApiError(404, "not_found", "Resultados não encontrados.");
     try {
-      const result = await resultForChallenge(client, row.id, undefined, { liveRankings: true });
-      const masked = await maskShowcaseIdentities(client, row.id, result, row.results_anon === true);
-      // The thread for the public page — names masked, no private answers, no words (see public-story.ts).
-      const story = await publicStoryInput(client, row);
-      const liveMetrics = await publicMetricsForChallenge(client, row.id);
-      const publicMetricResult = await maskShowcaseIdentities(client, row.id, { ...result, metrics: liveMetrics, blocks: [] }, row.results_anon === true);
+      // Only reads from here, so the independent parts go out together on the pool.
+      const reader = getPool() as unknown as PoolClient;
+      const [result, story, liveMetrics] = await Promise.all([
+        resultForChallenge(reader, row.id, undefined, { liveRankings: true }),
+        // The thread for the public page — names masked, no private answers, no words (see public-story.ts).
+        publicStoryInput(reader, row, reader),
+        publicMetricsForChallenge(reader, row.id),
+      ]);
+      const [masked, publicMetricResult] = await Promise.all([
+        maskShowcaseIdentities(reader, row.id, result, row.results_anon === true),
+        maskShowcaseIdentities(reader, row.id, { ...result, metrics: liveMetrics, blocks: [] }, row.results_anon === true),
+      ]);
       return {
         challenge: {
           story,

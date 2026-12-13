@@ -283,18 +283,14 @@ async function saveChildren(
   return saved;
 }
 
-export async function entryValues(client: PoolClient, entryIds: string[]): Promise<Map<string, Record<string, unknown>>> {
+type ValueRow = {
+  entry_id: string; field_id: string; text_value: string | null; number_scaled: number | null;
+  boolean_value: boolean | null; date_value: string | null; option_id: string | null; number_scale: number | null;
+};
+
+function valuesByEntry(rows: ValueRow[]): Map<string, Record<string, unknown>> {
   const byEntry = new Map<string, Record<string, unknown>>();
-  if (!entryIds.length) return byEntry;
-  const values = await client.query<{
-    entry_id: string; field_id: string; text_value: string | null; number_scaled: number | null;
-    boolean_value: boolean | null; date_value: string | null; option_id: string | null; number_scale: number | null;
-  }>(
-      `SELECT ev.entry_id,ev.field_id,ev.text_value,ev.number_scaled,ev.boolean_value,
-            ev.date_value::text AS date_value,ev.option_id,f.number_scale
-       FROM entry_values ev JOIN challenge_fields f ON f.id=ev.field_id
-      WHERE ev.entry_id=ANY($1::text[])`, [entryIds]);
-  for (const row of values.rows) {
+  for (const row of rows) {
     const record = byEntry.get(row.entry_id) ?? {};
     record[row.field_id] = row.text_value ??
       (row.number_scaled === null ? null : row.number_scaled / 10 ** (row.number_scale ?? 0)) ??
@@ -305,6 +301,19 @@ export async function entryValues(client: PoolClient, entryIds: string[]): Promi
     byEntry.set(row.entry_id, record);
   }
   return byEntry;
+}
+
+/**
+ * The values of every live entry in a challenge, for a caller that reads most of them: found through the
+ * challenge rather than by sending thousands of entry ids back to the database. Look up only the entries you show.
+ */
+export async function challengeEntryValues(client: PoolClient, challengeId: string): Promise<Map<string, Record<string, unknown>>> {
+  const values = await client.query<ValueRow>(
+    `SELECT ev.entry_id,ev.field_id,ev.text_value,ev.number_scaled,ev.boolean_value,
+            ev.date_value::text AS date_value,ev.option_id,f.number_scale
+       FROM entries e JOIN entry_values ev ON ev.entry_id = e.id JOIN challenge_fields f ON f.id=ev.field_id
+      WHERE e.challenge_id = $1 AND e.deleted_at IS NULL`, [challengeId]);
+  return valuesByEntry(values.rows);
 }
 
 export async function listEntries(session: SessionContext, challengeId: string) {
@@ -368,7 +377,7 @@ export async function listEntries(session: SessionContext, challengeId: string) 
     const visibleVisits = new Set(result.rows.filter((entry) => !entry.parent_entry_id && isVisible(entry)).map((entry) => entry.id));
     const visibleRows = result.rows.filter((entry) => (entry.parent_entry_id ? visibleVisits.has(entry.parent_entry_id) : isVisible(entry)));
 
-    const values = await entryValues(client, visibleRows.map((entry) => entry.id));
+    const values = await challengeEntryValues(client, challengeId);
     const checkpoints = await client.query<{ id: string; day: string }>(
       `SELECT id,(starts_at AT TIME ZONE 'America/Sao_Paulo')::date::text AS day
          FROM challenge_checkpoints WHERE challenge_id=$1 AND archived_at IS NULL`,

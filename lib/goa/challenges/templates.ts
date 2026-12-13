@@ -1,5 +1,6 @@
+import type { PoolClient } from "pg";
 import { requireGroupRole, type SessionContext } from "../../auth";
-import { inTransaction, oneOrNull, withClient } from "../../db";
+import { getPool, inTransaction, oneOrNull, withClient } from "../../db";
 import { challengeAccess, writeAudit } from "../../goa-domain";
 import { ApiError, stringValue } from "../../http";
 import { assertUnder, LIMITS } from "../../limits";
@@ -117,26 +118,25 @@ export async function getTemplatePreview(challengeId: string) {
     );
     if (!row) throw new ApiError(404, "not_found", "Modelo não encontrado.");
 
-    let publishedResult: unknown = null;
-    if (row.status === "closed") {
-      try {
-        const result = await resultForChallenge(client, row.id, undefined, { liveRankings: true });
-        publishedResult = (await maskShowcaseIdentities(client, row.id, result, row.results_anon === true)).result;
-      } catch {
-        publishedResult = null;
-      }
-    }
-
+    // Everything below only reads, so what doesn't depend on something else goes out together on the pool.
+    const reader = getPool() as unknown as PoolClient;
+    const [publishedResult, publicStory, library] = await Promise.all([
+      row.status === "closed"
+        ? resultForChallenge(reader, row.id, undefined, { liveRankings: true })
+          .then(async (result) => (await maskShowcaseIdentities(reader, row.id, result, row.results_anon === true)).result as unknown)
+          .catch(() => null)
+        : Promise.resolve(null),
+      // A finished (or living-list) template also carries its thread — the same public-safe story as a results link.
+      row.status === "closed" || row.kind === "list" ? publicStoryInput(reader, row, reader).catch(() => null) : Promise.resolve(null),
+      // What a copy of it draws from (named, never its items), so the copy dialog can ask where its items go.
+      describeChallengeLibrary(reader, row),
+    ]);
     const detail = await buildChallengeDetail(
       client,
       row,
       { userId: null, role: null, isParticipant: false },
-      { participants: [], result: publishedResult },
+      { participants: [], result: publishedResult, reader },
     );
-    // A finished (or living-list) template also carries its thread — the same public-safe story as a results link.
-    const publicStory = row.status === "closed" || row.kind === "list" ? await publicStoryInput(client, row).catch(() => null) : null;
-    // What a copy of it draws from (named, never its items), so the copy dialog can ask where its items go.
-    const library = await describeChallengeLibrary(client, row);
     return {
       ...detail, templateFeatured: row.template_featured_at !== null, publicStory,
       templateLibrary: library ? { kind: library.kind, source: library.source, label: library.label } : null,
