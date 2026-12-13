@@ -20,6 +20,14 @@ export function unsealedEntrySql(e = "e"): string {
 }
 
 /**
+ * The same seal as `unsealedEntrySql`, for a query that already joins the entry's type, challenge and item: true
+ * while the answer is still sealed. Reading the joined rows lets the planner skip a subquery per entry.
+ */
+export function sealedSql(type: string, challenge: string, item: string): string {
+  return `${type}.visibility_policy = 'until_reveal' AND ${challenge}.status <> 'closed' AND ${item}.revealed_at IS NULL`;
+}
+
+/**
  * Opens an item's sealed answers for the whole group. Any participant who has already answered it
  * may tap Reveal (so nobody peeks without committing first); an admin may too. Revealing twice is a
  * no-op that returns the first reveal.

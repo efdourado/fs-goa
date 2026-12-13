@@ -3,7 +3,7 @@ import { requireGroupRole } from "../auth";
 import { oneOrNull, withClient } from "../db";
 import { ApiError } from "../http";
 import { directAffinity } from "./analysis";
-import { unsealedEntrySql } from "./challenges/reveal";
+import { sealedSql } from "./challenges/reveal";
 
 /** Titles rated by both people before an agreement is worth a number. */
 export const TASTE_MIN_SHARED = 3;
@@ -68,6 +68,9 @@ export async function groupTaste(session: SessionContext, groupId: string): Prom
     );
     if (!group || group.kind !== "standard") throw new ApiError(404, "not_found", "Grupo não encontrado.");
 
+    // Each join names what the data already guarantees (a type and its fields belong to the entry's challenge), and
+    // the seal check reads the rows already joined: without both, the planner crossed every type with every
+    // challenge and member and re-ran the seal subquery per row (14 s on a 28-member group; now ~15 ms).
     const rows = await client.query<{ user_id: string; name: string; key: string; title: string; norm: number; raw: number }>(
       `SELECT e.participant_user_id AS user_id, u.display_name AS name,
               coalesce(ci.catalog_item_id, ci.id) AS key, min(coalesce(cat.title, ci.title)) AS title,
@@ -75,9 +78,9 @@ export async function groupTaste(session: SessionContext, groupId: string): Prom
               avg(ev.number_scaled::float8 / (10 ^ f.number_scale)) AS raw
          FROM entry_values ev
          JOIN entries e ON e.id = ev.entry_id AND e.deleted_at IS NULL
-         JOIN challenge_fields f ON f.id = ev.field_id AND f.kind = 'rating'
+         JOIN challenge_fields f ON f.id = ev.field_id AND f.entry_type_id = e.entry_type_id AND f.kind = 'rating'
           AND f.min_scaled IS NOT NULL AND f.max_scaled > f.min_scaled
-         JOIN entry_types t ON t.id = e.entry_type_id
+         JOIN entry_types t ON t.id = e.entry_type_id AND t.challenge_id = e.challenge_id
           AND coalesce(t.purpose, 'rating') = 'rating' AND t.answer_scope = 'individual'
          JOIN challenges c ON c.id = e.challenge_id AND c.group_id = $1 AND c.deleted_at IS NULL
          JOIN challenge_items ci ON ci.id = e.item_id
@@ -87,7 +90,7 @@ export async function groupTaste(session: SessionContext, groupId: string): Prom
         WHERE ev.number_scaled IS NOT NULL
           AND (t.visibility_policy IN ('group_realtime', 'after_own', 'until_reveal')
                OR (t.visibility_policy = 'after_close' AND c.status = 'closed'))
-          AND ${unsealedEntrySql("e")}
+          AND NOT (${sealedSql("t", "c", "ci")})
         GROUP BY e.participant_user_id, u.display_name, coalesce(ci.catalog_item_id, ci.id)`,
       [groupId],
     );
