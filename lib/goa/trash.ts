@@ -559,46 +559,94 @@ async function annotate(client: PoolClient, row: RowContext, trashRow?: { delete
   };
 }
 
+type BinTrashRow = { entity_kind: BinKind; entity_id: string; deleted_at: string; reason: string | null; deleted_by: string | null };
+
+/**
+ * The bin's rows, each with what `annotate` would say about it, in one query per kind instead of five or six per
+ * row. Only groups, challenges and catalogue items are listed here (entries live in their challenge's archive), and
+ * for those kinds the permanent-delete guard needs nothing beyond these columns. A row whose object is gone is
+ * skipped, as `locate` failing was.
+ */
+async function annotateBin(client: PoolClient, trash: BinTrashRow[]): Promise<TrashItemView[]> {
+  const idsOf = (kind: BinKind) => trash.filter((row) => row.entity_kind === kind).map((row) => row.entity_id);
+  type Located = { id: string; group_id: string; group_kind: "standard" | "personal"; challenge_status: RowContext["challengeStatus"];
+    label: string | null; published_template: boolean; parent_gone: boolean; counts: Record<string, number> };
+  const [groups, challenges, items] = await Promise.all([
+    idsOf("group").length ? client.query<Located>(
+      `SELECT g.id, g.id AS group_id, g.kind AS group_kind, NULL::text AS challenge_status,
+              CASE WHEN g.kind='personal' THEN 'Espaço pessoal' ELSE g.name END AS label,
+              EXISTS(SELECT 1 FROM challenges c WHERE c.group_id=g.id AND c.published_as_template_at IS NOT NULL AND c.deleted_at IS NULL) AS published_template,
+              false AS parent_gone,
+              json_build_object(
+                'challenges', (SELECT count(*) FROM challenges WHERE group_id=g.id),
+                'catalogItems', (SELECT count(*) FROM catalog_items WHERE group_id=g.id),
+                'members', (SELECT count(*) FROM group_members WHERE group_id=g.id AND removed_at IS NULL),
+                'entries', (SELECT count(*) FROM entries e JOIN challenges c ON c.id=e.challenge_id WHERE c.group_id=g.id)) AS counts
+         FROM groups g WHERE g.id = ANY($1::text[])`, [idsOf("group")]) : null,
+    idsOf("challenge").length ? client.query<Located>(
+      `SELECT c.id, c.group_id, g.kind AS group_kind, c.status AS challenge_status, c.title AS label,
+              (c.published_as_template_at IS NOT NULL) AS published_template, (g.deleted_at IS NOT NULL) AS parent_gone,
+              json_build_object(
+                'items', (SELECT count(*) FROM challenge_items WHERE challenge_id=c.id),
+                'checkpoints', (SELECT count(*) FROM challenge_checkpoints WHERE challenge_id=c.id),
+                'entries', (SELECT count(*) FROM entries WHERE challenge_id=c.id),
+                'metrics', (SELECT count(*) FROM challenge_metrics WHERE challenge_id=c.id)) AS counts
+         FROM challenges c JOIN groups g ON g.id=c.group_id WHERE c.id = ANY($1::text[])`, [idsOf("challenge")]) : null,
+    idsOf("catalog_item").length ? client.query<Located>(
+      `SELECT ci.id, ci.group_id, g.kind AS group_kind, NULL::text AS challenge_status, ci.title AS label,
+              false AS published_template, (g.deleted_at IS NOT NULL) AS parent_gone,
+              json_build_object(
+                'challengesUsing', (SELECT count(DISTINCT it.challenge_id) FROM challenge_items it
+                                     JOIN challenges c ON c.id=it.challenge_id WHERE it.catalog_item_id=ci.id AND c.deleted_at IS NULL),
+                'entries', (SELECT count(*) FROM entries e JOIN challenge_items it ON it.id=e.item_id
+                             WHERE it.catalog_item_id=ci.id AND e.deleted_at IS NULL)) AS counts
+         FROM catalog_items ci JOIN groups g ON g.id=ci.group_id WHERE ci.id = ANY($1::text[])`, [idsOf("catalog_item")]) : null,
+  ]);
+  const located = new Map<string, Located>();
+  for (const [kind, result] of [["group", groups], ["challenge", challenges], ["catalog_item", items]] as const) {
+    for (const row of result?.rows ?? []) located.set(`${kind}:${row.id}`, row);
+  }
+  const out: TrashItemView[] = [];
+  for (const r of trash) {
+    const found = located.get(`${r.entity_kind}:${r.entity_id}`);
+    if (!found) continue;
+    const row: RowContext = {
+      kind: r.entity_kind, id: found.id, groupId: found.group_id, groupKind: found.group_kind,
+      challengeId: r.entity_kind === "challenge" ? found.id : null, challengeStatus: found.challenge_status,
+      label: found.label ?? "—", fieldId: null, participantUserId: null, publishedTemplate: found.published_template,
+    };
+    out.push({
+      kind: row.kind, id: row.id, label: row.label,
+      deletedAt: r.deleted_at, deletedBy: r.deleted_by, reason: r.reason,
+      // Same order and rule as `dependencies` (json_build_object keeps the key order): only what has something in it.
+      dependencies: Object.entries(found.counts).map(([type, count]) => ({ type, count: Number(count) })).filter((d) => d.count > 0),
+      parentTrashed: found.parent_gone,
+      blocked: await permanentGuard(client, row),
+    });
+  }
+  return out;
+}
+
 async function listBinScope(client: PoolClient, scopeType: "personal" | "group", scopeId: string | string[]): Promise<TrashItemView[]> {
   const scopeIds = Array.isArray(scopeId) ? scopeId : [scopeId];
   if (!scopeIds.length) return [];
-  const rows = await client.query<{ entity_kind: BinKind; entity_id: string; deleted_at: string; reason: string | null; deleted_by: string | null }>(
+  const rows = await client.query<BinTrashRow>(
     `SELECT ti.entity_kind, ti.entity_id, ti.deleted_at::text AS deleted_at, ti.reason, du.username AS deleted_by
        FROM trash_items ti LEFT JOIN users du ON du.id = ti.deleted_by_user_id
       WHERE ti.scope_type=$1 AND ti.scope_id = ANY($2::text[]) AND ti.entity_kind NOT IN ('entry','group')
       ORDER BY ti.deleted_at DESC`,
     [scopeType, scopeIds],
   );
-  const out: TrashItemView[] = [];
-  for (const r of rows.rows) {
-    const row = await locate(client, r.entity_kind, r.entity_id).catch(() => null);
-    if (!row) continue;
-    // One malformed row must never blank the whole bin — the point of the bin is
-    // that everything in it stays recoverable. Fall back to a bare, restorable
-    // entry if the annotation queries throw.
-    try {
-      out.push(await annotate(client, row, r));
-    } catch {
-      out.push({
-        kind: row.kind, id: row.id, label: row.label,
-        deletedAt: r.deleted_at, deletedBy: r.deleted_by, reason: r.reason,
-        dependencies: [], parentTrashed: false, blocked: null,
-      });
-    }
-  }
-  return out;
+  return annotateBin(client, rows.rows);
 }
 
-/** "Minha lixeira" — trashed personal challenges, personal catalogue items, and the owner's trashed standard groups. */
 export async function personalTrash(session: SessionContext) {
   return withClient(async (client) => {
     // A new account has no personal space yet: its bin is just whatever groups it deleted (often nothing).
     const wsIds = await personalWorkspaceIds(client, session.user.id);
     const items = wsIds.length ? await listBinScope(client, "personal", wsIds) : [];
-    const ownedGroups = await client.query<{
-      entity_id: string; deleted_at: string; reason: string | null; deleted_by: string | null;
-    }>(
-      `SELECT ti.entity_id, ti.deleted_at::text AS deleted_at, ti.reason, du.username AS deleted_by
+    const ownedGroups = await client.query<BinTrashRow>(
+      `SELECT 'group' AS entity_kind, ti.entity_id, ti.deleted_at::text AS deleted_at, ti.reason, du.username AS deleted_by
          FROM trash_items ti
          JOIN groups g ON g.id = ti.entity_id
          LEFT JOIN users du ON du.id = ti.deleted_by_user_id
@@ -606,24 +654,12 @@ export async function personalTrash(session: SessionContext) {
         ORDER BY ti.deleted_at DESC`,
       [session.user.id],
     );
-    for (const r of ownedGroups.rows) {
-      const row = await locate(client, "group", r.entity_id).catch(() => null);
-      if (!row) continue;
-      try {
-        items.unshift(await annotate(client, row, r));
-      } catch {
-        items.unshift({
-          kind: row.kind, id: row.id, label: row.label,
-          deletedAt: r.deleted_at, deletedBy: r.deleted_by, reason: r.reason,
-          dependencies: [], parentTrashed: false, blocked: null,
-        });
-      }
-    }
+    // Deleted groups first, in the order unshifting them one by one gave.
+    items.unshift(...(await annotateBin(client, ownedGroups.rows)).reverse());
     return { scope: "personal" as const, items };
   });
 }
 
-/** "Lixeira do grupo" — trashed group challenges and group catalogue items (owner/admin). */
 export async function groupTrash(session: SessionContext, groupId: string) {
   return withClient(async (client) => {
     await requireGroupRole(session.user.id, groupId, ["owner", "admin"], client);
