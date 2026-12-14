@@ -38,7 +38,7 @@ export function CatalogShelfView({ scope, canManage, onOpenCatalog, data }: {
 }) {
   const t = useTranslations("group");
   const propertyText = useCatalogPropertyText();
-  const { railRef, canScroll, showFade, onScroll, nudge } = useShelfRail();
+  const { railRef, canScroll, canBack, canForward, showFade, showStartFade, onScroll, nudge } = useShelfRail();
   const personal = scope === "personal";
   const title = personal ? t("myCatalogTitle") : t("catalogTitle");
 
@@ -60,11 +60,11 @@ export function CatalogShelfView({ scope, canManage, onOpenCatalog, data }: {
           <h2 className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
           <span className="text-xs text-[var(--muted)]">{total}</span>
         </div>
-        {sorted.length && (personal || canScroll) ? <RailArrows nudge={nudge} /> : null}
+        {sorted.length ? <RailArrows nudge={nudge} canScroll={canScroll} canBack={canBack} canForward={canForward} /> : null}
       </div>
       {sorted.length ? (
         <>
-          <Rail railRef={railRef} showFade={showFade} onScroll={onScroll}>
+          <Rail railRef={railRef} showFade={showFade} showStartFade={showStartFade} onScroll={onScroll}>
             {visible.map((item) => (
               <CatalogTile
                 key={item.id}
