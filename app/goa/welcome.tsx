@@ -27,7 +27,7 @@ function StartChoices({ onChat, onManual }: { onChat: () => void; onManual: () =
         </span>
         <span className="text-sm leading-6 text-[var(--muted)]">{t("choose.chatBody")}</span>
       </StateButton>
-      <StateButton type="button" onClick={onManual} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--muted)]")}>
+      <StateButton type="button" onClick={onManual} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--line-hover)]")}>
         <strong className="text-base font-medium">{t("choose.manual")}</strong>
         <span className="text-sm leading-6 text-[var(--muted)]">{t("choose.manualBody")}</span>
       </StateButton>
@@ -119,12 +119,12 @@ export function WelcomePanel({
             <StartChoices onChat={() => { setStep(null); onQuickCreate(); }} onManual={() => setStep("where")} />
           ) : (
             <div className="space-y-2.5 text-left">
-              <StateButton type="button" disabled={busy} onClick={() => void go({ personal: true })} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--muted)]")}>
+              <StateButton type="button" disabled={busy} onClick={() => void go({ personal: true })} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--line-hover)]")}>
                 <strong className="text-base font-medium">{tq("justMe")}</strong>
                 <span className="text-sm leading-6 text-[var(--muted)]">{tq("justMeHint")}</span>
               </StateButton>
               {groups.map((group) => (
-                <StateButton key={group.id} type="button" disabled={busy} onClick={() => void go({ groupId: group.id })} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--muted)]")}>
+                <StateButton key={group.id} type="button" disabled={busy} onClick={() => void go({ groupId: group.id })} className={cx(optionClass, "border-[var(--line)] hover:border-[var(--line-hover)]")}>
                   <strong className="text-base font-medium">{group.name}</strong>
                   <span className="text-sm leading-6 text-[var(--muted)]">{tq("groupHint", { count: group.members?.length ?? 1 })}</span>
                 </StateButton>

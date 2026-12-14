@@ -164,7 +164,7 @@ function ArchiveChallengeRow({
     <StateButton
       type="button"
       onClick={onOpen}
-      className={cx(cardClass, shelfCardWidth, "relative flex items-center gap-2.5 overflow-hidden px-3.5 py-3.5 text-left text-sm hover:border-[var(--muted)] sm:px-4 sm:py-4")}
+      className={cx(cardClass, shelfCardWidth, "relative flex items-center gap-2.5 overflow-hidden px-3.5 py-3.5 text-left text-sm hover:border-[var(--line-hover)] sm:px-4 sm:py-4")}
     >
       <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />
       <span className="min-w-0 flex-1 truncate">{challenge.title}</span>
@@ -330,7 +330,7 @@ export function DashboardScreen({
                 key={group.id}
                 type="button"
                 onClick={() => onOpenGroup(group.id)}
-                className={cx(cardClass, shelfCardWidth, "flex min-h-[4.5rem] flex-col justify-center gap-1 p-3.5 text-left transition hover:-translate-y-0.5 sm:min-h-[5.5rem] sm:p-4 hover:border-[var(--muted)] sm:w-[19rem]")}
+                className={cx(cardClass, shelfCardWidth, "flex min-h-[4.5rem] flex-col justify-center gap-1 p-3.5 text-left transition hover:-translate-y-0.5 sm:min-h-[5.5rem] sm:p-4 hover:border-[var(--line-hover)] sm:w-[19rem]")}
               >
                 <span className="text-sm">{group.name}</span>
                 <small className="text-[var(--muted)]">{t("peopleCount", { count })} · {tr(group.role)}</small>

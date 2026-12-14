@@ -19,6 +19,8 @@
   --canvas-glow: var(--main);
   --paper: #f7f9f5;
   --line: #cbd8d0;
+  /* A card's border on hover: a step darker than --line, never the text grey (follows the theme's --line). */
+  --line-hover: color-mix(in oklab, var(--line), var(--muted) 30%);
   --wash: #e5ede6;
   --wash-strong: #d8e4db;
 

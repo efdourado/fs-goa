@@ -77,7 +77,7 @@ export function CatalogShelfView({ scope, canManage, onOpenCatalog, data }: {
             <StateButton
                 type="button"
                 onClick={onOpenCatalog}
-                className={cx(shelfCardWidth, catalogCardHeight, "flex cursor-pointer items-center gap-3 self-start rounded-[20px] border border-[var(--line)] bg-[var(--paper)] px-4 text-left transition hover:border-[var(--muted)]")}
+                className={cx(shelfCardWidth, catalogCardHeight, "flex cursor-pointer items-center gap-3 self-start rounded-[20px] border border-[var(--line)] bg-[var(--paper)] px-4 text-left transition hover:border-[var(--line-hover)]")}
               >
                 <span className="text-2xl font-light tracking-[-0.04em]">{total}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-[var(--muted)]">{t("catalogIn", { name: title })}</span>
