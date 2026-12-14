@@ -2,7 +2,7 @@
 
 import { StateButton } from "./state-button";
 
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import { cx } from "./ui";
 
@@ -14,46 +14,65 @@ export const shelfCardWidth = "w-[60vw] max-w-[15rem] shrink-0 snap-start sm:w-[
  * sideways-scrolling rail of cards. Used for every dashboard section so the
  * whole page reads the same way (Spotify-style) on desktop and phone.
  */
-/** How many px from an edge a rail's fade takes to come in fully. */
-const FADE_RAMP = 48;
+/**
+ * Stretches a rail out to the screen's edges while its cards keep lining up with the page: the strip's negative
+ * margins reach each edge and the same distance comes back as padding (and snap padding). So the first card starts at
+ * the page's margin, the last one stops at the same margin on the right, and in between cards run under the edges.
+ * Measured against the rail's wrapper (which keeps the page's width) and the viewport without its scrollbar.
+ */
+function bleedToScreen(rail: HTMLDivElement) {
+  const frame = rail.parentElement?.getBoundingClientRect();
+  if (!frame) return;
+  const left = Math.max(0, Math.round(frame.left));
+  const right = Math.max(0, Math.round(document.documentElement.clientWidth - frame.right));
+  // The edge shades sit in the wrapper, so they get the same reach (always set: a kept rail may already have its padding).
+  rail.parentElement?.style.setProperty("--bleed-left", `${left}px`);
+  rail.parentElement?.style.setProperty("--bleed-right", `${right}px`);
+  const style = rail.style;
+  if (style.paddingLeft === `${left}px` && style.paddingRight === `${right}px`) return;
+  style.marginLeft = `${-left}px`;
+  style.marginRight = `${-right}px`;
+  style.paddingLeft = `${left}px`;
+  style.paddingRight = `${right}px`;
+  style.scrollPaddingLeft = `${left}px`;
+  style.scrollPaddingRight = `${right}px`;
+}
 
-/** The sideways rail's behaviour: a fade at each edge that only shows while there is more to scroll to that way, and the arrows' nudge. */
+/** The sideways rail's behaviour: running out to the screen's edges, which arrow has somewhere to go, and the arrows' nudge. */
 export function useShelfRail() {
   const [rail, setRail] = useState<HTMLDivElement | null>(null);
   const [canScroll, setCanScroll] = useState(false);
-  // Whether there is anything to scroll to on each side, for the arrows (the fades ramp; these are yes or no).
+  // Whether there is anything to scroll to on each side, for the arrows.
   const [canBack, setCanBack] = useState(false);
   const [canForward, setCanForward] = useState(false);
-  // How strong each edge's fade is, 0 to 1: it follows the scroll, full once there is FADE_RAMP px more that way.
-  const [showFade, setShowFade] = useState(0);
-  const [showStartFade, setShowStartFade] = useState(0);
 
   const measure = useCallback(() => {
+    if (rail) bleedToScreen(rail);
     const overflow = rail ? rail.scrollWidth - rail.clientWidth : 0;
-    setCanScroll(overflow > 4);
     const left = overflow > 4 ? (rail?.scrollLeft ?? 0) : 0;
-    const ramp = (distance: number) => Math.min(1, Math.max(0, distance / FADE_RAMP));
-    setShowFade(overflow > 4 ? ramp(overflow - left) : 0);
-    setShowStartFade(ramp(left));
+    setCanScroll(overflow > 4);
     setCanBack(left > 4);
     setCanForward(overflow > 4 && overflow - left > 4);
   }, [rail]);
 
+  // Before the first paint, so the rail never shows at the page's width and then jumps out.
+  useLayoutEffect(() => {
+    if (rail) bleedToScreen(rail);
+  }, [rail]);
   // Re-check after every render (children can change) and whenever the rail's size changes — which also
-  // catches a rail mounted while hidden (a pager's inactive page) and only laid out once it is shown.
+  // catches a rail mounted while hidden (a pager's inactive page) and only laid out once it is shown. The window's
+  // own resize matters too: past a centred page's max width the rail keeps its size while its edges move.
   useEffect(() => {
     const timer = window.setTimeout(measure, 0);
     return () => window.clearTimeout(timer);
   });
   useEffect(() => {
     if (!rail) return;
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
+    window.addEventListener("resize", measure);
+    if (typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", measure);
     const observer = new ResizeObserver(measure);
     observer.observe(rail);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
   }, [rail, measure]);
 
   function nudge(direction: -1 | 1) {
@@ -61,7 +80,7 @@ export function useShelfRail() {
     rail.scrollBy({ left: direction * Math.max(280, rail.clientWidth * 0.8), behavior: "smooth" });
   }
 
-  return { railRef: setRail, canScroll, canBack, canForward, showFade, showStartFade, onScroll: measure, nudge };
+  return { railRef: setRail, canScroll, canBack, canForward, onScroll: measure, nudge };
 }
 
 /**
@@ -98,8 +117,14 @@ export function ShelfAddButton({ label, onClick }: { label: string; onClick: () 
   );
 }
 
-/** A rail of cards with a fade at each edge that has more behind it; takes what `useShelfRail` returns, spread. */
-export function Rail({ railRef, showFade, showStartFade, onScroll, className, children }: Pick<ReturnType<typeof useShelfRail>, "railRef" | "showFade" | "showStartFade" | "onScroll"> & { className?: string; children: ReactNode }) {
+/** The barely-there shade at a screen edge that has cards behind it. */
+const edgeShade = "pointer-events-none absolute inset-y-0 w-10 transition-opacity duration-300";
+
+/**
+ * A rail of cards that runs out to the screen's edges, with a faint shade at each edge that has more behind it;
+ * takes what `useShelfRail` returns, spread.
+ */
+export function Rail({ railRef, onScroll, canBack, canForward, className, children }: Pick<ReturnType<typeof useShelfRail>, "railRef" | "onScroll" | "canBack" | "canForward"> & { className?: string; children: ReactNode }) {
   return (
     <div className="relative">
       <div
@@ -113,12 +138,8 @@ export function Rail({ railRef, showFade, showStartFade, onScroll, className, ch
       >
         {children}
       </div>
-      <div className={cx(
-        "pointer-events-none absolute inset-y-0 left-0 hidden w-14 bg-gradient-to-l from-transparent to-[var(--canvas)] sm:block",
-      )} style={{ opacity: showStartFade }} />
-      <div className={cx(
-        "pointer-events-none absolute inset-y-0 right-0 hidden w-14 bg-gradient-to-r from-transparent to-[var(--canvas)] sm:block",
-      )} style={{ opacity: showFade }} />
+      <div aria-hidden="true" className={cx(edgeShade, canBack ? "opacity-100" : "opacity-0")} style={{ left: "calc(-1 * var(--bleed-left, 0px))", background: "linear-gradient(to right, var(--rail-edge), transparent)" }} />
+      <div aria-hidden="true" className={cx(edgeShade, canForward ? "opacity-100" : "opacity-0")} style={{ right: "calc(-1 * var(--bleed-right, 0px))", background: "linear-gradient(to left, var(--rail-edge), transparent)" }} />
     </div>
   );
 }
@@ -134,7 +155,7 @@ export function Shelf({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const { railRef, canScroll, canBack, canForward, showFade, showStartFade, onScroll, nudge } = useShelfRail();
+  const { railRef, canScroll, canBack, canForward, onScroll, nudge } = useShelfRail();
 
   return (
     <section className="mt-8 first:mt-0">
@@ -148,7 +169,7 @@ export function Shelf({
           <RailArrows nudge={nudge} canScroll={canScroll} canBack={canBack} canForward={canForward} />
         </div>
       </div>
-      <Rail railRef={railRef} showFade={showFade} showStartFade={showStartFade} onScroll={onScroll}>{children}</Rail>
+      <Rail railRef={railRef} onScroll={onScroll} canBack={canBack} canForward={canForward}>{children}</Rail>
     </section>
   );
 }
