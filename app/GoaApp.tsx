@@ -52,7 +52,7 @@ import type {
 import { CACHE_KEYS, clearCache, readCache, writeCache } from "./goa/cache";
 import { challengeRequestBody } from "./goa/challenge-request";
 import { prefetchCatalogShelf } from "./goa/libraries";
-import { AppHeader, BackButton, Button, cardClass, cx, EmptyState, FaceEmptyState, LoadingView } from "./goa/ui";
+import { AppHeader, BackButton, Button, cx, EmptyState, FaceEmptyState, LoadingView } from "./goa/ui";
 import { BottomDock, type DockTab, dockTabFor } from "./goa/bottom-dock";
 import { ActivityScreen } from "./goa/screens/activity";
 import { YouScreen } from "./goa/screens/you";
@@ -691,9 +691,7 @@ function GoaAppContent() {
   if (bootError && !bootstrap) {
     return (
       <main className="grid min-h-screen place-items-center px-5">
-        <section className={cx(cardClass, "max-w-lg p-7 text-center")}>
-          <h1 className="text-2xl font-light">{t("bootTitle")}</h1>
-        </section>
+        <FaceEmptyState title={t("bootTitle")} compact />
       </main>
     );
   }
