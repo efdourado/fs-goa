@@ -61,6 +61,12 @@
   },
   "nav": {
     "home": "Inicio",
+    "create": "Crear",
+    "newChallenge": "Nuevo desafío",
+    "newGroup": "Nuevo grupo",
+    "createTitle": "¿Qué quieres crear?",
+    "newChallengeHint": "Solo tuyo o con un grupo",
+    "newGroupHint": "Para desafiar a amigos",
     "catalogue": "Colección",
     "templates": "Plantillas",
     "about": "Acerca de",
@@ -347,9 +353,6 @@
     "peopleCount": "{count, plural, one {# persona} other {# personas}}",
     "createGroup": "Crear grupo",
     "archiveTitle": "Borradores y recuerdos",
-    "shelfAdd": {
-      "group": "Nuevo grupo"
-    },
     "home": {
       "sectionPersonal": "Personal",
       "sectionGroups": "Grupos",

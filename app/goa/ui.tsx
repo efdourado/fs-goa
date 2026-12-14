@@ -1245,6 +1245,7 @@ export function AppHeader({
   onLogout,
   onAcceptRequest,
   onDeclineRequest,
+  createMenu,
 }: {
   user: User;
   notifications: MemberRequest[];
@@ -1256,6 +1257,8 @@ export function AppHeader({
   onLogout: () => Promise<void>;
   onAcceptRequest: (id: Id) => Promise<void>;
   onDeclineRequest: (id: Id) => Promise<void>;
+  /** "+ Create", right after Updates. */
+  createMenu?: ReactNode;
 }) {
   const t = useTranslations("nav");
   const [busy, setBusy] = useState(false);
@@ -1288,6 +1291,7 @@ export function AppHeader({
               onAcceptRequest={onAcceptRequest}
               onDeclineRequest={onDeclineRequest}
             />
+            {createMenu}
             <SettingsMenu />
           </div>
           <StateButton

@@ -61,6 +61,12 @@
   },
   "nav": {
     "home": "Início",
+    "create": "Criar",
+    "newChallenge": "Novo desafio",
+    "newGroup": "Novo grupo",
+    "createTitle": "O que você quer criar?",
+    "newChallengeHint": "Só seu ou com um grupo",
+    "newGroupHint": "Para desafiar amigos",
     "catalogue": "Coleção",
     "templates": "Modelos",
     "about": "Sobre",
@@ -347,9 +353,6 @@
     "peopleCount": "{count, plural, one {# pessoa} other {# pessoas}}",
     "createGroup": "Criar grupo",
     "archiveTitle": "Rascunhos e memórias",
-    "shelfAdd": {
-      "group": "Novo grupo"
-    },
     "home": {
       "sectionPersonal": "Pessoal",
       "sectionGroups": "Grupos",

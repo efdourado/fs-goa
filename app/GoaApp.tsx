@@ -57,6 +57,7 @@ import { BottomDock, type DockTab, dockTabFor } from "./goa/bottom-dock";
 import { ActivityScreen } from "./goa/screens/activity";
 import { YouScreen } from "./goa/screens/you";
 import { canManage, isPersonalChallenge } from "./goa/utils";
+import { CreateMenu } from "./goa/create-menu";
 
 /** Where each dock tab leads — tapping the lit one again goes back to its top. */
 const DOCK_ROOTS: Record<DockTab, Screen> = {
@@ -488,6 +489,24 @@ function GoaAppContent() {
     setScreen({ kind: "create-challenge", groupId });
   }
 
+  /** "+ Create" (a new challenge, asked how and for whom, or a new group): the header's on a computer, Home's on a phone. */
+  function createMenu(variant: "header" | "round") {
+    if (!bootstrap?.user) return null;
+    const standardGroups = bootstrap.groups.filter((group) => group.kind !== "personal");
+    const owned = standardGroups.filter((group) => group.role === "owner").length;
+    const canCreateGroup = owned < bootstrap.limits.groupsPerOwner && standardGroups.length < bootstrap.limits.groupsPerMember;
+    return (
+      <CreateMenu
+        variant={variant}
+        groups={standardGroups.filter((group) => canManage(group.role))}
+        canCreateGroup={canCreateGroup}
+        onQuickCreate={() => setScreen({ kind: "quick-create" })}
+        onCreateManually={createManuallyFor}
+        onCreateGroup={createGroup}
+      />
+    );
+  }
+
   async function updateGroup(groupId: Id, payload: { name: string; description: string }) {
     if (!bootstrap) return;
     await apiRequest(API_PATHS.group(groupId), {
@@ -799,7 +818,7 @@ function GoaAppContent() {
   } else if (screen.kind === "admin" || screen.kind === "create-challenge") {
     content = <main className="mx-auto max-w-2xl px-5 py-16"><EmptyState title={t("adminUnavailableTitle")} action={<Button onClick={() => setScreen({ kind: "dashboard" })}>{t("backToStart")}</Button>} /></main>;
   } else {
-    content = <DashboardScreen user={user} groups={bootstrap.groups} challenges={bootstrap.challenges} personalWorkspaceId={bootstrap.personalWorkspaceId} limits={bootstrap.limits} onOpenGroup={(groupId) => setScreen({ kind: "group", groupId })} onOpenChallenge={(id) => openParticipant(id)} onOpenAdmin={(id) => openAdmin(id)} onCreateGroup={createGroup} onQuickCreate={() => setScreen({ kind: "quick-create" })} onQuickCreatePersonal={() => setScreen({ kind: "quick-create", into: "personal" })} onCreatePersonalChallenge={() => setScreen({ kind: "create-personal-challenge" })} onCreateManually={createManuallyFor} onOpenTemplate={(id) => setScreen({ kind: "template", challengeId: id })} />;
+    content = <DashboardScreen user={user} groups={bootstrap.groups} challenges={bootstrap.challenges} personalWorkspaceId={bootstrap.personalWorkspaceId} limits={bootstrap.limits} onOpenGroup={(groupId) => setScreen({ kind: "group", groupId })} onOpenChallenge={(id) => openParticipant(id)} onOpenAdmin={(id) => openAdmin(id)} onCreateGroup={createGroup} onQuickCreate={() => setScreen({ kind: "quick-create" })} onQuickCreatePersonal={() => setScreen({ kind: "quick-create", into: "personal" })} onCreatePersonalChallenge={() => setScreen({ kind: "create-personal-challenge" })} onCreateManually={createManuallyFor} onOpenTemplate={(id) => setScreen({ kind: "template", challengeId: id })} createAction={createMenu("round")} />;
   }
 
   const dockTab = user.deactivated ? null : dockTabFor(screen);
@@ -814,7 +833,7 @@ function GoaAppContent() {
   return (
     <CsrfProvider token={bootstrap.csrfToken}>
     <div className="flex min-h-screen flex-col bg-[var(--canvas)] text-[var(--ink)]">
-      <AppHeader user={user} notifications={bootstrap.memberRequests} onHome={() => setScreen({ kind: "dashboard" })} onOpenYou={() => setScreen({ kind: "you" })} onOpenCatalog={() => setScreen({ kind: "personal-catalog" })} onOpenTemplates={() => setScreen({ kind: "templates" })} onOpenAbout={() => setScreen({ kind: "about" })} onLogout={logout} onAcceptRequest={(id) => respondToMemberRequest(id, "accept")} onDeclineRequest={(id) => respondToMemberRequest(id, "decline")} />
+      <AppHeader user={user} notifications={bootstrap.memberRequests} onHome={() => setScreen({ kind: "dashboard" })} onOpenYou={() => setScreen({ kind: "you" })} onOpenCatalog={() => setScreen({ kind: "personal-catalog" })} onOpenTemplates={() => setScreen({ kind: "templates" })} onOpenAbout={() => setScreen({ kind: "about" })} onLogout={logout} onAcceptRequest={(id) => respondToMemberRequest(id, "accept")} onDeclineRequest={(id) => respondToMemberRequest(id, "decline")} createMenu={createMenu("header")} />
       {/* `has-dock`: on a phone the dock's ‹ is the way back, so the top Back links step aside (see BackButton). */}
       <div className={cx("flex-1", dockTab && "has-dock pb-[calc(env(safe-area-inset-bottom)+1.5rem)] sm:pb-0")}>{content}</div>
       {challengeDraft && draftOpenable && !onCreator ? (

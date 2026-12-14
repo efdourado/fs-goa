@@ -3,11 +3,11 @@
 import { StateButton } from "../state-button";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { Dialog, ModalActions } from "../dialog";
 import { useGoaFormat } from "../format";
-import { Shelf, ShelfAddButton, shelfCardWidth } from "../shelf";
+import { Shelf, shelfCardWidth } from "../shelf";
+import { GroupCreateDialog } from "../create-menu";
 import { ReadyMadeTemplatesSection } from "../template-gallery";
 import { NewChallengeButton, WelcomePanel } from "../welcome";
 import {
@@ -25,10 +25,6 @@ import {
   cx,
   EmptyState,
   FaceEmptyState,
-  Field,
-  inputClass,
-  PageHeading,
-  StatusMessage,
 } from "../ui";
 import { canManage, isChallengeScheduled, isLivingList, isPersonalChallenge } from "../utils";
 
@@ -49,46 +45,6 @@ export function splitShelves(challenges: ChallengeSummary[], personalWorkspaceId
   return out;
 }
 
-
-// ── group-create dialog ─────────────────────────────────────────────────
-
-/** Group creation lives in a modal — the "+ New group" button in the groups shelf header opens it. */
-function GroupCreateDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string) => Promise<void> }) {
-  const t = useTranslations("dashboard");
-  const f = useGoaFormat();
-  const [groupName, setGroupName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const name = groupName.trim();
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !name) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onCreate(name);
-      onClose();
-    } catch (cause) {
-      setError(f.error(cause));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog title={t("createGroup")} busy={busy} onClose={onClose}>
-      <form className="space-y-5" onSubmit={submit}>
-        <Field label={t("groupNameLabel")}>
-          <input className={inputClass} name="name" value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder={t("groupNamePlaceholder")} required maxLength={100} disabled={busy} />
-        </Field>
-        <StatusMessage error={error} />
-        <ModalActions className="border-t border-[var(--line)] pt-4">
-          <Button type="submit" disabled={busy || !name}>{busy ? t("creating") : t("create")}</Button>
-        </ModalActions>
-      </form>
-    </Dialog>
-  );
-}
 
 // ── the challenge card ──────────────────────────────────────────────────
 
@@ -270,6 +226,7 @@ export function DashboardScreen({
 }: {
   user: User;
   groups: GroupSummary[];
+  createAction,
   challenges: ChallengeSummary[];
   personalWorkspaceId: Id | null;
   limits: Limits;
@@ -286,10 +243,11 @@ export function DashboardScreen({
 }) {
   const t = useTranslations("dashboard");
   const th = useTranslations("dashboard.home");
+  /** "+ Create" for a phone, beside the greeting (on a computer it lives in the header). */
+  createAction?: ReactNode;
   const tg = useTranslations("group");
   const tWelcome = useTranslations("welcome");
   const tr = useTranslations("roles");
-  const tc = useTranslations("common");
 
   const [showGroupDialog, setShowGroupDialog] = useState(false);
 
@@ -313,17 +271,10 @@ export function DashboardScreen({
 
   const emptyRail = (title: string) => <div className="w-full max-w-xl"><EmptyState title={title} /></div>;
 
-  // Starting a challenge of your own: one small button beside the shelf's title, like "new group", that asks chat or by
-  // hand.
-  const newPersonalActions = (
-    <NewChallengeButton label={tc("newChallengePill")} onChat={onQuickCreatePersonal} onManual={onCreatePersonalChallenge} />
-  );
-
   const groupsShelf = (
     <Shelf
       title={t("groupsTitle")}
       count={standardGroups.length}
-      actions={atGroupLimit ? undefined : <ShelfAddButton label={t("shelfAdd.group")} onClick={() => setShowGroupDialog(true)} />}
     >
       {standardGroups.length
         ? standardGroups.map((group) => {
@@ -371,7 +322,11 @@ export function DashboardScreen({
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--muted)]">{tWelcome("lede")}</p>
         </div>
       ) : (
-        <PageHeading title={t("greeting", { name: user.name.split(" ")[0] })} />
+        // Title and, on a phone, "+ Create" at the far right of the same row (a computer has it in the header).
+        <div className="mb-7 flex items-center justify-between gap-4">
+          <h1 className="min-w-0 text-3xl font-medium tracking-[-0.045em] sm:text-4xl">{t("greeting", { name: user.name.split(" ")[0] })}</h1>
+          {createAction ? <div className="flex-none sm:hidden">{createAction}</div> : null}
+        </div>
       )}
 
       {groupDialog}
@@ -386,7 +341,7 @@ export function DashboardScreen({
         <>
           {showPersonalSide ? (
             <HomeSectionBlock first title={th("sectionPersonal")}>
-              <ChallengeShelf title={th("personalRunning")} challenges={shelves.personal} actions={newPersonalActions} empty={emptyRail(th("personalEmpty"))} renderCard={(challenge) => renderCard(challenge)} />
+              <ChallengeShelf title={th("personalRunning")} challenges={shelves.personal} empty={emptyRail(th("personalEmpty"))} renderCard={(challenge) => renderCard(challenge)} />
             </HomeSectionBlock>
           ) : null}
 

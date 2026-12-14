@@ -61,6 +61,12 @@
   },
   "nav": {
     "home": "Home",
+    "create": "Create",
+    "newChallenge": "New challenge",
+    "newGroup": "New group",
+    "createTitle": "What do you want to create?",
+    "newChallengeHint": "Just yours or with a group",
+    "newGroupHint": "To challenge friends",
     "catalogue": "Catalogue",
     "templates": "Templates",
     "about": "About",
@@ -347,9 +353,6 @@
     "peopleCount": "{count, plural, one {# person} other {# people}}",
     "createGroup": "Create group",
     "archiveTitle": "Drafts and memories",
-    "shelfAdd": {
-      "group": "New group"
-    },
     "home": {
       "sectionPersonal": "Personal",
       "sectionGroups": "Groups",

@@ -6,14 +6,13 @@ import GoaApp from "../app/GoaApp";
 import { clearCache } from "../app/goa/cache";
 import { CatalogRow } from "../app/goa/catalog-views";
 import { CatalogShelfView } from "../app/goa/catalog-shelf";
+import { CreateMenu } from "../app/goa/create-menu";
 import { CreateChallengeScreen } from "../app/goa/screens/create-challenge";
 import { CheckpointPlanner } from "../app/goa/checkpoint-planner";
-import { DashboardScreen } from "../app/goa/screens/dashboard";
 import { QuickCreateScreen } from "../app/goa/screens/quick-create";
 import { challengeRecording } from "../app/goa/challenge-creation";
 import { challengeRequestBody } from "../app/goa/challenge-request";
 import type { ChallengeDraftForm } from "../app/goa/challenge-draft";
-import { DEFAULT_LIMITS } from "../app/goa/types";
 import type { ChallengeDetail, CheckpointInput, ChallengeCreationInput } from "../app/goa/types";
 import { withIntl } from "./helpers/intl";
 
@@ -407,32 +406,27 @@ test('manual lists retain a shared group response', async () => {
   } finally { await ui.cleanup(); }
 });
 
-test('dashboard group creation unlocks only for a nonblank name', async () => {
+test('+ Create asks what to make, and a new group unlocks only for a nonblank name', async () => {
   const ui = await setup();
   try {
     const names: string[] = [];
     const noop = () => undefined;
     await act(async () => ui.root.render(withIntl(
-      <DashboardScreen
-        user={{ id: 'me', name: 'Me', username: 'me' }}
-        groups={[{ id: 'existing', name: 'Existing group', role: 'participant' }]}
-        challenges={[]}
-        personalWorkspaceId={null}
-        limits={DEFAULT_LIMITS}
-        onOpenGroup={noop}
-        onOpenChallenge={noop}
-        onOpenAdmin={noop}
-        onCreateGroup={async (name) => { names.push(name); }}
+      <CreateMenu
+        variant="header"
+        groups={[]}
+        canCreateGroup
         onQuickCreate={noop}
-        onQuickCreatePersonal={noop}
-        onCreatePersonalChallenge={noop}
         onCreateManually={async () => undefined}
-        onOpenTemplate={noop}
+        onCreateGroup={async (name) => { names.push(name); }}
       />,
     )));
-    await act(async () => ui.button('+Novo grupo').click());
+    await act(async () => ui.button('Criar').click());
+    const choice = [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((node) => node.querySelector('strong')?.textContent === 'Novo grupo');
+    assert.ok(choice, 'the + dialog offers a new group');
+    await act(async () => choice.click());
     const input = document.querySelector<HTMLInputElement>('dialog input[name="name"]')!;
-    const create = ui.button('Criar');
+    const create = document.querySelector<HTMLButtonElement>('dialog button[type="submit"]')!;
     assertDisabled(create, true);
     await ui.fill(input, '   ');
     assertDisabled(create, true);
