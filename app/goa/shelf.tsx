@@ -118,7 +118,7 @@ export function ShelfAddButton({ label, onClick }: { label: string; onClick: () 
 }
 
 /** The barely-there shade at a screen edge that has cards behind it. */
-const edgeShade = "pointer-events-none absolute inset-y-0 w-20 transition-opacity duration-300";
+const edgeShade = "pointer-events-none absolute inset-y-0 w-8 sm:w-20 transition-opacity duration-300";
 
 /**
  * A rail of cards that runs out to the screen's edges, with a faint shade at each edge that has more behind it;
