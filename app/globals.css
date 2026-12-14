@@ -47,8 +47,8 @@
   --status-scheduled: #3a8db3;
   --status-draft: #d39328;
   --status-closed: #aab7b0;
-  /* A challenge with no end (a living list): a rose as bright and as saturated as the open green, so it never reads as archived. */
-  --status-open: #be6184;
+  /* A challenge with no end (a living list): a blue as bright and as saturated as the open green, leaning indigo to stay apart from scheduled, so it never reads as archived. */
+  --status-open: #5683ce;
 
   --spotlight: #263b35;
   --spotlight-ink: #eff4eb;
@@ -123,7 +123,7 @@
     --status-scheduled: #62aad2;
     --status-draft: #e3ab4c;
     --status-closed: #5f6a65;
-    --status-open: #d28fa6;
+    --status-open: #86a7dc;
 
     --spotlight: #292b2d;
     --spotlight-ink: #f0f0f1;
@@ -189,7 +189,7 @@
   --status-scheduled: #62aad2;
   --status-draft: #e3ab4c;
   --status-closed: #5f6a65;
-  --status-open: #d28fa6;
+  --status-open: #86a7dc;
 
   --spotlight: #292b2d;
   --spotlight-ink: #f0f0f1;
