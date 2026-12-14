@@ -71,9 +71,9 @@ export function ActiveChallengeCard({
   return (
     <article
       className={cx(
-        "group relative flex flex-col overflow-hidden rounded-t-[14px] rounded-b-[6px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
+        "group relative flex flex-col overflow-hidden rounded-[20px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
         shelfCardWidth,
-        // The same quiet hairline as the group cards; the state shows in the dot and the footer.
+        // The same quiet hairline as the group cards; the state shows in the dot and the percent.
         "border-[var(--line)] hover:-translate-y-0.5 hover:border-[var(--line-hover)]",
         "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--main)]/25",
       )}
@@ -101,22 +101,16 @@ export function ActiveChallengeCard({
         {/* A phone-sized card has no room for the description; the title says enough. */}
         {challenge.description ? <p className="mt-1.5 hidden text-sm leading-6 text-[var(--muted)] sm:line-clamp-2">{challenge.description}</p> : null}
 
-        {/* How far along, pinned to the bottom of the card; the footer below draws it. */}
+        {/* How far along, pinned to the bottom of the card: the percent large and light in the card's colour, the count beside it. */}
         {total > 0 ? (
-          <div className="mt-auto flex justify-between pt-3 text-[11px] text-[var(--muted)] sm:pt-5 sm:text-xs">
-            <span>{t("progress", { done, total })}</span>
-            <span className="tabular-nums">{Math.round(percent)}%</span>
+          <div className="mt-auto flex items-baseline justify-between gap-2 pt-3 sm:pt-5">
+            <span className="text-2xl font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[2.125rem]" style={{ color }}>
+              {Math.round(percent)}%
+            </span>
+            <span className="truncate text-[11px] text-[var(--muted)] sm:text-xs">{t("progress", { done, total })}</span>
           </div>
         ) : null}
       </div>
-      {/* The footer is the progress bar: filled in the card's colour as far as it's done, the rest a soft wash of it. */}
-      <span
-        aria-hidden="true"
-        className="relative block h-1.5 w-full sm:h-2.5"
-        style={{ background: total > 0 ? `color-mix(in oklab, ${color} 22%, var(--paper))` : color }}
-      >
-        {total > 0 ? <span className="absolute inset-y-0 left-0 block transition-[width] duration-500" style={{ width: `${percent}%`, background: color }} /> : null}
-      </span>
     </article>
   );
 }
