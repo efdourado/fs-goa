@@ -1445,12 +1445,12 @@ function NotificationsMenu({
 
 const CHALLENGE_STATUS_TONE: Record<
   "draft" | "scheduled" | "active" | "closed",
-  { dot: string; border: string; solid: string; color: string }
+  { dot: string; solid: string; color: string }
 > = {
-  draft: { dot: "bg-[var(--status-draft)]", border: "border-[color-mix(in_oklab,var(--status-draft)_55%,var(--line))]", solid: "bg-[var(--status-draft)]", color: "var(--status-draft)" },
-  scheduled: { dot: "bg-[var(--status-scheduled)]", border: "border-[color-mix(in_oklab,var(--status-scheduled)_55%,var(--line))]", solid: "bg-[var(--status-scheduled)]", color: "var(--status-scheduled)" },
-  active: { dot: "bg-[var(--status-active)]", border: "border-[color-mix(in_oklab,var(--status-active)_55%,var(--line))]", solid: "bg-[var(--status-active)]", color: "var(--status-active)" },
-  closed: { dot: "bg-[var(--status-closed)]", border: "border-[var(--line)]", solid: "bg-[var(--status-closed)]", color: "var(--status-closed)" },
+  draft: { dot: "bg-[var(--status-draft)]", solid: "bg-[var(--status-draft)]", color: "var(--status-draft)" },
+  scheduled: { dot: "bg-[var(--status-scheduled)]", solid: "bg-[var(--status-scheduled)]", color: "var(--status-scheduled)" },
+  active: { dot: "bg-[var(--status-active)]", solid: "bg-[var(--status-active)]", color: "var(--status-active)" },
+  closed: { dot: "bg-[var(--status-closed)]", solid: "bg-[var(--status-closed)]", color: "var(--status-closed)" },
 };
 
 export function challengeStatusTone(status: ChallengeStatus, startsOn?: string | null, submissionMode?: SubmissionMode) {

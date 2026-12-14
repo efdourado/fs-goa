@@ -71,10 +71,10 @@ export function ActiveChallengeCard({
   return (
     <article
       className={cx(
-        "group relative flex flex-col overflow-hidden rounded-[20px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
+        "group relative flex flex-col overflow-hidden rounded-t-[14px] rounded-b-[6px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
         shelfCardWidth,
-        "hover:-translate-y-0.5",
-        openEnded ? "border-[color-mix(in_oklab,var(--status-open)_55%,var(--line))]" : tone.border,
+        // The same quiet hairline as the group cards; the state shows in the dot and the footer.
+        "border-[var(--line)] hover:-translate-y-0.5 hover:border-[var(--line-hover)]",
         "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--main)]/25",
       )}
     >
@@ -112,7 +112,7 @@ export function ActiveChallengeCard({
       {/* The footer is the progress bar: filled in the card's colour as far as it's done, the rest a soft wash of it. */}
       <span
         aria-hidden="true"
-        className="relative block h-3 w-full sm:h-5"
+        className="relative block h-1.5 w-full sm:h-2.5"
         style={{ background: total > 0 ? `color-mix(in oklab, ${color} 22%, var(--paper))` : color }}
       >
         {total > 0 ? <span className="absolute inset-y-0 left-0 block transition-[width] duration-500" style={{ width: `${percent}%`, background: color }} /> : null}
