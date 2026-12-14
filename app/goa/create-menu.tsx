@@ -3,7 +3,7 @@
 import { StateButton } from "./state-button";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useState } from "react";
 
 import { Dialog, ModalActions } from "./dialog";
 import { useGoaFormat } from "./format";
@@ -58,19 +58,16 @@ function GroupGlyph() {
   );
 }
 
-/** One choice in "+ Create": its icon in a round of its own colour, the name and a short line, on a light wash of that colour. */
+/** One choice in "+ Create": a plain card in graphite; its own colour shows only on hover or focus, in the icon and the border. */
 function CreateChoice({ color, icon, label, hint, onClick }: { color: string; icon: ReactNode; label: string; hint: string; onClick: () => void }) {
   return (
     <StateButton
       type="button"
       onClick={onClick}
-      className="flex w-full cursor-pointer items-center gap-3.5 rounded-2xl border p-3.5 text-left transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25"
-      style={{
-        background: `color-mix(in oklab, ${color} 8%, var(--paper))`,
-        borderColor: `color-mix(in oklab, ${color} 35%, var(--line))`,
-      }}
+      style={{ "--choice": color } as CSSProperties}
+      className="group flex w-full cursor-pointer flex-col items-start gap-3.5 rounded-2xl border border-[var(--line)] p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--choice)] focus-visible:border-[var(--choice)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25"
     >
-      <span className="grid h-10 w-10 flex-none place-items-center rounded-full text-white" style={{ background: color }}>
+      <span className="text-[var(--muted)] transition-colors group-hover:text-[var(--choice)] group-focus-visible:text-[var(--choice)] [&_svg]:h-6 [&_svg]:w-6">
         {icon}
       </span>
       <span className="min-w-0">
@@ -126,7 +123,7 @@ export function CreateMenu({
       </StateButton>
       {dialog === "choose" ? (
         <Dialog title={t("createTitle")} onClose={() => setDialog(null)}>
-          <div className="space-y-2.5">
+          <div className={cx("grid gap-3", canCreateGroup && "grid-cols-2")}>
             <CreateChoice color="var(--main)" icon={<PlusGlyph />} label={t("newChallenge")} hint={t("newChallengeHint")} onClick={() => setDialog("challenge")} />
             {canCreateGroup ? <CreateChoice color="var(--status-open)" icon={<GroupGlyph />} label={t("newGroup")} hint={t("newGroupHint")} onClick={() => setDialog("group")} /> : null}
           </div>
