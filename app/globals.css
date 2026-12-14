@@ -60,9 +60,10 @@
   --button-blocked-ink: #51655a;
   --button-blocked-line: #cbd8d0;
 
-  --elevate-1: 0 1px 3px rgb(26 61 48 / 11%);
-  --elevate-card: 0 2px 6px rgb(26 61 48 / 12%), 0 12px 28px -16px rgb(26 61 48 / 35%);
-  --elevate-2: 0 14px 42px rgb(26 61 48 / 19%);
+  /* Shadows barely there, tinted with the page's own green: cards sit almost flat, only what floats casts a soft, wide one. */
+  --elevate-1: 0 1px 2px rgb(26 61 48 / 1.5%);
+  --elevate-card: 0 1px 2px rgb(26 61 48 / 1.5%), 0 6px 16px -12px rgb(26 61 48 / 4%);
+  --elevate-2: 0 8px 28px -12px rgb(26 61 48 / 6%);
 
   --tag-green: #40865f;
   --tag-blue: #4a7da7;
@@ -122,9 +123,9 @@
     --button-blocked-ink: #c1c2c5;
     --button-blocked-line: #505256;
 
-    --elevate-1: 0 1px 3px rgb(9 9 10 / 32%);
-    --elevate-card: 0 2px 6px rgb(9 9 10 / 35%), 0 12px 28px -12px rgb(9 9 10 / 53%);
-    --elevate-2: 0 16px 48px rgb(9 9 10 / 53%);
+    --elevate-1: 0 1px 2px rgb(9 9 10 / 6%);
+    --elevate-card: 0 1px 2px rgb(9 9 10 / 6%), 0 6px 16px -12px rgb(9 9 10 / 13%);
+    --elevate-2: 0 8px 28px -12px rgb(9 9 10 / 18%);
 
     --tag-green: #83b998;
     --tag-blue: #89add1;
@@ -183,9 +184,9 @@
   --button-blocked-ink: #c1c2c5;
   --button-blocked-line: #505256;
 
-  --elevate-1: 0 1px 3px rgb(9 9 10 / 32%);
-  --elevate-card: 0 2px 6px rgb(9 9 10 / 35%), 0 12px 28px -12px rgb(9 9 10 / 53%);
-  --elevate-2: 0 16px 48px rgb(9 9 10 / 53%);
+  --elevate-1: 0 1px 2px rgb(9 9 10 / 6%);
+  --elevate-card: 0 1px 2px rgb(9 9 10 / 6%), 0 6px 16px -12px rgb(9 9 10 / 13%);
+  --elevate-2: 0 8px 28px -12px rgb(9 9 10 / 18%);
 
   --tag-green: #83b998;
   --tag-blue: #89add1;
