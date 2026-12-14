@@ -47,8 +47,8 @@
   --status-scheduled: #3a8db3;
   --status-draft: #d39328;
   --status-closed: #aab7b0;
-  /* A challenge with no end (a living list): its own violet, so it never reads as archived. */
-  --status-open: #7a68c6;
+  /* A challenge with no end (a living list): a rose as bright and as saturated as the open green, so it never reads as archived. */
+  --status-open: #be6184;
 
   --spotlight: #263b35;
   --spotlight-ink: #eff4eb;
@@ -119,11 +119,11 @@
     --danger-strong: #f6beb6;
     --danger-soft: #4a3633;
     --danger-line: #82564e;
-    --status-active: #4fc08d;
+    --status-active: #7eb589;
     --status-scheduled: #62aad2;
     --status-draft: #e3ab4c;
     --status-closed: #5f6a65;
-    --status-open: #a898e4;
+    --status-open: #d28fa6;
 
     --spotlight: #292b2d;
     --spotlight-ink: #f0f0f1;
@@ -185,11 +185,11 @@
   --danger-strong: #f6beb6;
   --danger-soft: #4a3633;
   --danger-line: #82564e;
-  --status-active: #4fc08d;
+  --status-active: #7eb589;
   --status-scheduled: #62aad2;
   --status-draft: #e3ab4c;
   --status-closed: #5f6a65;
-  --status-open: #a898e4;
+  --status-open: #d28fa6;
 
   --spotlight: #292b2d;
   --spotlight-ink: #f0f0f1;
