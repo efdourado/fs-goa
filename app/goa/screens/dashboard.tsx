@@ -5,7 +5,6 @@ import { StateButton } from "../state-button";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { useGoaFormat } from "../format";
 import { Shelf, shelfCardWidth } from "../shelf";
 import { GroupCreateDialog } from "../create-menu";
 import { ReadyMadeTemplatesSection } from "../template-gallery";
@@ -26,7 +25,7 @@ import {
   EmptyState,
   FaceEmptyState,
 } from "../ui";
-import { canManage, isChallengeScheduled, isLivingList, isPersonalChallenge } from "../utils";
+import { canManage, isLivingList, isPersonalChallenge } from "../utils";
 
 // ── shelf helpers (pure, unit-tested) ────────────────────────────────────
 
@@ -56,7 +55,6 @@ export function ActiveChallengeCard({
   onOpen: (id: Id) => void;
 }) {
   const t = useTranslations("dashboard");
-  const f = useGoaFormat();
   const tone = challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode);
   const total = challenge.totalCount ?? 0;
   const done = challenge.completedCount ?? 0;
@@ -79,22 +77,19 @@ export function ActiveChallengeCard({
       )}
     >
       <div className="flex flex-1 flex-col p-3.5 sm:p-5">
-        {/* A phone-sized card keeps the status dot; the date or count comes in from `sm:` up. */}
-        <div className="flex items-center justify-between gap-2">
-          {openEnded ? <span /> : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />}
-          <span className="hidden min-w-0 flex-1 truncate text-right text-xs text-[var(--muted)] sm:block">
-            {livingList
-              ? t("listMeta", { count: total })
-              : isChallengeScheduled(challenge.status, challenge.startsOn, challenge.submissionMode)
-                ? t("startsOn", { date: f.date(challenge.startsOn) })
-                : challenge.endsOn
-                  ? t("endsOn", { date: f.date(challenge.endsOn) })
-                  : t("noDeadline")}
+        {/* The status dot sits on the card's left edge, level with the title: the card's overflow cuts it in half, so it never
+            crowds the text. Lists that never end wear the open-ended blue. */}
+        <h3 className="flex items-center text-base font-light leading-tight tracking-[-0.03em] sm:text-2xl sm:tracking-[-0.04em]">
+          <span className="relative w-0 self-stretch">
+            <span className="absolute top-1/2 -left-3.5 flex -translate-x-1/2 -translate-y-1/2 sm:-left-5">
+              {openEnded ? (
+                <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
+              ) : (
+                <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />
+              )}
+            </span>
           </span>
-        </div>
-
-        <h3 className="mt-2.5 text-base font-light leading-tight tracking-[-0.03em] sm:mt-5 sm:text-2xl sm:tracking-[-0.04em]">
-          <StateButton type="button" onClick={() => onOpen(challenge.id)} title={challenge.title} className="block w-full cursor-pointer truncate text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+          <StateButton type="button" onClick={() => onOpen(challenge.id)} title={challenge.title} className="block min-w-0 flex-1 cursor-pointer truncate text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
             {challenge.title}
           </StateButton>
         </h3>
@@ -103,11 +98,14 @@ export function ActiveChallengeCard({
 
         {/* How far along, pinned to the bottom of the card: the percent large and light in the card's colour, the count beside it. */}
         {total > 0 ? (
-          <div className="mt-auto flex items-baseline justify-between gap-2 pt-3 sm:pt-5">
-            <span className="text-2xl font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[2.125rem]" style={{ color }}>
-              {Math.round(percent)}%
-            </span>
-            <span className="truncate text-[11px] text-[var(--muted)] sm:text-xs">{t("progress", { done, total })}</span>
+          <div className="mt-auto pt-3 sm:pt-5">
+            {/* A hairline sets it apart from the title and description above. */}
+            <div className="flex items-baseline justify-between gap-2 border-t border-[var(--line)] pt-3 sm:pt-4">
+              <span className="text-2xl font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-[2.125rem]" style={{ color }}>
+                {Math.round(percent)}%
+              </span>
+              <span className="truncate text-[11px] text-[var(--muted)] sm:text-xs">{t("progress", { done, total })}</span>
+            </div>
           </div>
         ) : null}
       </div>
