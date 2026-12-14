@@ -3,15 +3,13 @@
 import { StateButton } from "./state-button";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   addDays,
   amountFromPosition,
   checkAmount,
   dayList,
-  monthCells,
-  monthsIn,
   overTotal,
   pace,
   streak,
@@ -56,37 +54,14 @@ export interface LogCounter {
   onFinish?: () => void;
 }
 
-type LogView = "strip" | "month";
 type EntryMode = "amount" | "position";
-const VIEW_KEY = "goa.checkinLog.view";
-
-function readStoredView(): LogView | null {
-  try {
-    const stored = window.localStorage.getItem(VIEW_KEY);
-    return stored === "strip" || stored === "month" ? stored : null;
-  } catch {
-    return null;
-  }
-}
-
-// Read through an external store (like the theme) so the server render and the first client render agree.
-const viewListeners = new Set<() => void>();
-function subscribeView(listener: () => void) {
-  viewListeners.add(listener);
-  return () => { viewListeners.delete(listener); };
-}
-
-function storeView(view: LogView) {
-  try { window.localStorage.setItem(VIEW_KEY, view); } catch { /* private mode: the choice just isn't remembered */ }
-  viewListeners.forEach((listener) => listener());
-}
 
 const isWeekStart = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() === 1;
 
 /**
  * The Today tab's check-in log: every day of the challenge (or the book) as a
- * chip — filled with what you logged, dashed when you didn't — with a month
- * calendar one tap away. Picking a day hands it to `onSelectDay`, which is the
+ * chip — filled with what you logged, dashed when you didn't. Picking a day
+ * hands it to `onSelectDay`, which is the
  * date the forms below save to. A counter (pages, km…) also gets a progress
  * bar built from the days themselves and its own editor; anything else keeps
  * the challenge's usual form, passed in as `children`.
@@ -134,10 +109,6 @@ export function CheckinLog({
   dayAction?: ReactNode;
 }) {
   const t = useTranslations("checkinLog");
-  const storedView = useSyncExternalStore(subscribeView, () => readStoredView() ?? "strip", () => "strip" as const);
-  // Private browsing can refuse to store it — the choice still holds for this visit.
-  const [pickedView, setPickedView] = useState<LogView | null>(null);
-  const view = pickedView ?? storedView;
   const [mode, setMode] = useState<EntryMode>(counter?.entry ?? "amount");
   // Every numeric entry uses the same modal, for both logging and correction.
   const [correcting, setCorrecting] = useState(false);
@@ -185,11 +156,6 @@ export function CheckinLog({
     onSelectDay(day);
   }
 
-  function changeView(next: LogView) {
-    setPickedView(next);
-    storeView(next);
-  }
-
   return (
     <div className="space-y-7">
       {counter?.total ? (
@@ -221,19 +187,8 @@ export function CheckinLog({
                 {counter && !counter.total && values.size ? <> · <TotalSoFar total={sumAll(values)} /></> : null}
               </p>
             </div>
-            <Segmented
-              className="w-40 flex-none"
-              ariaLabel={t("viewAria")}
-              value={view}
-              onChange={changeView}
-              options={[{ value: "strip", label: t("viewStrip") }, { value: "month", label: t("viewMonth") }]}
-            />
           </div>
-          {view === "strip" ? (
-            <DayStrip days={days} today={today} deadline={deadline} records={records} selectedDay={selectedDay} onSelect={select} />
-          ) : (
-            <MonthGrid from={from} to={to} today={today} deadline={deadline} records={records} values={values} selectedDay={selectedDay} onSelect={select} />
-          )}
+          <DayStrip days={days} today={today} deadline={deadline} records={records} selectedDay={selectedDay} onSelect={select} />
         </div>
       )}
 
@@ -380,84 +335,6 @@ function DayStrip({
         <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-[var(--muted)]" />{t("legendMissed")}</span>
         {deadline ? <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--main-2)]" />{t("legendDeadline")}</span> : null}
       </div>
-    </div>
-  );
-}
-
-function MonthGrid({
-  from,
-  to,
-  today,
-  deadline,
-  records,
-  values,
-  selectedDay,
-  onSelect,
-}: {
-  from: string;
-  to: string;
-  today: string;
-  deadline?: string | null;
-  records: ReadonlyMap<string, LogRecord>;
-  values: ReadonlyMap<string, number>;
-  selectedDay: string;
-  onSelect: (day: string) => void;
-}) {
-  const t = useTranslations("checkinLog");
-  const f = useGoaFormat();
-  const dayLabel = useDayLabel();
-  const chipNumber = useChipNumber();
-  const max = Math.max(1, ...values.values());
-  // Sunday-first initials, from a known Sunday (2026-09-06) so they follow the locale.
-  const weekdays = Array.from({ length: 7 }, (_, index) => f.date(addDays("2026-09-06", index), { weekday: "narrow" }));
-  const months = monthsIn(from, to);
-  // Each month fills its column, and the columns follow the months: two months, two columns; three or more, three
-  // on a large screen. One month alone keeps a calendar's size instead of stretching across the page.
-  return (
-    <div className={cx("grid gap-x-8 gap-y-6", months.length === 1 ? "max-w-md" : months.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3")}>
-      {months.map((month) => (
-        <div key={month} className="w-full min-w-0">
-          <h4 className="mb-2 text-[13px] font-medium first-letter:uppercase">{f.date(`${month}-01`, { month: "long", year: "numeric" })}</h4>
-          <div className="grid grid-cols-7 gap-1">
-            {weekdays.map((weekday, index) => <span key={index} className="text-center text-[10px] uppercase text-[var(--muted)]" aria-hidden="true">{weekday}</span>)}
-            {monthCells(month).map((day, index) => {
-              if (!day) return <span key={`blank-${index}`} aria-hidden="true" />;
-              const inRange = day >= from && day <= to;
-              const record = records.get(day);
-              const future = day > today;
-              const value = record?.value ?? null;
-              // Darker green for a bigger day; a check-in without a number gets the middle shade.
-              const heat = record ? (value !== null ? 40 + Math.round((value / max) * 60) : 70) : 0;
-              const label = dayLabel(day, today);
-              return (
-                <StateButton
-                  key={day}
-                  type="button"
-                  disabled={!inRange || future}
-                  aria-pressed={day === selectedDay}
-                  aria-label={record ? (value !== null ? t("dayAriaValue", { date: label, value: chipNumber(value) }) : t("dayAriaDone", { date: label })) : future ? t("dayAriaFuture", { date: label }) : t("dayAriaMissed", { date: label })}
-                  onClick={() => onSelect(day)}
-                  className={cx(
-                    "grid aspect-square content-center justify-items-center rounded-[10px] border text-xs leading-tight transition",
-                    // Outside the book's window (or the challenge): kept as a faint number so the month still reads as a calendar.
-                    !inRange && "cursor-default border-transparent text-[var(--muted)] opacity-35",
-                    inRange && future && cx("cursor-default opacity-40", day !== deadline && "border-transparent"),
-                    inRange && !future && !record && (day === today ? "border-[1.5px] border-[var(--main)] text-[var(--main)]" : "border-dashed border-[var(--line)] text-[var(--muted)]"),
-                    record && "border-transparent",
-                    record && heat >= 60 ? "text-white" : record ? "text-[var(--main-strong)]" : undefined,
-                    day === deadline && "border-[1.5px] border-[var(--main-2)] text-[var(--main-2)] opacity-100",
-                    day === selectedDay && "outline outline-2 outline-offset-1 outline-[var(--ink)]",
-                  )}
-                  style={record ? { background: `color-mix(in srgb, var(--main) ${heat}%, var(--main-soft))` } : undefined}
-                >
-                  <span className="tabular-nums">{Number(day.slice(8))}</span>
-                  {value !== null ? <span className="text-[10px] tabular-nums opacity-90">{chipNumber(value)}</span> : null}
-                </StateButton>
-              );
-            })}
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

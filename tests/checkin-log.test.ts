@@ -9,7 +9,6 @@ import {
   dayList,
   logRange,
   monthCells,
-  monthsIn,
   overTotal,
   pace,
   streak,
@@ -111,7 +110,6 @@ test("o calendário do mês começa no domingo e cobre os meses tocados", () => 
   const cells = monthCells("2026-09");
   assert.equal(cells.filter((cell) => cell === null).length, 2); // 1/9/2026 é terça
   assert.equal(cells.at(-1), "2026-09-30");
-  assert.deepEqual(monthsIn("2026-11-20", "2027-01-05"), ["2026-11", "2026-12", "2027-01"]);
 });
 
 const book = (day: string, pagesRead: number): [string, LogRecord] => [day, { entry: { id: `e-${day}`, userId: "me", occurredOn: day, values: { p: pagesRead } } as Entry, value: pagesRead }];

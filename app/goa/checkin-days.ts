@@ -203,13 +203,3 @@ export function monthCells(month: string): Array<string | null> {
   return cells;
 }
 
-/** The `YYYY-MM` months a range touches, in order. */
-export function monthsIn(from: string, to: string): string[] {
-  const months: string[] = [];
-  for (let month = from.slice(0, 7); month <= to.slice(0, 7);) {
-    months.push(month);
-    const [year, m] = month.split("-").map(Number);
-    month = m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, "0")}`;
-  }
-  return months;
-}

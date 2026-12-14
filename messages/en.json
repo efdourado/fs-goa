@@ -1092,9 +1092,6 @@
   "checkinLog": {
     "title": "Your check-ins",
     "totalSoFar": "total <b>{total}</b>",
-    "viewAria": "How to show your check-ins",
-    "viewStrip": "Days",
-    "viewMonth": "Month",
     "stripAria": "Days of the challenge",
     "stateDone": "Logged",
     "stateValue": "Logged · {value}",
