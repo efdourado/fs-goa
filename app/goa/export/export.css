@@ -361,7 +361,6 @@
 }
 .xd-text hr { margin: 2.5mm 0; border: 0; border-top: 1px solid var(--xd-line); }
 .xd-text-label { display: block; font-size: 7.5pt; letter-spacing: 0.08em; text-transform: uppercase; color: var(--xd-muted); }
-.xd-empty { color: var(--xd-muted); font-style: italic; }
 .xd-soft { color: var(--xd-muted); }
 
 /* ── Diary ─────────────────────────────────────────────────────── */

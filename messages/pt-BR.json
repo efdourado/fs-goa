@@ -2008,7 +2008,6 @@
       "average": "Média"
     },
     "noRating": "sem nota",
-    "checked": "Registrado.",
     "diaryTitle": "Diário",
     "diaryTitleSessions": "Treinos",
     "diaryLede": "{entries, plural, one {# registro} other {# registros}} em {days, plural, one {# dia} other {# dias}}.",

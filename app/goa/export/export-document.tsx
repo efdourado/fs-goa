@@ -105,7 +105,6 @@ function EntryBody({ entry, doc, showDates }: { entry: DocEntry; doc: Doc; showD
           <CommentBlocks text={value.text} />
         </div>
       ))}
-      {!entry.values.length && !entry.children.length ? <span className="xd-empty">{doc.t("checked")}</span> : null}
     </>
   );
 }

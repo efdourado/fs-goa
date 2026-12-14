@@ -2008,7 +2008,6 @@
       "average": "Average"
     },
     "noRating": "no score",
-    "checked": "Logged.",
     "diaryTitle": "Diary",
     "diaryTitleSessions": "Workouts",
     "diaryLede": "{entries, plural, one {# entry} other {# entries}} over {days, plural, one {# day} other {# days}}.",
