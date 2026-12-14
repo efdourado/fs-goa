@@ -7,8 +7,6 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 
 import { Dialog, ModalActions } from "../dialog";
 import { useGoaFormat } from "../format";
-import { CatalogShelfView } from "../catalog-shelf";
-import { useCatalogShelf } from "../libraries";
 import { Shelf, ShelfAddButton, shelfCardWidth } from "../shelf";
 import { ReadyMadeTemplatesSection } from "../template-gallery";
 import { NewChallengeButton, WelcomePanel } from "../welcome";
@@ -269,8 +267,6 @@ export function DashboardScreen({
   onCreatePersonalChallenge,
   onCreateManually,
   onOpenTemplate,
-  onOpenPersonalCatalog,
-  view = "home",
 }: {
   user: User;
   groups: GroupSummary[];
@@ -287,15 +283,11 @@ export function DashboardScreen({
   /** Building a first challenge by hand, once it's known who it's for (a new group is made on the way). */
   onCreateManually: (target: { personal: true } | { groupId: Id } | { newGroup: string }) => Promise<void>;
   onOpenTemplate: (id: Id) => void;
-  onOpenPersonalCatalog: () => void;
-  /** "groups": the Grupos page, only your groups and then the challenges running in them. */
-  view?: "home" | "groups";
 }) {
   const t = useTranslations("dashboard");
   const th = useTranslations("dashboard.home");
   const tg = useTranslations("group");
   const tWelcome = useTranslations("welcome");
-  const personalShelf = useCatalogShelf("personal");
   const tr = useTranslations("roles");
   const tc = useTranslations("common");
 
@@ -352,20 +344,11 @@ export function DashboardScreen({
     </Shelf>
   );
 
-  // A phone reaches the catalogue from the dock, so the preview is a computer's only.
-  const personalLibrary = (
-    <div className="mt-8 hidden sm:block">
-      <CatalogShelfView scope="personal" canManage data={personalShelf} onOpenCatalog={onOpenPersonalCatalog} />
-    </div>
-  );
-
   const hasGroups = standardGroups.length > 0;
-  // Nothing of their own at all (no personal challenge, an empty catalogue): the "Just me" side steps aside for
-  // one quiet line under the groups. Not everyone wants challenges of their own. While the catalogue is still
-  // loading the side simply isn't drawn yet, so it never flashes in and out.
+  // No challenge of their own: the "Just me" side steps aside for one quiet line under the groups. Not everyone
+  // wants challenges of their own. (The catalogue lives on its own page, reached from the header or the dock.)
   const hasPersonalChallenge = challenges.some((challenge) => isPersonalChallenge(challenge, personalWorkspaceId));
-  const personalItems = personalShelf ? personalShelf.items.length + Object.values(personalShelf.counts).reduce((sum, count) => sum + count, 0) : 0;
-  const personalBlank = !hasPersonalChallenge && personalItems === 0;
+  const personalBlank = !hasPersonalChallenge;
   // A colour filter shows only the sections holding a challenge of that colour, and just the empty state when
   // none has it.
   const showPersonalSide = !personalBlank;
@@ -376,22 +359,6 @@ export function DashboardScreen({
       onCreate={onCreateGroup}
     />
   ) : null;
-
-  if (view === "groups") {
-    return (
-      <main className="px-4 py-8 pb-24 sm:px-6 sm:py-12 lg:px-20">
-        {groupDialog}
-        <HomeSectionBlock first title={th("sectionGroups")}>
-          {groupsShelf}
-          {shelves.group.length ? (
-            <div className="mt-12">
-              <ChallengeShelf title={tg("challengesTitle")} challenges={shelves.group} renderCard={(challenge) => renderCard(challenge)} />
-            </div>
-          ) : null}
-        </HomeSectionBlock>
-      </main>
-    );
-  }
 
   return (
     <main className="px-4 py-8 pb-24 sm:px-6 sm:py-12 lg:px-20">
@@ -420,7 +387,6 @@ export function DashboardScreen({
           {showPersonalSide ? (
             <HomeSectionBlock first title={th("sectionPersonal")}>
               <ChallengeShelf title={th("personalRunning")} challenges={shelves.personal} actions={newPersonalActions} empty={emptyRail(th("personalEmpty"))} renderCard={(challenge) => renderCard(challenge)} />
-              {personalLibrary}
             </HomeSectionBlock>
           ) : null}
 
@@ -441,9 +407,9 @@ export function DashboardScreen({
             </div>
           ) : null}
 
-          {(!hasGroups && !atGroupLimit) || (personalBlank && personalShelf !== null) ? (
+          {(!hasGroups && !atGroupLimit) || personalBlank ? (
             <div className="mt-12 flex flex-col items-start gap-1">
-              {personalBlank && personalShelf !== null ? <NewChallengeButton label={th("startPersonal")} onChat={onQuickCreatePersonal} onManual={onCreatePersonalChallenge} /> : null}
+              {personalBlank ? <NewChallengeButton label={th("startPersonal")} onChat={onQuickCreatePersonal} onManual={onCreatePersonalChallenge} /> : null}
               {!hasGroups && !atGroupLimit ? <HomeSideLink label={th("inviteGroups")} onClick={() => setShowGroupDialog(true)} /> : null}
             </div>
           ) : null}

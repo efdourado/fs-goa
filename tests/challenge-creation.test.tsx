@@ -428,7 +428,6 @@ test('dashboard group creation unlocks only for a nonblank name', async () => {
         onCreatePersonalChallenge={noop}
         onCreateManually={async () => undefined}
         onOpenTemplate={noop}
-        onOpenPersonalCatalog={noop}
       />,
     )));
     await act(async () => ui.button('+Novo grupo').click());

@@ -658,7 +658,6 @@ export type Screen =
   | { kind: "loading" }
   | { kind: "auth"; mode: "login" | "register" }
   | { kind: "dashboard" }
-  | { kind: "groups" }
   | { kind: "account" }
   | { kind: "group"; groupId: Id }
   | { kind: "group-catalog"; groupId: Id }

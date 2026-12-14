@@ -570,7 +570,7 @@ test("header sinaliza logo, perfil e sair como clicáveis", () => {
     notifications: [],
     onHome: () => undefined,
     onOpenYou: () => undefined,
-    onOpenGroups: () => undefined, onOpenCatalog: () => undefined, onOpenTemplates: () => undefined,
+    onOpenCatalog: () => undefined, onOpenTemplates: () => undefined,
     onOpenAbout: () => undefined,
     onLogout: async () => undefined,
     onAcceptRequest: async () => undefined,
@@ -788,7 +788,7 @@ test("header lista convites de grupo pendentes no menu de novidades", () => {
     ],
     onHome: () => undefined,
     onOpenYou: () => undefined,
-    onOpenGroups: () => undefined, onOpenCatalog: () => undefined, onOpenTemplates: () => undefined,
+    onOpenCatalog: () => undefined, onOpenTemplates: () => undefined,
     onOpenAbout: () => undefined,
     onLogout: async () => undefined,
     onAcceptRequest: async () => undefined,
@@ -956,20 +956,22 @@ test("today's rating: the average of the rating fields — the named metric's, o
   assert.equal(withAside(entry("t", { attention: 1 })), null, "an entry with only an off rating has no rating");
 });
 
-test("doca do celular: quatro abas, a acesa segue a tela e some dentro de um desafio", () => {
+test("doca do celular: cinco ícones, a acesa segue a tela e some dentro de um desafio", () => {
   assert.equal(dockTabFor({ kind: "group", groupId: "g1" }), "home");
-  assert.equal(dockTabFor({ kind: "template", challengeId: "c1" }), "you", "os modelos ficam debaixo de Você");
+  assert.equal(dockTabFor({ kind: "template", challengeId: "c1" }), "templates", "os modelos têm a própria aba");
   assert.equal(dockTabFor({ kind: "account" }), "you", "a conta fica debaixo de Você");
   assert.equal(dockTabFor({ kind: "challenge", challengeId: "c1", tab: "today" }), null, "o desafio tem a própria barra");
   assert.equal(dockTabFor({ kind: "admin", challengeId: "c1", tab: "overview" }), null);
 
   const dock = renderWithIntl(createElement(BottomDock, { active: "home", notificationCount: 2, onSelect: () => undefined, backLabel: "Voltar" }));
   assert.match(dock, /aria-label="Navegação principal"/);
-  assert.match(dock, /aria-current="page"[^>]*>.*Início/);
+  assert.match(dock, /aria-current="page"[^>]*aria-label="Início"|aria-label="Início"[^>]*aria-current="page"/);
   assert.match(dock, /aria-label="Novidades \(2\)"/);
-  assert.match(dock, />Você</);
+  assert.match(dock, /aria-label="Você"/);
+  assert.match(dock, /aria-label="Modelos"/);
+  assert.doesNotMatch(dock, />Você</, "só ícones, sem texto visível");
   assert.match(dock, /sm:hidden/, "só no celular; no computador o cabeçalho continua");
-  assert.doesNotMatch(dock, /aria-label="Voltar"/, "nas páginas das abas a doca é só as quatro abas, sem ‹");
+  assert.doesNotMatch(dock, /aria-label="Voltar"/, "nas páginas das abas a doca é só as abas, sem ‹");
   const deeper = renderWithIntl(createElement(BottomDock, { active: "home", notificationCount: 0, onSelect: () => undefined, onBack: () => undefined, backLabel: "Voltar para Início" }));
   assert.match(deeper, /aria-label="Voltar para Início"/, "abaixo de uma aba, o ‹ sobe um nível");
 });

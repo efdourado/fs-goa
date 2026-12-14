@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import type { ParticipantTab, Screen } from "./types";
 import { CatalogIcon, cx } from "./ui";
 
-export type DockTab = "home" | "catalog" | "activity" | "you";
+export type DockTab = "home" | "catalog" | "templates" | "activity" | "you";
 
 /**
  * Which dock tab a screen belongs to — the tab that stays lit while you're anywhere under it. `null` hides
@@ -17,7 +17,6 @@ export type DockTab = "home" | "catalog" | "activity" | "you";
 export function dockTabFor(screen: Screen): DockTab | null {
   switch (screen.kind) {
     case "dashboard":
-    case "groups":
     case "group":
     case "group-catalog":
     case "group-trash":
@@ -34,9 +33,10 @@ export function dockTabFor(screen: Screen): DockTab | null {
     case "personal-trash":
     case "platform":
     case "about":
+      return "you";
     case "templates":
     case "template":
-      return "you";
+      return "templates";
     case "personal-catalog":
       return "catalog";
     case "challenge":
@@ -54,6 +54,8 @@ const ICONS: Record<DockTab, ReactNode> = {
   home: <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" opacity="0.35" /><path d="M12 3.5a8.5 8.5 0 0 1 8.2 10.7" strokeWidth="2.2" /><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" /></svg>,
   // Catalogue: a little gallery of round covers.
   catalog: <CatalogIcon className={icon} />,
+  // Templates: two stacked sheets, a ready-made challenge to copy.
+  templates: <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><rect x="7.5" y="3.5" width="12" height="14" rx="2.5" /><path d="M16.5 20.5h-8a3 3 0 0 1-3-3v-10" /><path d="M10.5 8h6M10.5 11.5h4" /></svg>,
   activity: <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></svg>,
   // You: a person in a circle.
   you: <svg viewBox="0 0 24 24" className={icon} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="10" r="3" /><path d="M6.6 18.2c1.2-2.2 3.1-3.3 5.4-3.3s4.2 1.1 5.4 3.3" /></svg>,
@@ -62,7 +64,7 @@ const ICONS: Record<DockTab, ReactNode> = {
 /** The floating pill both docks share: at the thumb, above the home indicator, phones only. */
 const dockClass = "fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 grid h-16 rounded-[2rem] border border-[var(--edge)] bg-[var(--paper)]/95 px-1.5 shadow-[var(--elevate-card)] backdrop-blur-xl sm:hidden";
 const tabClass = (on: boolean) => cx(
-  "relative my-1.5 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[1.6rem] text-[10.5px] transition",
+  "relative my-1.5 flex cursor-pointer items-center justify-center rounded-[1.6rem] transition",
   on ? "bg-[var(--main-soft)] font-medium text-[var(--main-strong)]" : "text-[var(--muted)] hover:text-[var(--ink)]",
 );
 
@@ -82,7 +84,8 @@ function DockBackButton({ onBack, label }: { onBack: () => void; label: string }
 }
 
 /**
- * The phone's one navigation: a floating dock at the thumb with ‹ (up one level), Home, Catalogue, Updates and You. It replaces
+ * The phone's one navigation: a floating dock at the thumb with ‹ (up one level) and icons for Home, Catalogue, Templates,
+ * Updates and You (no labels; each is named for screen readers and on a long press). It replaces
  * the header's avatar, bell, sliders and "⋯" on small screens; from `sm:` up the header keeps its links.
  */
 export function BottomDock({ active, notificationCount, onSelect, onBack, backLabel }: {
@@ -96,11 +99,11 @@ export function BottomDock({ active, notificationCount, onSelect, onBack, backLa
 }) {
   const t = useTranslations("nav");
   const tNotify = useTranslations("notifications");
-  const labels: Record<DockTab, string> = { home: t("home"), catalog: t("catalogue"), activity: tNotify("label"), you: t("you") };
+  const labels: Record<DockTab, string> = { home: t("home"), catalog: t("catalogue"), templates: t("templates"), activity: tNotify("label"), you: t("you") };
   return (
-    <nav aria-label={t("dockAria")} className={cx(dockClass, onBack ? "grid-cols-[3.25rem_repeat(4,minmax(0,1fr))]" : "grid-cols-4")}>
+    <nav aria-label={t("dockAria")} className={cx(dockClass, onBack ? "grid-cols-[3.25rem_repeat(5,minmax(0,1fr))]" : "grid-cols-5")}>
       {onBack ? <DockBackButton onBack={onBack} label={backLabel} /> : null}
-      {(["home", "catalog", "activity", "you"] as const).map((tab) => {
+      {(["home", "catalog", "templates", "activity", "you"] as const).map((tab) => {
         const on = tab === active;
         return (
           <StateButton
@@ -108,16 +111,17 @@ export function BottomDock({ active, notificationCount, onSelect, onBack, backLa
             type="button"
             onClick={() => onSelect(tab)}
             aria-current={on ? "page" : undefined}
-            aria-label={tab === "activity" && notificationCount ? tNotify("labelCount", { count: notificationCount }) : undefined}
+            // Icons only: the name is said out loud and shown on a long press.
+            aria-label={tab === "activity" && notificationCount ? tNotify("labelCount", { count: notificationCount }) : labels[tab]}
+            title={labels[tab]}
             className={tabClass(on)}
           >
             {ICONS[tab]}
             {tab === "activity" && notificationCount ? (
-              <span className="absolute left-1/2 top-1 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--main)] px-1 text-[10px] font-black leading-none text-white" aria-hidden="true">
+              <span className="absolute left-1/2 top-[calc(50%-1.15rem)] ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--main)] px-1 text-[10px] font-black leading-none text-white" aria-hidden="true">
                 {notificationCount > 9 ? "9+" : notificationCount}
               </span>
             ) : null}
-            {labels[tab]}
           </StateButton>
         );
       })}
