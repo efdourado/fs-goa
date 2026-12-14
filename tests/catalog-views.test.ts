@@ -65,7 +65,7 @@ test("catalogue shelves show unlabeled item values and respect hidden native pro
   }));
   assert.match(html, /Solaris/);
   assert.match(html, /1961 · 204 · 0 · Não/);
-  assert.doesNotMatch(html, /em Coleção/);
+  assert.match(html, />1<\/span>.*>em Coleção<\/span>.*>Ir</);
   assert.doesNotMatch(html, /role="img"|>4\.2<|Hidden author|Exemplares:|Lido:|Páginas:/);
 });
 
@@ -96,7 +96,7 @@ test("the group and home shelves use plain headings and the same end card", () =
     ...props, scope: { groupId: "g" }, data: { ...data, counts: { film: 5, book: 5 }, items: data.items.slice(0, 10) },
   }));
   assert.equal(covers(allVisible).length, 10);
-  assert.doesNotMatch(allVisible, /em Coleção/);
+  assert.match(allVisible, />10<\/span>.*>em Coleção<\/span>.*>Ir</);
 });
 
 test("an empty group catalogue has no shelf, even for managers", () => {

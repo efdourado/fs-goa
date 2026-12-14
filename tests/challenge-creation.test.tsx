@@ -531,11 +531,15 @@ test('group catalogue arrows appear only while the shelf can scroll', async () =
     assert.equal(arrows().length, 0);
     await act(async () => catalogue.click());
     assert.equal(opened, 0);
-    assert.equal(rail.querySelector('button'), null);
+    // The way into the whole catalogue closes even a short preview. Compare yes/no, never a DOM node: a failing
+    // assert on a jsdom element prints the whole window and has eaten gigabytes.
+    assert.equal(rail.querySelector('button') !== null, true);
+    await act(async () => rail.querySelector('button')!.click());
+    assert.equal(opened, 1);
     const largerShelf = { ...data, counts: { book: 11 }, items: Array.from({ length: 10 }, (_, index) => ({ id: String(index), title: `Book ${index}`, kind: 'book' })) };
     await act(async () => ui.root.render(withIntl(<CatalogShelfView {...props} data={largerShelf} />)));
     await act(async () => rail.querySelector('button')!.click());
-    assert.equal(opened, 1);
+    assert.equal(opened, 2);
   } finally { await ui.cleanup(); }
 });
 

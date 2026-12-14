@@ -73,8 +73,8 @@ export function CatalogShelfView({ scope, canManage, onOpenCatalog, data }: {
                 properties={propertyText(item, data.hiddenProperties?.[item.kind])}
               />
             ))}
-            {total > PREVIEW_COUNT ? (
-              <StateButton
+            {/* The way into the whole catalogue closes every preview, however short. */}
+            <StateButton
                 type="button"
                 onClick={onOpenCatalog}
                 className={cx(shelfCardWidth, catalogCardHeight, "flex cursor-pointer items-center gap-3 self-start rounded-[20px] border border-[var(--line)] bg-[var(--paper)] px-4 text-left transition hover:border-[var(--muted)]")}
@@ -86,7 +86,6 @@ export function CatalogShelfView({ scope, canManage, onOpenCatalog, data }: {
                   <ArrowRightIcon className="h-3.5 w-3.5 flex-none" />
                 </span>
               </StateButton>
-            ) : null}
           </Rail>
         </>
       ) : (
