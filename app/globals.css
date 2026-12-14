@@ -64,8 +64,9 @@
   --elevate-1: 0 1px 2px rgb(26 61 48 / 1.5%);
   --elevate-card: 0 1px 2px rgb(26 61 48 / 1.5%), 0 6px 16px -12px rgb(26 61 48 / 4%);
   --elevate-2: 0 8px 28px -12px rgb(26 61 48 / 6%);
-  /* A rail's screen edge with cards behind it: the page's own colour, a touch deeper, so cards dissolve into it (follows the theme). */
-  --rail-edge: color-mix(in oklab, color-mix(in oklab, var(--canvas), var(--ink) 6%) 85%, transparent);
+  /* A rail's screen edge with cards behind it: the page's own colour, nothing mixed in (ink is light in dark mode, so any
+     "deeper" mix turned the edge pale there), so cards dissolve into the page in either theme. */
+  --rail-edge: color-mix(in oklab, var(--canvas) 85%, transparent);
 
   --tag-green: #40865f;
   --tag-blue: #4a7da7;
