@@ -14,13 +14,16 @@ export function coverToneOf(title: string): CoverTone {
   return COVER_TONES[hash % COVER_TONES.length];
 }
 
-/** The cover's three colours, mixed from the theme's own tokens so light and dark both hold. */
+/**
+ * The cover's three colours, mixed from the theme's own tokens so light and dark both hold: enough of the title's
+ * colour to read as a colour, not a tint, and ink deepened to stay legible on it. OKLab keeps the mixes from greying.
+ */
 export function coverColors(tone: CoverTone): CSSProperties {
   const color = `var(--tag-${tone})`;
   return {
-    "--cover-bg": `color-mix(in srgb, ${color} 20%, var(--paper))`,
-    "--cover-deco": `color-mix(in srgb, ${color} 34%, var(--paper))`,
-    "--cover-ink": `color-mix(in srgb, ${color} 38%, var(--ink))`,
+    "--cover-bg": `color-mix(in oklab, ${color} 34%, var(--paper))`,
+    "--cover-deco": `color-mix(in oklab, ${color} 52%, var(--paper))`,
+    "--cover-ink": `color-mix(in oklab, ${color} 30%, var(--ink))`,
   } as CSSProperties;
 }
 
