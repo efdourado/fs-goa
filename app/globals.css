@@ -119,11 +119,12 @@
     --danger-strong: #f6beb6;
     --danger-soft: #4a3633;
     --danger-line: #82564e;
-    --status-active: #7eb589;
-    --status-scheduled: #62aad2;
-    --status-draft: #e3ab4c;
-    --status-closed: #5f6a65;
-    --status-open: #86a7dc;
+    /* Dark mode states: one muted, greyish family, the same lightness and softness with only the hue changing. */
+    --status-active: oklch(0.64 0.065 150);
+    --status-scheduled: oklch(0.64 0.065 225);
+    --status-draft: oklch(0.64 0.065 80);
+    --status-closed: oklch(0.52 0.012 250);
+    --status-open: oklch(0.64 0.065 260);
 
     --spotlight: #292b2d;
     --spotlight-ink: #f0f0f1;
@@ -185,11 +186,11 @@
   --danger-strong: #f6beb6;
   --danger-soft: #4a3633;
   --danger-line: #82564e;
-  --status-active: #7eb589;
-  --status-scheduled: #62aad2;
-  --status-draft: #e3ab4c;
-  --status-closed: #5f6a65;
-  --status-open: #86a7dc;
+  --status-active: oklch(0.64 0.065 150);
+  --status-scheduled: oklch(0.64 0.065 225);
+  --status-draft: oklch(0.64 0.065 80);
+  --status-closed: oklch(0.52 0.012 250);
+  --status-open: oklch(0.64 0.065 260);
 
   --spotlight: #292b2d;
   --spotlight-ink: #f0f0f1;
