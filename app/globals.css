@@ -41,6 +41,14 @@
   --danger-strong: #852b28;
   --danger-soft: #f7e7e1;
   --danger-line: #e6b9b1;
+  /* A challenge's state, vivid enough to read at a glance and kept in the pine family: open green, scheduled teal-blue,
+     draft amber, closed quiet. Cards draw the dot and strip in it, and their border in a softer mix with --line. */
+  --status-active: #2a9a68;
+  --status-scheduled: #3a8db3;
+  --status-draft: #d39328;
+  --status-closed: #aab7b0;
+  /* A challenge with no end (a living list): its own violet, so it never reads as archived. */
+  --status-open: #7a68c6;
 
   --spotlight: #263b35;
   --spotlight-ink: #eff4eb;
@@ -111,6 +119,11 @@
     --danger-strong: #f6beb6;
     --danger-soft: #4a3633;
     --danger-line: #82564e;
+    --status-active: #4fc08d;
+    --status-scheduled: #62aad2;
+    --status-draft: #e3ab4c;
+    --status-closed: #5f6a65;
+    --status-open: #a898e4;
 
     --spotlight: #292b2d;
     --spotlight-ink: #f0f0f1;
@@ -172,6 +185,11 @@
   --danger-strong: #f6beb6;
   --danger-soft: #4a3633;
   --danger-line: #82564e;
+  --status-active: #4fc08d;
+  --status-scheduled: #62aad2;
+  --status-draft: #e3ab4c;
+  --status-closed: #5f6a65;
+  --status-open: #a898e4;
 
   --spotlight: #292b2d;
   --spotlight-ink: #f0f0f1;

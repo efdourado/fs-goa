@@ -107,6 +107,9 @@ export function ActiveChallengeCard({
   const total = challenge.totalCount ?? 0;
   const done = challenge.completedCount ?? 0;
   const livingList = isLivingList(challenge);
+  // The card's one colour: its state's, or the open-ended violet for a list that never ends.
+  const color = livingList ? "var(--status-open)" : tone.color;
+  const percent = total > 0 ? Math.min(100, (done / total) * 100) : 0;
 
   return (
     <article
@@ -114,7 +117,7 @@ export function ActiveChallengeCard({
         "group relative flex flex-col overflow-hidden rounded-[20px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
         shelfCardWidth,
         "hover:-translate-y-0.5",
-        livingList ? "border-[var(--line)]" : tone.border,
+        livingList ? "border-[color-mix(in_oklab,var(--status-open)_55%,var(--line))]" : tone.border,
         "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--main)]/25",
       )}
     >
@@ -141,14 +144,22 @@ export function ActiveChallengeCard({
         {/* A phone-sized card has no room for the description; the title says enough. */}
         {challenge.description ? <p className="mt-1.5 hidden text-sm leading-6 text-[var(--muted)] sm:line-clamp-2">{challenge.description}</p> : null}
 
+        {/* How far along, pinned to the bottom of the card; the footer below draws it. */}
         {total > 0 ? (
-          <div className="mt-3 sm:mt-5">
-            <div className="mb-2 flex justify-between text-[11px] text-[var(--muted)] sm:text-xs"><span>{t("progress", { done, total })}</span><span>{Math.round((done / total) * 100)}%</span></div>
-            <div className="h-2 overflow-hidden rounded-full bg-[var(--wash-strong)]"><span className="block h-full rounded-full bg-[var(--main-2)]" style={{ width: `${Math.min(100, (done / total) * 100)}%` }} /></div>
+          <div className="mt-auto flex justify-between pt-3 text-[11px] text-[var(--muted)] sm:pt-5 sm:text-xs">
+            <span>{t("progress", { done, total })}</span>
+            <span className="tabular-nums">{Math.round(percent)}%</span>
           </div>
         ) : null}
       </div>
-      <span className={cx("block w-full px-5 py-1.5 sm:py-2.5", livingList ? "bg-[var(--line)]" : tone.solid)} />
+      {/* The footer is the progress bar: filled in the card's colour as far as it's done, the rest a soft wash of it. */}
+      <span
+        aria-hidden="true"
+        className="relative block h-3 w-full sm:h-5"
+        style={{ background: total > 0 ? `color-mix(in oklab, ${color} 22%, var(--paper))` : color }}
+      >
+        {total > 0 ? <span className="absolute inset-y-0 left-0 block transition-[width] duration-500" style={{ width: `${percent}%`, background: color }} /> : null}
+      </span>
     </article>
   );
 }
