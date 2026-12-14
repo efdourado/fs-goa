@@ -10,7 +10,7 @@ import { useGoaFormat } from "../format";
 import { Segmented } from "../Segmented";
 import { StateButton } from "../state-button";
 import type { PlatformSection } from "../types";
-import { BackButton, Button, CopyCheckIcon, cx, FaceEmptyState, Select, StatusMessage } from "../ui";
+import { BackButton, cx, FaceEmptyState, LinkPill, Select, StatusMessage } from "../ui";
 
 /*
  * `/admin`, the platform console. Internal, so its words are Portuguese only (like the server's errors).
@@ -483,7 +483,12 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
                       type="button"
                       aria-haspopup="dialog"
                       onClick={() => setSelected(person)}
-                      className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left transition hover:bg-[var(--hover)] sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-5"
+                      title={person.resetLinkExpiresAt ? "Link de nova senha aberto" : undefined}
+                      className={cx(
+                        "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left transition hover:bg-[var(--hover)] sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-5",
+                        // An open reset link keeps the row lit, as if hovered.
+                        person.resetLinkExpiresAt && "bg-[var(--hover)]",
+                      )}
                     >
                       <StateDot state={personState(person)} />
                       <span className="min-w-0">
@@ -496,7 +501,7 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
                       <span className={cx("hidden text-sm sm:block", muted)}>{signInLabel(person)}</span>
                       <span className={cx("hidden text-sm sm:block", muted)}>{formatWhen(person.lastSeenAt)}</span>
                       <span className="justify-self-end">
-                        {person.resetLinkExpiresAt ? <Chip tone="border border-[var(--line)] text-[var(--ink)]">link aberto</Chip> : null}
+                        {person.resetLinkExpiresAt ? <span className="sr-only">link de nova senha aberto</span> : null}
                       </span>
                     </StateButton>
                   </li>
@@ -511,7 +516,7 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
         </>
       )}
       {current ? (
-        <Dialog title={current.name} onClose={() => setSelected(null)}>
+        <Dialog title={<span className="flex items-center gap-1.5"><StateDot state={personState(current)} />{current.name}</span>} onClose={() => setSelected(null)}>
           <PersonPanel key={current.id} person={current} viewerId={viewerId} csrfToken={csrfToken} onChanged={() => { reload(); onChanged(); }} />
         </Dialog>
       ) : null}
@@ -521,11 +526,38 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
 
 type PendingAction = { title: string; body: string; confirmLabel: string; danger?: boolean; run: () => Promise<unknown> };
 
+/**
+ * Reset links made in this tab, by person: the server keeps only a hash, so the address itself lives here and the modal
+ * shows it again when reopened. Stale once the server no longer reports that same open link.
+ */
+const madeResetLinks = new Map<string, { url: string; expiresAt: string }>();
+
+/** One of a person's account actions: a full-width row with a ›, red when it takes something away. */
+function ActionRow({ children, danger, disabled, onClick }: { children: ReactNode; danger?: boolean; disabled?: boolean; onClick: () => void }) {
+  return (
+    <StateButton
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cx(
+        "flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left text-sm transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25 disabled:cursor-not-allowed disabled:opacity-45",
+        danger ? "text-[var(--danger)]" : "text-[var(--ink)]",
+      )}
+    >
+      {children}
+      <span aria-hidden="true" className={danger ? undefined : muted}>›</span>
+    </StateButton>
+  );
+}
+
 function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
   person: Person; viewerId: string; csrfToken: string; onChanged: () => void;
 }) {
   const f = useGoaFormat();
-  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(() => {
+    const made = madeResetLinks.get(person.id);
+    return made && made.expiresAt === person.resetLinkExpiresAt ? made : null;
+  });
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -549,11 +581,14 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
 
   const makeLink = () => act(async () => {
     const created = await apiRequest<{ path: string; expiresAt: string }>("/api/admin/users/reset-link", { method: "POST", body: { userId: person.id }, csrfToken });
-    setLink({ url: `${window.location.origin}${created.path}`, expiresAt: created.expiresAt });
+    const made = { url: `${window.location.origin}${created.path}`, expiresAt: created.expiresAt };
+    madeResetLinks.set(person.id, made);
+    setLink(made);
     setCopied(false);
   });
   const cancelLink = () => act(async () => {
     await post("/api/admin/users/reset-link/cancel", { userId: person.id });
+    madeResetLinks.delete(person.id);
     setLink(null);
   });
   const copyLink = async () => {
@@ -571,63 +606,42 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start gap-2">
-        <StateDot state={state} />
-        <p className="min-w-0 text-sm">
-          <span className="break-all">@{person.username}{person.email ? ` · ${person.email}` : " · sem e-mail"}</span>
-          <span className={cx("block text-xs", muted)}>{STATE_DOT[state].label}</span>
-        </p>
+      <p className={cx("break-all text-sm", muted)}>
+        {STATE_DOT[state].label} · @{person.username} · {person.email ?? "sem e-mail"} · entra com {person.signIn.password && !person.signIn.google ? "senha" : signInLabel(person)}
+      </p>
+      {/* The three counts large, the dates on one line under them. */}
+      <div>
+        <dl className="grid grid-cols-3 rounded-2xl border border-[var(--line)]">
+          <div className="border-r border-[var(--line)] flex flex-col-reverse p-3.5"><dt className={cx("mt-1.5 text-xs", muted)}>{person.activeSessions === 1 ? "sessão aberta" : "sessões abertas"}</dt><dd className="text-[1.75rem] font-extralight leading-none tabular-nums">{person.activeSessions}</dd></div>
+          <div className="border-r border-[var(--line)] flex flex-col-reverse p-3.5"><dt className={cx("mt-1.5 text-xs", muted)}>{person.groupsMember === 1 ? "grupo" : "grupos"}</dt><dd className="text-[1.75rem] font-extralight leading-none tabular-nums">{person.groupsMember}</dd></div>
+          <div className="flex flex-col-reverse p-3.5"><dt className={cx("mt-1.5 text-xs", muted)}>{person.groupsOwned === 1 ? "grupo criado" : "grupos criados"}</dt><dd className="text-[1.75rem] font-extralight leading-none tabular-nums">{person.groupsOwned}</dd></div>
+        </dl>
+        <p className={cx("mt-3 text-[13px]", muted)}>Criada em {formatDate(person.createdAt)} · vista {formatWhen(person.lastSeenAt)}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-        <div><dt className={cx("text-xs", muted)}>Conta criada</dt><dd className="mt-0.5">{formatDate(person.createdAt)}</dd></div>
-        <div><dt className={cx("text-xs", muted)}>Entra com</dt><dd className="mt-0.5">{signInLabel(person)}</dd></div>
-        <div><dt className={cx("text-xs", muted)}>Última vez</dt><dd className="mt-0.5">{formatWhen(person.lastSeenAt)}</dd></div>
-        <div><dt className={cx("text-xs", muted)}>Sessões abertas</dt><dd className="mt-0.5 tabular-nums">{person.activeSessions}</dd></div>
-        <div><dt className={cx("text-xs", muted)}>Grupos</dt><dd className="mt-0.5 tabular-nums">{person.groupsMember}</dd></div>
-        <div><dt className={cx("text-xs", muted)}>Grupos que criou</dt><dd className="mt-0.5 tabular-nums">{person.groupsOwned}</dd></div>
-      </dl>
 
       {isSelf ? (
         <p className={cx("text-sm", muted)}>É a sua conta. Senha e sessões ficam em Você › Conta.</p>
       ) : (
         <>
           <div className="space-y-2.5">
-            <h3 className={cx("text-xs", muted)}>Senha</h3>
-            {link ? (
-              <div className="space-y-3 rounded-2xl border border-[var(--main-line)] bg-[var(--main-soft)] p-4">
-                <div className="flex items-center gap-2 rounded-full border border-[var(--main-line)] bg-[var(--paper)] py-1 pl-1 pr-3">
-                  <StateButton
-                    type="button"
-                    onClick={copyLink}
-                    aria-label={copied ? "Copiado" : "Copiar link"}
-                    title={copied ? "Copiado" : "Copiar link"}
-                    className="grid h-8 w-8 flex-none cursor-pointer place-items-center rounded-full text-[var(--ink)] transition hover:bg-[var(--wash)]"
-                  >
-                    <CopyCheckIcon done={copied} className="h-[18px] w-[18px]" />
-                  </StateButton>
-                  <input readOnly value={link.url} aria-label="Link de nova senha" onFocus={(event) => event.currentTarget.select()} className="min-w-0 flex-1 bg-transparent font-mono text-[12px] outline-none" />
-                </div>
-                <p className="text-xs leading-5 text-[var(--main-strong)]">
-                  Vale até {new Date(link.expiresAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}, uma vez só. Mande por mensagem: a pessoa escolhe a senha e sai de todos os aparelhos.
+            {openLinkUntil && (link || canReset) ? (
+              <div className="space-y-2.5 rounded-2xl border border-[var(--line)] p-3">
+                {/* The open link as the group's invite shows its own: copy, the address, a new one. One made elsewhere
+                    (another tab, before a reload) can't be shown again, only replaced. */}
+                <LinkPill url={link?.url ?? null} placeholder="Gere outro para copiar" copied={copied} busy={busy} onCopy={() => void copyLink()} onRenew={makeLink}
+                  copyLabel="Copiar link" copiedLabel="Copiado" renewLabel="Gerar outro link" urlLabel="Link de nova senha" />
+                <p className={cx("pl-3 text-xs leading-5", muted)}>
+                  {new Date(openLinkUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                  <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>1 uso
+                  <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>Sai de todos os aparelhos.
+                  <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
+                  <StateButton type="button" onClick={cancelLink} disabled={busy} className="cursor-pointer underline underline-offset-2 hover:text-[var(--ink)]">Cancelar link</StateButton>
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={copyLink} disabled={busy}>{copied ? "Copiado" : "Copiar link"}</Button>
-                  <Button variant="ghost" onClick={cancelLink} disabled={busy}>Cancelar link</Button>
-                </div>
               </div>
             ) : canReset ? (
-              <>
-                {openLinkUntil ? (
-                  <p className="text-sm">Há um link aberto até {new Date(openLinkUntil).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. Gerar outro cancela esse.</p>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={makeLink} disabled={busy}>{openLinkUntil ? "Gerar outro link" : "Gerar link de nova senha"}</Button>
-                  {openLinkUntil ? <Button variant="ghost" onClick={cancelLink} disabled={busy}>Cancelar link</Button> : null}
-                </div>
-                <p className={cx("text-xs leading-5", muted)}>
-                  O link vale 1 hora e uma única vez. A pessoa escolhe a senha; você não vê nem define. Fica registrado em Sistema.
-                </p>
-              </>
+              <StateButton type="button" onClick={makeLink} disabled={busy} className={cx("cursor-pointer text-sm underline underline-offset-2 hover:text-[var(--ink)]", muted)}>
+                Nova senha
+              </StateButton>
             ) : (
               <p className={cx("text-sm", muted)}>
                 {person.platformAdmin ? "Contas de administração trocam a senha pela própria conta." : "Reative a conta para gerar um link."}
@@ -635,12 +649,9 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
             )}
           </div>
 
-          <div className="space-y-2">
-            <h3 className={cx("text-xs", muted)}>Conta</h3>
-            <div className="flex flex-col gap-2">
-              <Button
-                variant="secondary"
-                className="justify-start"
+          {/* The account's actions as rows split by hairlines, each with a › like a list. */}
+          <div className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+              <ActionRow
                 disabled={busy || !person.activeSessions}
                 onClick={() => setPending({
                   title: "Encerrar as sessões?",
@@ -650,10 +661,8 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
                 })}
               >
                 Encerrar sessões{person.activeSessions ? ` (${person.activeSessions})` : ""}
-              </Button>
-              <Button
-                variant="secondary"
-                className="justify-start"
+              </ActionRow>
+              <ActionRow
                 disabled={busy || Boolean(person.disabledAt && !person.platformAdmin)}
                 onClick={() => setPending(person.platformAdmin ? {
                   title: "Tirar o acesso de administração?",
@@ -669,15 +678,14 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
                 })}
               >
                 {person.platformAdmin ? "Tirar acesso de administração" : "Tornar administradora"}
-              </Button>
+              </ActionRow>
               {person.platformAdmin ? null : person.disabledAt ? (
-                <Button variant="secondary" className="justify-start" disabled={busy} onClick={() => act(() => post("/api/admin/users/disable", { userId: person.id, disabled: false }))}>
+                <ActionRow disabled={busy} onClick={() => act(() => post("/api/admin/users/disable", { userId: person.id, disabled: false }))}>
                   Reativar conta
-                </Button>
+                </ActionRow>
               ) : (
-                <Button
-                  variant="danger"
-                  className="justify-start"
+                <ActionRow
+                  danger
                   disabled={busy}
                   onClick={() => setPending({
                     title: "Desativar a conta?",
@@ -688,9 +696,8 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
                   })}
                 >
                   Desativar conta
-                </Button>
+                </ActionRow>
               )}
-            </div>
           </div>
         </>
       )}

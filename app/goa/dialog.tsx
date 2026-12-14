@@ -10,7 +10,7 @@ import { Button, CloseIcon, cx, modalIconButtonClass, InModal, StatusMessage } f
 
 /** Native modal supplies background inertness, focus containment and restoration. */
 export function Dialog({ title, children, onClose, busy = false, wide = false, narrow = false, stickyActions = false, storyWidth }: {
-  title: string; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; narrow?: boolean; stickyActions?: boolean; storyWidth?: number | string;
+  title: ReactNode; children: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; narrow?: boolean; stickyActions?: boolean; storyWidth?: number | string;
 }) {
   const story = storyWidth !== undefined;
   const tc = useTranslations("common");
