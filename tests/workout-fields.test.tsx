@@ -27,11 +27,11 @@ test("Entry fields shows all workout and day fields together without a redundant
     assert.match(doc.body.textContent!, /Carga/);
     assert.match(doc.body.textContent!, /Repetições — Série 1/);
     assert.match(doc.body.textContent!, /Como foi\?/);
-    assert.equal(doc.querySelector('h2'), null);
-    assert.equal(doc.querySelector('button[aria-pressed]'), null, "no response group tabs");
+    assert.equal(doc.querySelector('h2') === null, true);
+    assert.equal(doc.querySelector('button[aria-pressed]') === null, true, "no response group tabs");
     assert.doesNotMatch(doc.body.textContent!, /Treino|Desempenho|Detalhes do check-in|Configurações da resposta/);
-    assert.equal(doc.querySelector('button[aria-label="Ajustes do registro"]'), null);
-    assert.equal(doc.querySelector('button[role="switch"][aria-label="Progresso"]'), null, "workout performance is not a completion goal");
+    assert.equal(doc.querySelector('button[aria-label="Ajustes do registro"]') === null, true);
+    assert.equal(doc.querySelector('button[role="switch"][aria-label="Progresso"]') === null, true, "workout performance is not a completion goal");
   } finally { dom.window.close(); }
 });
 
@@ -43,6 +43,6 @@ test("primary reading progress remains an editable field rather than a supplemen
   ]);
   try {
     assert.match(dom.window.document.body.textContent!, /Páginas lidas/);
-    assert.equal(dom.window.document.querySelector('button[role="switch"][aria-label="Progresso"]'), null);
+    assert.equal(dom.window.document.querySelector('button[role="switch"][aria-label="Progresso"]') === null, true);
   } finally { dom.window.close(); }
 });

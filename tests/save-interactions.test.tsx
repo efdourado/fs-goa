@@ -115,7 +115,7 @@ test("expectation and optional rating share one Save; a guess can be saved befor
     const types: string[] = [];
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={[]} user={{ id: "me" } as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item, _values, _entry, _date, type) => { types.push(type!); }} />)));
     assert.equal([...document.querySelectorAll("button")].filter((button) => /Salvar/.test(button.textContent ?? "")).length, 1);
-    assert.equal(document.querySelector('button[aria-label="Cancelar"]'),null,"empty answers have no header edit control");
+    assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true,"empty answers have no header edit control");
     await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
     assert.equal(ui.save().textContent?.trim(), "Salvar expectativa", "Save says what it saves");
     await act(async () => ui.save().click());
@@ -133,8 +133,8 @@ test("editing a saved expectation shows Save and blocks unchanged answers", asyn
     assert.equal([...document.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Cancelar").length,0);
     assert.equal(ui.save().disabled,true);
     const save = ui.save();
-    assert.equal(document.querySelector('button [data-lock-state]'), null);
-    assert.equal(document.querySelector('#entry-type-expectation button[aria-label="Editar resposta"]'),null);
+    assert.equal(document.querySelector('button [data-lock-state]') === null, true);
+    assert.equal(document.querySelector('#entry-type-expectation button[aria-label="Editar resposta"]') === null, true);
     await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
     assert.equal(save.disabled,false);
     assert.equal(save.textContent?.trim(),"Salvar alterações","a saved guess is changed, not created");
@@ -194,8 +194,8 @@ test("a saved answer gains an edit control and clearing it removes the control w
     await act(async()=>document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 3"]')!.click());
     await act(async()=>ui.save().click());
     assert.equal(deletes,1);
-    assert.equal(document.querySelector('button[aria-label="Editar resposta"]'),null);
-    assert.equal(document.querySelector('button[aria-label="Cancelar"]'),null);
+    assert.equal(document.querySelector('button[aria-label="Editar resposta"]') === null, true);
+    assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true);
     assert.equal(ui.save().disabled,true);
     assert.equal(document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.disabled,false,"the empty form is ready to answer again");
   } finally {await ui.cleanup();}

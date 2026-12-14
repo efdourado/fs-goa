@@ -150,22 +150,22 @@ test("role changes run directly while removals and cancellations confirm inside 
       const callCount = calls.length;
       await act(async () => findButton(action, dialog).click());
       assert.equal(calls.length, callCount);
-      assert.equal(document.querySelector("dialog"), dialog);
+      assert.equal(document.querySelector("dialog") === dialog, true);
       assert.equal(findButton(action, dialog).getAttribute("aria-expanded"), "true");
       await act(async () => findButton(confirmLabel, dialog).click());
       assert.equal(calls.at(-1), expectedCall);
-      assert.equal(document.querySelector("dialog"), null);
+      assert.equal(document.querySelector("dialog") === null, true);
     };
 
     assert.match(findButton("@teste").textContent ?? "", /Participante/);
     await act(async () => findButton("@teste").click());
     const memberDialog = document.querySelector("dialog")!;
     const promote = findButton("Tornar admin", memberDialog);
-    assert.equal(findButton("Remover do grupo", memberDialog).nextElementSibling, promote);
+    assert.equal(findButton("Remover do grupo", memberDialog).nextElementSibling === promote, true);
     assert.equal(promote.hasAttribute("aria-expanded"), false);
     await act(async () => promote.click());
     assert.deepEqual(calls, ["role:u:admin"]);
-    assert.equal(document.querySelector("dialog"), null);
+    assert.equal(document.querySelector("dialog") === null, true);
 
     await act(async () => root.render(withIntl(groupScreen({
       ...handlers,
@@ -176,7 +176,7 @@ test("role changes run directly while removals and cancellations confirm inside 
     assert.equal(demote.hasAttribute("aria-expanded"), false);
     await act(async () => demote.click());
     assert.deepEqual(calls, ["role:u:admin", "role:u:participant"]);
-    assert.equal(document.querySelector("dialog"), null);
+    assert.equal(document.querySelector("dialog") === null, true);
     await confirm("@teste", "Gerenciar Teste", "Remover do grupo", "Confirmar remoção", "remove:u");
     await confirm("@outra", "Convite para Outra", "Cancelar convite", "Confirmar cancelamento", "cancel:pending");
 
@@ -185,7 +185,7 @@ test("role changes run directly while removals and cancellations confirm inside 
     }))));
     const memberRow = [...document.querySelectorAll("li")].find((row) => row.textContent?.includes("@teste"));
     assert.ok(memberRow);
-    assert.equal(memberRow.querySelector("button"), null);
+    assert.equal(memberRow.querySelector("button") === null, true);
     assert.doesNotMatch(document.body.textContent ?? "", /@outra/);
   } finally {
     await cleanup();
@@ -207,7 +207,7 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     const remove = save?.parentElement?.querySelector<HTMLButtonElement>("button[type='button']");
     assert.ok(remove);
     assert.equal(remove.textContent, "Excluir");
-    assert.equal(remove.nextElementSibling, save);
+    assert.equal(remove.nextElementSibling === save, true);
     await act(async () => remove.click());
     assert.equal(remove.getAttribute("aria-expanded"), "true");
     assert.match(ownerDialog.textContent ?? "", /Confirmar exclusão/);
@@ -219,7 +219,7 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     const leave = button("Sair do grupo");
     assert.ok(edit);
     assert.ok(leave);
-    assert.equal(edit.nextElementSibling, leave);
+    assert.equal(edit.nextElementSibling === leave, true);
     assert.equal(leave.textContent, "");
     assert.ok(leave.classList.contains("hover:text-[var(--danger)]"));
     assert.equal(leave.querySelector("svg")?.getAttribute("class"), edit.querySelector("svg")?.getAttribute("class"));
@@ -245,7 +245,7 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     assert.ok(confirm);
     await act(async () => confirm.click());
     assert.equal(leaves, 1);
-    assert.equal(document.querySelector("dialog"), null);
+    assert.equal(document.querySelector("dialog") === null, true);
   } finally {
     await cleanup();
   }

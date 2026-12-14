@@ -72,7 +72,7 @@ test('stage editing uses a modal and preserves original date instants and other 
  const ui = await setup(); const saved: CheckpointInput[][] = [];
  try {
   await ui.render(<CheckpointPlanner challenge={challenge} onSaveCheckpoints={async (values) => {saved.push(values);}} onAssign={noop} />);
-  assert.equal(document.querySelector('input'), null);
+  assert.equal(document.querySelector('input') === null, true);
   assert.doesNotMatch(document.body.textContent!, /Editar etapa|Pronto|Salvar etapas/);
   await act(async () => ui.button('Configurações da etapa: Phase 1').click());
   assert.ok(document.querySelector('dialog'));
@@ -82,7 +82,7 @@ test('stage editing uses a modal and preserves original date instants and other 
   assert.equal(saved[0][0].startsAt, '2027-01-10T15:00:00Z');
   assert.equal(saved[0][0].dueAt, '2027-01-20T19:00:00Z');
   assert.equal(saved[0][1].title, 'Phase 2');
-  assert.equal(document.querySelector('dialog'), null);
+  assert.equal(document.querySelector('dialog') === null, true);
  } finally {await ui.cleanup();}
 });
 
@@ -194,7 +194,7 @@ test('one confirmation adds checked collection items and the title still in the 
   assert.equal(collectionToggle.getAttribute('aria-expanded'), 'true');
   assert.equal(collectionPanel.hidden, false);
   const search = collectionPanel.querySelector<HTMLInputElement>('input[type="search"]')!;
-  assert.equal(document.activeElement, search);
+  assert.equal(document.activeElement === search, true);
   const metadata = [...collectionPanel.querySelectorAll('li .truncate')].find((line) => line.textContent === '2020 · 2 rodadas');
   assert.ok(metadata, 'the round count shares the truncated property line');
   await ui.fill(search, 'Leave out');
@@ -215,7 +215,7 @@ test('one confirmation adds checked collection items and the title still in the 
   assert.equal(collectionPanel.hidden, true);
   assert.ok(ui.button('Adicionar 1 item'));
   await act(async () => collectionToggle.click());
-  assert.equal(document.activeElement, collectionPanel.querySelector('input[type="search"]'));
+  assert.equal(document.activeElement === collectionPanel.querySelector('input[type="search"]'), true);
   assert.equal(document.querySelectorAll('dialog input[type="checkbox"]:checked').length, 1);
   const title = () => document.querySelector<HTMLInputElement>('dialog input[placeholder="Digite um título ou cole uma lista"]')!;
   const card = () => document.querySelector('dialog ol > li')!;
@@ -237,7 +237,7 @@ test('one confirmation adds checked collection items and the title still in the 
   assert.equal(ui.button('Adicionar 3 itens').disabled, false, 'a title is sufficient for books');
   await act(async () => arrow.click());
   assert.equal(title().value, '');
-  assert.equal(document.activeElement, title());
+  assert.equal(document.activeElement === title(), true);
   assert.deepEqual(cardLabels(), ['Item 1', 'Item 2']);
   await act(async () => ui.button('remover').click());
   assert.deepEqual(cardLabels(), ['Item 1']);
@@ -364,7 +364,7 @@ test('closed challenges retain readable item details and expose no editing contr
   const open = [...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((button) => button.textContent!.includes('Phase 1'))!;
   await act(async () => open.click()); await act(async () => ui.button('One').click());
   assert.match(document.querySelector('dialog')!.textContent!, /Kept detail/);
-  assert.equal(document.querySelector('dialog input'), null);
+  assert.equal(document.querySelector('dialog input') === null, true);
  } finally {await ui.cleanup();}
 });
 
@@ -372,7 +372,7 @@ test('fields have a neutral required label without redundant headings or a respo
  const ui = await setup();
  try {
   await ui.render(<AdminScreen {...adminProps()} />);
-  assert.equal(document.querySelector('h2'),null);
+  assert.equal(document.querySelector('h2') === null, true);
   assert.doesNotMatch(document.body.textContent!, /Unnecessary name|＋ Resposta compartilhada/);
   const required = [...document.querySelectorAll('span')].find((span) => span.textContent === '· obrigatório')!;
   assert.equal(required.className, '');
@@ -404,7 +404,7 @@ test('individual and shared fields stay visible together and new individual fiel
   assert.match(document.body.textContent!,/Amount/);
   assert.match(document.body.textContent!,/Shared verdict/);
   assert.doesNotMatch(document.body.textContent!,/Unnecessary shared title/);
-  assert.equal(document.querySelector('button[aria-pressed]'),null);
+  assert.equal(document.querySelector('button[aria-pressed]') === null, true);
   await act(async () => ui.button('Ajustes de Shared verdict').click());
   await ui.fill(document.querySelector<HTMLInputElement>('dialog input[maxlength="100"]')!,'Group verdict');
   await act(async () => ui.button('Salvar').click());
@@ -427,9 +427,9 @@ test('one response list keeps all four fields visible and edits preserve their o
  try {
   await ui.render(<AdminScreen {...adminProps({challenge:value,onSaveFields:async (id,fields) => {saved.push([id,fields]);}})} />);
   assert.deepEqual([...document.querySelectorAll('section ul li strong')].map((el) => el.textContent),['Amount','Reps','Sets','Como foi?']);
-  assert.equal(document.querySelector('h2'),null);
+  assert.equal(document.querySelector('h2') === null, true);
   assert.doesNotMatch(document.body.textContent!,/Treino|Desempenho|Detalhes do check-in/);
-  assert.equal(document.querySelector('button[aria-label="Ajustes do registro"]'),null);
+  assert.equal(document.querySelector('button[aria-label="Ajustes do registro"]') === null, true);
   await act(async () => ui.button('Ajustes de Como foi?').click());
   await ui.fill(document.querySelector<HTMLInputElement>('dialog input[maxlength="100"]')!,'Reflexão');
   await act(async () => ui.button('Salvar').click());
@@ -460,7 +460,7 @@ test('the multi-item log uses today’s answers for its title instead of a custo
   assert.doesNotMatch(dialog.textContent!,/Custom workout title|Exercise records/);
   assert.equal(saves,0);
   await act(async () => ui.button('Pronto').click());
-  assert.equal(document.querySelector('[role="dialog"]'),null);
+  assert.equal(document.querySelector('[role="dialog"]') === null, true);
  } finally {await ui.cleanup();}
 });
 
@@ -470,7 +470,7 @@ test('workout field creation hides unavailable sharing and failed saves preserve
  try {
   await ui.render(<AdminScreen {...adminProps({challenge:value,onSaveFields:async () => {throw new Error('Field save failed');}})} />);
   await act(async () => ui.button('Adicionar campo').click());
-  assert.equal(document.querySelector('dialog button[role="switch"][aria-label="Campo compartilhado"]'),null);
+  assert.equal(document.querySelector('dialog button[role="switch"][aria-label="Campo compartilhado"]') === null, true);
   assert.doesNotMatch(document.querySelector('dialog')!.textContent!,/Campo compartilhado|listas respondidas uma vez por item|Check-ins diários mantêm/);
   await ui.fill(document.querySelector<HTMLInputElement>('dialog input[maxlength="100"]')!,'Keep this field');
   await act(async () => ui.button('Adicionar campo').click());
@@ -483,7 +483,7 @@ test('progress is omitted when the linked library has no eligible numeric proper
  const ui = await setup(); const toggles: unknown[] = [];
  try {
   await ui.render(<AdminScreen {...adminProps({onSetPageCount: async (value) => {toggles.push(value);}})} />);
-  assert.equal(document.querySelector('button[role="switch"][aria-label="Progresso"]'),null);
+  assert.equal(document.querySelector('button[role="switch"][aria-label="Progresso"]') === null, true);
   assert.doesNotMatch(document.body.textContent!,/Adicione primeiro uma propriedade numérica/);
   assert.deepEqual(toggles,[]);
  } finally {await ui.cleanup();}
@@ -496,7 +496,7 @@ test('progress is omitted for hidden numeric properties without removing existin
  globalThis.fetch = async () => new Response(JSON.stringify({properties:[{key:'number',attributeKey:'distance',storage:'attribute',type:'number',hidden:true,label:'Distance'}]}),{headers:{'content-type':'application/json'}});
  try {
   await ui.render(<AdminScreen {...adminProps({challenge:value,onSetPageCount:async (change) => {toggles.push(change);}})} />);
-  assert.equal(document.querySelector('button[role="switch"][aria-label="Progresso"]'),null);
+  assert.equal(document.querySelector('button[role="switch"][aria-label="Progresso"]') === null, true);
   assert.deepEqual(toggles,[]);
   assert.deepEqual(value.entryTypes.find((type) => type.id === 'goal')!.fields[0].config?.count?.goal,{from:'distance'});
  } finally {await ui.cleanup();}
@@ -521,7 +521,7 @@ for (const fails of [false,true]) {
   const entry={id:'done',values:{answer:10}} as Entry;
   try {
    await ui.render(<CheckinLog from={day} to={today} today={today} selectedDay={today} onSelectDay={() => {}} canEdit compact records={new Map([[day,{entry,value:10}]])} counter={{field:field as ChallengeField,notes:[],total:10,book:false,entry:'position',paceFrom:day,paceTo:null,onSave:async (...args) => {if(fails) throw new Error('Correction failed');saved.push(args);}}} />);
-   assert.equal(document.querySelector('form'),null);
+   assert.equal(document.querySelector('form') === null, true);
    await act(async () => ui.button('Corrigir registro').click());
    assert.ok(document.querySelector('dialog'));
    assert.equal(document.querySelector<HTMLButtonElement>('dialog button[type=submit]')!.disabled,true);
@@ -531,7 +531,7 @@ for (const fails of [false,true]) {
     assert.match(document.body.textContent!,/Correction failed/);
     assert.equal(document.querySelector<HTMLInputElement>('dialog input[type=number]')!.value,'8');
    } else {
-    assert.equal(document.querySelector('dialog'),null);
+    assert.equal(document.querySelector('dialog') === null, true);
     assert.equal(ui.button('Corrigir registro').disabled,false);
     assert.equal((saved[0] as [string,Record<string,unknown>])[0],day,"correct the saved date rather than create a new entry today");
     assert.equal((saved[0] as [string,Record<string,unknown>])[1].answer,8);
@@ -565,7 +565,7 @@ test('book totals block overflow without an editions warning and yesterday gets 
  const ui=await setup();let saves=0;const day='2026-09-27';
  try {
   await ui.render(<CheckinLog from={day} to="2026-09-28" today="2026-09-28" selectedDay={day} onSelectDay={()=>{}} canEdit records={new Map([[day,{entry:{id:'read',values:{answer:8}} as Entry,value:8}]])} counter={{field:field as ChallengeField,notes:[],total:10,book:true,entry:'position',paceFrom:day,paceTo:null,onSave:async()=>{saves++;}}} />);
-  assert.equal(document.querySelector('form'),null);
+  assert.equal(document.querySelector('form') === null, true);
   await act(async () => ui.button('Editar o registro de ontem').click());
   assert.match(document.body.textContent!,/Sua resposta para ontem/);
   await ui.fill(document.querySelector<HTMLInputElement>('#checkin-amount')!,'11');
@@ -604,7 +604,7 @@ for (const [day,label] of [['2026-09-28','Registrar para hoje'],['2026-09-27','R
   const records=new Map([['2026-09-20',{entry:{id:'previous',values:{answer:2}} as Entry,value:2}]]);
   try {
    await ui.render(<CheckinLog from="2026-09-20" to="2026-09-28" today="2026-09-28" selectedDay={day} onSelectDay={()=>{}} canEdit records={records} counter={counter} />);
-   assert.equal(document.querySelector('form'),null);
+   assert.equal(document.querySelector('form') === null, true);
    await act(async()=>ui.button(label).click());
    assert.ok(document.querySelector('dialog[open]'));
    assert.equal(document.querySelector('dialog')!.querySelector('h2')!.textContent,label);
@@ -612,11 +612,11 @@ for (const [day,label] of [['2026-09-28','Registrar para hoje'],['2026-09-27','R
    await act(async()=>document.querySelector<HTMLButtonElement>('dialog button[type=submit]')!.click());
    assert.equal((saves[0] as unknown[])[0],day,'log the selected date, not the latest existing entry');
    assert.deepEqual((saves[0] as unknown[])[1],{answer:3});
-   assert.equal(document.querySelector('dialog'),null);
+   assert.equal(document.querySelector('dialog') === null, true);
    const completed=new Map([...records,[day,{entry:{id:'finished',values:{answer:8}} as Entry,value:8}]]);
    await ui.render(<CheckinLog from="2026-09-20" to="2026-09-28" today="2026-09-28" selectedDay={day} onSelectDay={()=>{}} canEdit records={completed} counter={counter} />);
    assert.ok(ui.button('Corrigir registro'));
-   assert.equal(document.querySelector('form'),null);
+   assert.equal(document.querySelector('form') === null, true);
   } finally {await ui.cleanup();}
  });
 }

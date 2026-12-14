@@ -20,7 +20,7 @@ for (const disabled of [true, false]) {
       for (const button of buttons) {
         assert.equal(button.disabled, disabled);
         assert.equal(button.getAttribute("data-readiness"), "true");
-        assert.equal(button.querySelector("[data-lock-state]"), null);
+        assert.equal(button.querySelector("[data-lock-state]") === null, true);
       }
     } finally { dom.window.close(); }
   });
@@ -58,6 +58,6 @@ test("fieldset disabling and choice semantics remain native", () => {
     assert.equal(choice.getAttribute("data-readiness"), null);
     assert.equal(secondary.matches(":disabled"), true);
     assert.equal(secondary.getAttribute("data-readiness"), null);
-    assert.equal(dom.window.document.querySelector("svg"), null);
+    assert.equal(dom.window.document.querySelector("svg") === null, true);
   } finally { dom.window.close(); }
 });

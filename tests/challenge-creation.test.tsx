@@ -98,7 +98,7 @@ for (const flow of ['manual', 'guided'] as const) {
       });
 
       assert.equal(window.location.href, url);
-      assert.equal(document.querySelector('main'), main);
+      assert.equal(document.querySelector('main') === main, true);
       assert.equal(document.documentElement.lang, 'en');
       assert.match(document.cookie, /goa-locale=en/);
       assert.equal(ui.button('Create draft').disabled, false);
@@ -138,7 +138,7 @@ for (const [linked, dated] of [[false, true], [true, true], [true, false]]) {
         await act(async () => ui.button('Continuar').click());
       }
       for (const column of columns) assert.match(document.body.textContent!, new RegExp(column.label));
-      assert.equal(document.querySelector('table'), null, 'no spreadsheet preview');
+      assert.equal(document.querySelector('table') === null, true, 'no spreadsheet preview');
       assertDisabled(ui.button('Criar rascunho'), false);
       await act(async () => ui.button('Criar rascunho').click());
       assert.equal(saved.length, 1);
@@ -160,11 +160,11 @@ test('manual defaults to List; Continue unlocks only after name and library are 
     await ui.fill(document.querySelector<HTMLInputElement>('input[maxlength="140"]')!, 'A challenge');
     assertDisabled(ui.button('Continuar'), true);
     await act(async () => ui.libraryOption('My items').closest('label')!.click());
-    assert.equal(document.querySelector('dialog'), null);
+    assert.equal(document.querySelector('dialog') === null, true);
     assertDisabled(ui.button('Continuar'), false);
     await act(async () => ui.libraryOption('My items').closest('label')!.click());
     assert.equal(ui.libraryOption('My items').checked, false);
-    assert.equal(document.querySelector('dialog'), null);
+    assert.equal(document.querySelector('dialog') === null, true);
     assertDisabled(ui.button('Continuar'), true);
     await act(async () => ui.libraryOption('My items').click());
     assertDisabled(ui.button('Continuar'), false);
@@ -237,11 +237,11 @@ test('editing a library from manual creation preserves the draft and the selecte
     await act(async () => ui.libraryOption('Other items').click());
     assert.equal(ui.libraryOption('My items').checked, false);
     assert.equal(ui.libraryOption('Other items').checked, true);
-    assert.equal(document.querySelector('dialog'), null);
+    assert.equal(document.querySelector('dialog') === null, true);
     await act(async () => ui.libraryOption('My items').click());
     const otherName = ui.button('Other items');
     assert.equal(otherName.getAttribute('aria-haspopup'), 'dialog');
-    assert.equal(ui.libraryOption('Other items').closest('label')?.nextElementSibling, otherName);
+    assert.equal(ui.libraryOption('Other items').closest('label')?.nextElementSibling === otherName, true);
     await act(async () => otherName.click());
     assert.equal(document.querySelector('dialog h2')?.textContent, 'Other items');
     assert.doesNotMatch(document.querySelector('dialog')?.textContent ?? '', /Clique para renomear|Capas|No topo da capa|Nota na capa/);
@@ -255,7 +255,7 @@ test('editing a library from manual creation preserves the draft and the selecte
     await ui.fill(saveProperty.closest('form')!.querySelector('input')!, 'Item name');
     await act(async () => saveProperty.closest('form')!.requestSubmit());
     assert.deepEqual(renamedProperties, ['Item name']);
-    assert.equal(document.querySelector('dialog form input[placeholder="Nome da propriedade"]'), null);
+    assert.equal(document.querySelector('dialog form input[placeholder="Nome da propriedade"]') === null, true);
     const name = document.querySelector<HTMLInputElement>('dialog input[aria-label="Nome"]')!;
     const rename = name.closest('form')!.querySelector<HTMLButtonElement>('button[aria-label="Salvar"]')!;
     // Unchanged, the arrow waits; leaving the field never renames.
@@ -301,8 +301,8 @@ test('manual creation can delete the selected library through the catalogue conf
     assert.deepEqual(deletions, []);
     await act(async () => ui.button('Confirmar exclusão').click());
     assert.equal(deletions.length, 1);
-    assert.equal(document.querySelector('dialog'), null);
-    assert.equal(document.querySelector('input[aria-label="My items"]'), null);
+    assert.equal(document.querySelector('dialog') === null, true);
+    assert.equal(document.querySelector('input[aria-label="My items"]') === null, true);
     assert.equal(title.value, 'Reading journal');
     assertDisabled(ui.button('Continuar'), true);
   } finally { await ui.cleanup(); }
@@ -345,7 +345,7 @@ for (const mode of ['list', 'daily', 'daily-library'] as const) {
         assertDisabled(ui.button('Continuar'), false);
         await act(async () => ui.button('Continuar').click());
       }
-      assert.equal(document.querySelector('table'), null);
+      assert.equal(document.querySelector('table') === null, true);
       const fieldName = [...document.querySelectorAll('input')].find((input) => input.value === 'Sua resposta')!;
       await ui.fill(fieldName, '');
       assertDisabled(ui.button('Criar rascunho'), true);
@@ -487,7 +487,7 @@ test('the catalogue row opens its item editor and selects the item in bulk mode'
     await act(async () => ui.root.render(withIntl(<GoaApp />)));
     const title = [...document.querySelectorAll('strong')].find((node) => node.textContent === 'Solaris');
     assert.ok(title);
-    assert.equal(title.closest('button'), ui.button('Editar item: Solaris'));
+    assert.equal(title.closest('button') === ui.button('Editar item: Solaris'), true);
     await act(async () => title.click());
     assert.ok(document.querySelector('dialog input[value="Solaris"]'));
     assert.equal(window.location.pathname, '/catalog');
@@ -498,7 +498,7 @@ test('the catalogue row opens its item editor and selects the item in bulk mode'
     assert.ok(selectionRow.querySelector('.catalog-property-line'));
     await act(async () => selectionRow.click());
     assert.equal(checkbox.checked, true);
-    assert.equal(document.querySelector('dialog'), null);
+    assert.equal(document.querySelector('dialog') === null, true);
   } finally { await ui.cleanup(); }
 });
 
