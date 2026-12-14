@@ -61,8 +61,11 @@ export function ActiveChallengeCard({
   const total = challenge.totalCount ?? 0;
   const done = challenge.completedCount ?? 0;
   const livingList = isLivingList(challenge);
-  // The card's one colour: its state's, or the open-ended violet for a list that never ends.
-  const color = livingList ? "var(--status-open)" : tone.color;
+  // A list that never ends wears the open-ended blue only once it runs: a draft is a draft first (yellow, with its dot),
+  // whether it's yours or a group's.
+  const openEnded = livingList && challenge.status !== "draft";
+  // The card's one colour: its state's, or the open-ended blue.
+  const color = openEnded ? "var(--status-open)" : tone.color;
   const percent = total > 0 ? Math.min(100, (done / total) * 100) : 0;
 
   return (
@@ -71,14 +74,14 @@ export function ActiveChallengeCard({
         "group relative flex flex-col overflow-hidden rounded-[20px] border bg-[var(--paper)] shadow-[var(--elevate-1)] transition",
         shelfCardWidth,
         "hover:-translate-y-0.5",
-        livingList ? "border-[color-mix(in_oklab,var(--status-open)_55%,var(--line))]" : tone.border,
+        openEnded ? "border-[color-mix(in_oklab,var(--status-open)_55%,var(--line))]" : tone.border,
         "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-[var(--main)]/25",
       )}
     >
       <div className="flex flex-1 flex-col p-3.5 sm:p-5">
         {/* A phone-sized card keeps the status dot; the date or count comes in from `sm:` up. */}
         <div className="flex items-center justify-between gap-2">
-          {livingList ? <span /> : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />}
+          {openEnded ? <span /> : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />}
           <span className="hidden min-w-0 flex-1 truncate text-right text-xs text-[var(--muted)] sm:block">
             {livingList
               ? t("listMeta", { count: total })
@@ -223,10 +226,10 @@ export function DashboardScreen({
   onCreatePersonalChallenge,
   onCreateManually,
   onOpenTemplate,
+  createAction,
 }: {
   user: User;
   groups: GroupSummary[];
-  createAction,
   challenges: ChallengeSummary[];
   personalWorkspaceId: Id | null;
   limits: Limits;
@@ -240,11 +243,11 @@ export function DashboardScreen({
   /** Building a first challenge by hand, once it's known who it's for (a new group is made on the way). */
   onCreateManually: (target: { personal: true } | { groupId: Id } | { newGroup: string }) => Promise<void>;
   onOpenTemplate: (id: Id) => void;
+  /** "+ Create" for a phone, beside the greeting (on a computer it lives in the header). */
+  createAction?: ReactNode;
 }) {
   const t = useTranslations("dashboard");
   const th = useTranslations("dashboard.home");
-  /** "+ Create" for a phone, beside the greeting (on a computer it lives in the header). */
-  createAction?: ReactNode;
   const tg = useTranslations("group");
   const tWelcome = useTranslations("welcome");
   const tr = useTranslations("roles");
