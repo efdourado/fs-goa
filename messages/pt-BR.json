@@ -61,6 +61,7 @@
   },
   "nav": {
     "home": "Início",
+    "groups": "Grupos",
     "catalogue": "Coleção",
     "templates": "Modelos",
     "about": "Sobre",
@@ -347,9 +348,6 @@
     "peopleCount": "{count, plural, one {# pessoa} other {# pessoas}}",
     "createGroup": "Criar grupo",
     "archiveTitle": "Rascunhos e memórias",
-    "shelf": {
-      "running": "Desafios que você conduz"
-    },
     "shelfAdd": {
       "group": "Novo grupo"
     },

@@ -54,6 +54,7 @@ export function screenFromUrl(pathname: string, search = ""): Screen | null {
   if (parts[0] === "personal" && parts.length === 1) return { kind: "dashboard" };
   if (parts[0] === "personal" && parts[1] === "trash" && parts.length === 2) return { kind: "personal-trash" };
   if (parts[0] === "catalog" && parts.length <= 2) return { kind: "personal-catalog" };
+  if (parts[0] === "groups" && parts.length === 1) return { kind: "groups" };
   if (parts[0] === "groups" && parts.length === 2) {
     const groupId = decoded(parts[1]);
     if (!groupId) return null;
@@ -113,6 +114,8 @@ export function urlForScreen(screen: Screen): string | null {
   switch (screen.kind) {
     case "dashboard":
       return "/";
+    case "groups":
+      return "/groups";
     case "group":
       return `/groups/${encodeURIComponent(screen.groupId)}`;
     case "group-catalog":
@@ -203,6 +206,7 @@ export function backTargetFor(screen: Screen, lookup: BackLookup): BackTarget | 
     case "invite-success":
       return null;
     case "group":
+    case "groups":
     case "activity":
     case "you":
       return HOME;

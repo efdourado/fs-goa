@@ -17,6 +17,7 @@ export type DockTab = "home" | "catalog" | "activity" | "you";
 export function dockTabFor(screen: Screen): DockTab | null {
   switch (screen.kind) {
     case "dashboard":
+    case "groups":
     case "group":
     case "group-catalog":
     case "group-trash":

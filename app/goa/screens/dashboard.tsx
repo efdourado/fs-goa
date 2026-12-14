@@ -259,6 +259,7 @@ export function DashboardScreen({
   onCreateManually,
   onOpenTemplate,
   onOpenPersonalCatalog,
+  view = "home",
 }: {
   user: User;
   groups: GroupSummary[];
@@ -276,9 +277,12 @@ export function DashboardScreen({
   onCreateManually: (target: { personal: true } | { groupId: Id } | { newGroup: string }) => Promise<void>;
   onOpenTemplate: (id: Id) => void;
   onOpenPersonalCatalog: () => void;
+  /** "groups": the Grupos page, only your groups and then the challenges running in them. */
+  view?: "home" | "groups";
 }) {
   const t = useTranslations("dashboard");
   const th = useTranslations("dashboard.home");
+  const tg = useTranslations("group");
   const tWelcome = useTranslations("welcome");
   const personalShelf = useCatalogShelf("personal");
   const tr = useTranslations("roles");
@@ -355,6 +359,29 @@ export function DashboardScreen({
   // none has it.
   const showPersonalSide = !personalBlank;
 
+  const groupDialog = showGroupDialog ? (
+    <GroupCreateDialog
+      onClose={() => setShowGroupDialog(false)}
+      onCreate={onCreateGroup}
+    />
+  ) : null;
+
+  if (view === "groups") {
+    return (
+      <main className="px-4 py-8 pb-24 sm:px-6 sm:py-12 lg:px-20">
+        {groupDialog}
+        <HomeSectionBlock first title={th("sectionGroups")}>
+          {groupsShelf}
+          {shelves.group.length ? (
+            <div className="mt-12">
+              <ChallengeShelf title={tg("challengesTitle")} challenges={shelves.group} renderCard={(challenge) => renderCard(challenge)} />
+            </div>
+          ) : null}
+        </HomeSectionBlock>
+      </main>
+    );
+  }
+
   return (
     <main className="px-4 py-8 pb-24 sm:px-6 sm:py-12 lg:px-20">
       {brandNew ? (
@@ -369,12 +396,7 @@ export function DashboardScreen({
         <PageHeading title={t("greeting", { name: user.name.split(" ")[0] })} />
       )}
 
-      {showGroupDialog ? (
-        <GroupCreateDialog
-          onClose={() => setShowGroupDialog(false)}
-          onCreate={onCreateGroup}
-        />
-      ) : null}
+      {groupDialog}
 
 
       {brandNew ? (
@@ -394,7 +416,7 @@ export function DashboardScreen({
           {hasGroups ? (
             <HomeSectionBlock first={!showPersonalSide} title={th("sectionGroups")}>
               {shelves.group.length ? (
-                <ChallengeShelf title={t("shelf.running")} challenges={shelves.group} renderCard={(challenge) => renderCard(challenge)} />
+                <ChallengeShelf title={tg("challengesTitle")} challenges={shelves.group} renderCard={(challenge) => renderCard(challenge)} />
               ) : null}
               {groupsShelf}
             </HomeSectionBlock>

@@ -61,6 +61,7 @@
   },
   "nav": {
     "home": "Home",
+    "groups": "Groups",
     "catalogue": "Catalogue",
     "templates": "Templates",
     "about": "About",
@@ -347,9 +348,6 @@
     "peopleCount": "{count, plural, one {# person} other {# people}}",
     "createGroup": "Create group",
     "archiveTitle": "Drafts and memories",
-    "shelf": {
-      "running": "Challenges you run"
-    },
     "shelfAdd": {
       "group": "New group"
     },

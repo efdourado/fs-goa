@@ -1239,7 +1239,9 @@ export function AppHeader({
   notifications,
   onHome,
   onOpenYou,
+  onOpenGroups,
   onOpenCatalog,
+  onOpenTemplates,
   onOpenAbout,
   onLogout,
   onAcceptRequest,
@@ -1249,7 +1251,9 @@ export function AppHeader({
   notifications: MemberRequest[];
   onHome: () => void;
   onOpenYou: () => void;
+  onOpenGroups: () => void;
   onOpenCatalog: () => void;
+  onOpenTemplates: () => void;
   onOpenAbout: () => void;
   onLogout: () => Promise<void>;
   onAcceptRequest: (id: Id) => Promise<void>;
@@ -1265,7 +1269,9 @@ export function AppHeader({
         <StateButton className="cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25" type="button" onClick={onHome}><Brand /></StateButton>
         <div className="flex min-w-0 items-center gap-0.5 sm:gap-2">
           <StateButton className={cx(navLink, "hidden items-center sm:inline-flex")} type="button" onClick={onHome}>{t("home")}</StateButton>
+          <StateButton className={cx(navLink, "hidden items-center sm:inline-flex")} type="button" onClick={onOpenGroups}>{t("groups")}</StateButton>
           <StateButton className={cx(navLink, "hidden items-center sm:inline-flex")} type="button" onClick={onOpenCatalog}>{t("catalogue")}</StateButton>
+          <StateButton className={cx(navLink, "hidden items-center sm:inline-flex")} type="button" onClick={onOpenTemplates}>{t("templates")}</StateButton>
           <StateButton className={cx(navLink, "hidden items-center sm:inline-flex")} type="button" onClick={onOpenAbout}>{t("about")}</StateButton>
           <StateButton
             className="hidden shrink-0 cursor-pointer items-center gap-2.5 rounded-xl p-1 pr-2 text-left hover:bg-[var(--wash)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25 sm:flex"

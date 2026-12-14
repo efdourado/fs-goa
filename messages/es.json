@@ -61,6 +61,7 @@
   },
   "nav": {
     "home": "Inicio",
+    "groups": "Grupos",
     "catalogue": "Colección",
     "templates": "Plantillas",
     "about": "Acerca de",
@@ -347,9 +348,6 @@
     "peopleCount": "{count, plural, one {# persona} other {# personas}}",
     "createGroup": "Crear grupo",
     "archiveTitle": "Borradores y recuerdos",
-    "shelf": {
-      "running": "Desafíos que conduces"
-    },
     "shelfAdd": {
       "group": "Nuevo grupo"
     },
