@@ -504,6 +504,143 @@ export function Select<T extends string>({
   );
 }
 
+export interface MenuItem {
+  label: string;
+  onSelect: () => void;
+  /** A destructive item (leaving, deleting): red, and set apart from the rest by a rule. */
+  danger?: boolean;
+}
+
+/**
+ * A button that opens a short list of actions, drawn like `Select`'s list: a popover in the top layer, hung under the
+ * trigger by its right edge on a wide screen, a sheet from the bottom on a phone. Danger items sit last, under a rule.
+ * Keys: arrows, Home/End, Enter or Space to run one, Escape to close.
+ */
+export function Menu({ items, ariaLabel, className, children }: {
+  items: MenuItem[];
+  ariaLabel: string;
+  className?: string;
+  /** The trigger's face, an icon. */
+  children: ReactNode;
+}) {
+  const menuId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const ordered = [...items.filter((item) => !item.danger), ...items.filter((item) => item.danger)];
+
+  function itemButtons() {
+    return Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]") ?? []);
+  }
+
+  function place() {
+    const trigger = triggerRef.current, list = listRef.current;
+    if (!trigger || !list) return;
+    const phone = window.matchMedia("(max-width: 639px)").matches;
+    setSheet(phone);
+    if (phone) { Object.assign(list.style, { top: "auto", left: "0px", right: "0px", bottom: "0px" }); return; }
+    const box = trigger.getBoundingClientRect();
+    const up = window.innerHeight - box.bottom < 200 && box.top > window.innerHeight - box.bottom;
+    Object.assign(list.style, {
+      left: "auto", right: `${Math.max(8, window.innerWidth - box.right)}px`,
+      top: up ? "auto" : `${box.bottom + 6}px`, bottom: up ? `${window.innerHeight - box.top + 6}px` : "auto",
+    });
+  }
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const onBeforeToggle = (event: Event) => { if ((event as ToggleEvent).newState === "open") place(); };
+    const onToggle = (event: Event) => {
+      const isOpen = (event as ToggleEvent).newState === "open";
+      setOpen(isOpen);
+      if (isOpen) itemButtons()[0]?.focus({ preventScroll: true });
+    };
+    list.addEventListener("beforetoggle", onBeforeToggle);
+    list.addEventListener("toggle", onToggle);
+    return () => { list.removeEventListener("beforetoggle", onBeforeToggle); list.removeEventListener("toggle", onToggle); };
+  });
+
+  // Like `Select`: a page that scrolls or resizes under the open menu closes it.
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: Event) => { if (!(event.target instanceof Node && listRef.current?.contains(event.target))) listRef.current?.hidePopover(); };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, [open]);
+
+  function run(item: MenuItem) {
+    try { listRef.current?.hidePopover?.(); } catch { /* already closed */ }
+    item.onSelect();
+  }
+
+  function onListKey(event: ReactKeyboardEvent) {
+    const buttons = itemButtons();
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    let to = -1;
+    if (event.key === "ArrowDown") to = (at + 1) % buttons.length;
+    else if (event.key === "ArrowUp") to = (at - 1 + buttons.length) % buttons.length;
+    else if (event.key === "Home") to = 0;
+    else if (event.key === "End") to = buttons.length - 1;
+    else if (event.key === "Tab") { listRef.current?.hidePopover(); triggerRef.current?.focus(); return; }
+    if (to < 0) return;
+    event.preventDefault();
+    buttons[to]?.focus();
+  }
+
+  return (
+    <>
+      <StateButton
+        ref={triggerRef}
+        type="button"
+        aria-label={ariaLabel}
+        title={ariaLabel}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        popoverTarget={menuId}
+        onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); listRef.current?.showPopover(); } }}
+        className={className}
+      >
+        {children}
+      </StateButton>
+      <div
+        ref={listRef}
+        id={menuId}
+        popover="auto"
+        role="menu"
+        tabIndex={-1}
+        aria-label={ariaLabel}
+        onKeyDown={onListKey}
+        className={cx(
+          "goa-select-list m-0 border border-[var(--line)] bg-[var(--paper)] p-1.5 text-[var(--ink)] shadow-[var(--elevate-2)]",
+          sheet ? "w-full rounded-t-3xl px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 backdrop:bg-[var(--scrim)]" : "min-w-48 rounded-2xl",
+        )}
+      >
+        {ordered.map((item, index) => (
+          <Fragment key={item.label}>
+            {item.danger && index > 0 && !ordered[index - 1].danger ? <div role="separator" className="mx-2 my-1.5 border-t border-[var(--line)]" /> : null}
+            <StateButton
+              type="button"
+              role="menuitem"
+              onClick={() => run(item)}
+              className={cx(
+                "flex w-full cursor-pointer items-center rounded-xl px-3 text-left text-sm outline-none transition hover:bg-[var(--wash)] focus-visible:bg-[var(--wash)]",
+                sheet ? "min-h-12" : "min-h-9",
+                item.danger && "text-[var(--danger)]",
+              )}
+            >
+              {item.label}
+            </StateButton>
+          </Fragment>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
  * A link to hand over, in a round outline: copy on its left (the icon answers with a check), the link, and a new link
  * on its right. The group's invite and a challenge's public page both show their link this way.

@@ -48,6 +48,9 @@ function groupScreen(props: Partial<ComponentProps<typeof GroupScreen>>) {
   );
 }
 
+const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent === label) ?? null;
+const openMembers = () => menuItem("Membros")!.click();
+
 test("the group header uses at most three member circles alongside the invite button", async () => {
   const { root, cleanup } = setup();
   const members = Array.from({ length: 4 }, (_, index) => ({
@@ -100,26 +103,22 @@ test("rapid @-invite submits send once and closing the dialog does not replay fe
   }
 });
 
-test("members and pending invitations each preview three rows and expand independently", async () => {
+test("the members window lists every member and, for those who run the group, the pending invitations", async () => {
   const { root, cleanup } = setup();
-  const members = Array.from({ length: 4 }, (_, index) => ({
+  const members = Array.from({ length: 6 }, (_, index) => ({
     ...group.members[0], id: `member-${index}`, name: `Pessoa ${index + 1}`,
   }));
   const pendingRequests = Array.from({ length: 5 }, (_, index) => ({
     ...pending, id: `invite-${index}`, name: `Convidada ${index + 1}`,
   }));
-  const showMore = (count: number) => [...document.querySelectorAll("button")].find((button) => button.textContent === `Mostrar mais (+${count})`);
-  const names = () => [...document.querySelectorAll("li strong")].map((name) => name.textContent);
+  const names = () => [...document.querySelectorAll("dialog li strong")].map((name) => name.textContent);
   try {
     await act(async () => root.render(withIntl(groupScreen({ group: { ...group, members }, pendingRequests }))));
-    assert.deepEqual(names(), ["Pessoa 1", "Pessoa 2", "Pessoa 3", "Convidada 1", "Convidada 2", "Convidada 3"]);
-    await act(async () => showMore(1)!.click());
-    assert.ok(names().includes("Pessoa 4"));
-    assert.ok(!names().includes("Convidada 4"));
-    assert.equal(showMore(1), undefined);
-    await act(async () => showMore(2)!.click());
-    assert.ok(names().includes("Convidada 5"));
-    assert.equal(showMore(2), undefined);
+    // The page itself no longer lists people.
+    assert.equal(document.querySelector("li strong") === null, true);
+    await act(async () => openMembers());
+    assert.equal(document.querySelector("dialog h2")?.textContent, "Membros");
+    assert.deepEqual(names(), [...members.map((member) => member.name), ...pendingRequests.map((request) => request.name)]);
   } finally {
     await cleanup();
   }
@@ -140,6 +139,9 @@ test("role changes run directly while removals and cancellations confirm inside 
   } satisfies Partial<ComponentProps<typeof GroupScreen>>;
   try {
     await act(async () => root.render(withIntl(groupScreen(handlers))));
+    await act(async () => openMembers());
+    // Done with a person, the members window comes back.
+    const backOnMembers = () => assert.equal(document.querySelector("dialog h2")?.textContent, "Membros");
 
     const confirm = async (row: string, title: string, action: string, confirmLabel: string, expectedCall: string) => {
       const rowButton = findButton(row);
@@ -154,7 +156,7 @@ test("role changes run directly while removals and cancellations confirm inside 
       assert.equal(findButton(action, dialog).getAttribute("aria-expanded"), "true");
       await act(async () => findButton(confirmLabel, dialog).click());
       assert.equal(calls.at(-1), expectedCall);
-      assert.equal(document.querySelector("dialog") === null, true);
+      backOnMembers();
     };
 
     assert.match(findButton("@teste").textContent ?? "", /Participante/);
@@ -166,7 +168,7 @@ test("role changes run directly while removals and cancellations confirm inside 
     assert.equal(promote.hasAttribute("aria-expanded"), false);
     await act(async () => promote.click());
     assert.deepEqual(calls, ["role:u:admin"]);
-    assert.equal(document.querySelector("dialog") === null, true);
+    backOnMembers();
 
     await act(async () => root.render(withIntl(groupScreen({
       ...handlers,
@@ -177,7 +179,7 @@ test("role changes run directly while removals and cancellations confirm inside 
     assert.equal(demote.hasAttribute("aria-expanded"), false);
     await act(async () => demote.click());
     assert.deepEqual(calls, ["role:u:admin", "role:u:participant"]);
-    assert.equal(document.querySelector("dialog") === null, true);
+    backOnMembers();
     await confirm("@teste", "Gerenciar Teste", "Remover do grupo", "Confirmar remoção", "remove:u");
     await confirm("@outra", "Convite para Outra", "Cancelar convite", "Confirmar cancelamento", "cancel:pending");
 
@@ -193,15 +195,20 @@ test("role changes run directly while removals and cancellations confirm inside 
   }
 });
 
-test("the header shows an icon-only leave action for non-owners and confirms leaving", async () => {
+test("the header menu offers edit, members and leave by role, and confirms leaving", async () => {
   const { root, cleanup } = setup();
   let leaves = 0;
   const onLeaveGroup = async () => { leaves += 1; };
   const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
   try {
     await act(async () => root.render(withIntl(groupScreen({ onDeleteGroup: noopAsync }))));
-    assert.equal(button("Sair do grupo"), null);
-    await act(async () => button("Editar grupo")!.click());
+    const trigger = button("Opções do grupo");
+    assert.ok(trigger);
+    assert.equal(trigger.getAttribute("aria-haspopup"), "menu");
+    // The owner can't leave (ownership passes first).
+    assert.deepEqual(labels(), ["Editar grupo", "Membros"]);
+    await act(async () => menuItem("Editar grupo")!.click());
     const ownerDialog = document.querySelector("dialog")!;
     assert.ok(ownerDialog.querySelector("input"));
     const save = ownerDialog.querySelector("button[type='submit']");
@@ -216,15 +223,12 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     await act(async () => button("Fechar")!.click());
 
     await act(async () => root.render(withIntl(groupScreen({ group: { ...group, role: "admin" }, onLeaveGroup }))));
-    const edit = button("Editar grupo");
-    const leave = button("Sair do grupo");
-    assert.ok(edit);
-    assert.ok(leave);
-    assert.equal(edit.nextElementSibling === leave, true);
-    assert.equal(leave.textContent, "");
-    assert.ok(leave.classList.contains("hover:text-[var(--danger)]"));
-    assert.equal(leave.querySelector("svg")?.getAttribute("class"), edit.querySelector("svg")?.getAttribute("class"));
-    await act(async () => edit.click());
+    // Leaving comes last, in red, under a rule.
+    assert.deepEqual(labels(), ["Editar grupo", "Membros", "Sair do grupo"]);
+    const leave = menuItem("Sair do grupo")!;
+    assert.ok(leave.classList.contains("text-[var(--danger)]"));
+    assert.equal(leave.previousElementSibling?.getAttribute("role"), "separator");
+    await act(async () => menuItem("Editar grupo")!.click());
     const adminDialog = document.querySelector("dialog")!;
     assert.ok(adminDialog.querySelector("input"));
     assert.ok(adminDialog.querySelector(".overflow-y-auto"), "the body scrolls under a title that stays put");
@@ -235,8 +239,8 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     await act(async () => button("Fechar")!.click());
 
     await act(async () => root.render(withIntl(groupScreen({ group: { ...group, role: "participant" }, onLeaveGroup }))));
-    assert.equal(button("Editar grupo"), null);
-    await act(async () => button("Sair do grupo")!.click());
+    assert.deepEqual(labels(), ["Membros", "Sair do grupo"]);
+    await act(async () => menuItem("Sair do grupo")!.click());
     const memberDialog = document.querySelector("dialog")!;
     assert.equal(memberDialog.querySelector("h2")?.textContent, "Sair do grupo?");
     assert.match(memberDialog.textContent ?? "", /Tudo seu neste grupo é apagado\./);

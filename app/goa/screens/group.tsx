@@ -3,7 +3,7 @@
 import { StateButton } from "../state-button";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { copyText } from "../clipboard";
 import { ConfirmDialog, DeleteButton, DeleteConfirm, Dialog, InlineConfirmation, ModalActions } from "../dialog";
@@ -13,7 +13,7 @@ import { TasteMap } from "../taste-map";
 import { useCatalogShelf } from "../libraries";
 import { NewChallengeButton } from "../welcome";
 import type { ChallengeSummary, GroupInviteResult, GroupSummary, Id, PendingGroupRequest } from "../types";
-import { AvatarMark, BackButton, Button, cx, FaceEmptyState, Field, InlineSubmit, inputClass, LinkPill, ListMoreButton, Select, SlidersIcon, StatusMessage } from "../ui";
+import { AvatarMark, BackButton, Button, cx, FaceEmptyState, Field, InlineSubmit, inputClass, LinkPill, Menu, Select, SlidersIcon, StatusMessage } from "../ui";
 
 
 /** A word of the line under the invite link that opens its select. */
@@ -29,7 +29,6 @@ const groupAvatarCountClass = cx(groupAvatarClass, "grid bg-[var(--wash-strong)]
 const personRowClass = "flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left";
 const personRowButtonClass = cx(personRowClass, "cursor-pointer transition hover:bg-[var(--hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]");
 const memberRoleClass = "flex-none rounded-full bg-[var(--wash)] px-2.5 py-1 text-[11px] text-[var(--muted)]";
-const PEOPLE_PREVIEW_SIZE = 3;
 
 type SelectedPerson = { kind: "member"; id: Id } | { kind: "invite"; request: PendingGroupRequest };
 type PersonAction = { label: string; confirmation?: { label: string; body: string }; danger?: boolean; run: () => Promise<void> };
@@ -45,28 +44,6 @@ function PersonRowIdentity({ name, detail }: { name: string; detail: string }) {
         <small className="text-[var(--muted)]">{detail}</small>
       </span>
     </span>
-  );
-}
-
-function PeopleList<Person extends { id: Id }>({ people, renderPerson, className }: {
-  people: Person[];
-  renderPerson: (person: Person) => ReactNode;
-  className?: string;
-}) {
-  const t = useTranslations("group");
-  const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? people : people.slice(0, PEOPLE_PREVIEW_SIZE);
-  const hiddenCount = people.length - visible.length;
-
-  return (
-    <ul className={cx("divide-y divide-[var(--line)]", className)}>
-      {visible.map((person) => <li key={person.id}>{renderPerson(person)}</li>)}
-      {hiddenCount > 0 ? (
-        <li>
-          <ListMoreButton onClick={() => setExpanded(true)}>{t("showMorePeople", { count: hiddenCount })}</ListMoreButton>
-        </li>
-      ) : null}
-    </ul>
   );
 }
 
@@ -123,6 +100,7 @@ export function GroupScreen({
   const f = useGoaFormat();
   const [showInvite, setShowInvite] = useState(false);
   const [showGroupEdit, setShowGroupEdit] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [groupName, setGroupName] = useState(group.name);
   const [groupDescription, setGroupDescription] = useState(group.description ?? "");
@@ -365,22 +343,13 @@ export function GroupScreen({
           ) : null}
         </div>
         <span className="min-w-0 flex-1 truncate text-xs text-[var(--muted)]">{t("peopleCount", { count: memberCount })} · {tr(group.role)}</span>
-        {canManageGroup || onLeaveGroup ? (
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            {canManageGroup ? (
-              <StateButton type="button" onClick={openGroupEdit} aria-label={t("editToggleClosed")} title={t("editToggleClosed")} aria-haspopup="dialog" className={cx(groupActionClass, "hover:text-[var(--ink)]")}>
-                <SlidersIcon className={groupActionIconClass} />
-              </StateButton>
-            ) : null}
-            {onLeaveGroup ? (
-              <StateButton type="button" onClick={() => setLeaving(true)} aria-label={t("leaveToggle")} title={t("leaveToggle")} aria-haspopup="dialog" className={cx(groupActionClass, "hover:text-[var(--danger)]")}>
-                <svg viewBox="0 0 16 16" className={groupActionIconClass} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M9.5 3H12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9.5M5.25 11.25 2 8l3.25-3.25M2 8h8.5" />
-                </svg>
-              </StateButton>
-            ) : null}
-          </div>
-        ) : null}
+        <Menu ariaLabel={t("groupMenu")} className={cx(groupActionClass, "hover:text-[var(--ink)] aria-expanded:bg-[var(--hover)] aria-expanded:text-[var(--ink)]")} items={[
+          ...(canManageGroup ? [{ label: t("editToggleClosed"), onSelect: openGroupEdit }] : []),
+          { label: t("membersTitle"), onSelect: () => setShowMembers(true) },
+          ...(onLeaveGroup ? [{ label: t("leaveToggle"), danger: true, onSelect: () => setLeaving(true) }] : []),
+        ]}>
+          <SlidersIcon className={groupActionIconClass} />
+        </Menu>
       </div>
 
       {leaving && onLeaveGroup ? (
@@ -396,6 +365,45 @@ export function GroupScreen({
             setLeaving(false);
           }}
         />
+      ) : null}
+
+      {/* The people, in a window of their own; picking one swaps it for that person's window, and closing that comes back here. */}
+      {showMembers && !(canManageGroup && person) ? (
+        <Dialog title={t("membersTitle")} onClose={() => setShowMembers(false)} busy={memberBusy}>
+          {group.members?.length ? (
+            <ul className="divide-y divide-[var(--line)]">
+              {group.members.map((member) => {
+                const content = (
+                  <>
+                    <PersonRowIdentity name={member.name} detail={`@${member.username}`} />
+                    <span className={memberRoleClass}>{tr(member.role)}</span>
+                  </>
+                );
+                return (
+                  <li key={member.id}>
+                    {canManageGroup
+                      ? <StateButton type="button" aria-haspopup="dialog" className={personRowButtonClass} onClick={() => selectPerson({ kind: "member", id: member.id })}>{content}</StateButton>
+                      : <div className={personRowClass}>{content}</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="text-sm leading-6 text-[var(--muted)]">{t("membersUnavailable")}</p>}
+          {canManageGroup && pendingRequests.length ? (
+            <div className="mt-6 border-t border-[var(--line)] pt-5">
+              <h3 className="text-sm font-semibold">{t("pendingInvitesTitle")}</h3>
+              <ul className="mt-2 divide-y divide-[var(--line)]">
+                {pendingRequests.map((request) => (
+                  <li key={request.id}>
+                    <StateButton type="button" aria-haspopup="dialog" className={personRowButtonClass} onClick={() => selectPerson({ kind: "invite", request })}>
+                      <PersonRowIdentity name={request.name} detail={t("pendingInviteMeta", { username: request.username, date: f.date(request.createdAt) })} />
+                    </StateButton>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Dialog>
       ) : null}
 
       {canManageGroup && person ? (
@@ -496,42 +504,6 @@ export function GroupScreen({
         <CatalogShelfView scope={catalogScope} canManage={canManage(group.role)} data={shelfData} onOpenCatalog={onOpenCatalog} />
 
         {memberCount > 1 ? <TasteMap groupId={group.id} youLabel={t("tasteYou")} /> : null}
-
-        <section>
-          <div className="mb-4 flex items-baseline gap-2.5">
-            <h2 className="text-lg font-semibold tracking-[-0.02em]">{t("peopleTitle")}</h2>
-            <span className="text-xs text-[var(--muted)]">{memberCount}</span>
-          </div>
-          {group.members?.length ? (
-            <PeopleList
-              people={group.members}
-              renderPerson={(member) => {
-                const content = (
-                  <>
-                    <PersonRowIdentity name={member.name} detail={`@${member.username}`} />
-                    <span className={memberRoleClass}>{tr(member.role)}</span>
-                  </>
-                );
-                return canManageGroup
-                  ? <StateButton type="button" aria-haspopup="dialog" className={personRowButtonClass} onClick={() => selectPerson({ kind: "member", id: member.id })}>{content}</StateButton>
-                  : <div className={personRowClass}>{content}</div>;
-              }}
-            />
-          ) : <p className="text-sm leading-6 text-[var(--muted)]">{t("membersUnavailable")}</p>}
-
-
-          {canManageGroup && pendingRequests.length ? (
-            <div className="mt-6 border-t border-[var(--line)] pt-5">
-              <h3 className="text-sm font-semibold">{t("pendingInvitesTitle")}</h3>
-              <PeopleList className="mt-2" people={pendingRequests} renderPerson={(request) => (
-                <StateButton type="button" aria-haspopup="dialog" className={personRowButtonClass} onClick={() => selectPerson({ kind: "invite", request })}>
-                  <PersonRowIdentity name={request.name} detail={t("pendingInviteMeta", { username: request.username, date: f.date(request.createdAt) })} />
-                </StateButton>
-              )} />
-            </div>
-          ) : null}
-
-        </section>
       </div>
     </main>
   );
