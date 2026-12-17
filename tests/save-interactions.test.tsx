@@ -120,41 +120,47 @@ test("the challenge switch activates, closes, and reopens using the saved state"
   } finally { await ui.cleanup(); }
 });
 
-test("expectation and optional rating share one Save; a guess can be saved before rating", async () => {
+/** Taps the item's row in the list: its answer opens in a sheet (a dialog on a wide screen). */
+async function openItem() {
+  const row = document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"][aria-label$=". Film"]');
+  assert.ok(row, "the item's row opens its sheet");
+  await act(async () => row.click());
+  assert.ok(document.querySelector("dialog"), "the answer opens in a dialog");
+}
+
+test("the list has no Today tab: forms wait in the item's sheet, which closes once saved", async () => {
   const ui = setup();
   try {
     const types: string[] = [];
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={[]} user={{ id: "me" } as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item, _values, _entry, _date, type) => { types.push(type!); }} />)));
+    assert.equal(document.querySelector('[role="slider"]'), null, "no form on the page itself");
+    assert.equal(document.querySelector('[aria-pressed="true"]'), null, "no row stays selected");
+    await openItem();
     assert.equal([...document.querySelectorAll("button")].filter((button) => /Salvar/.test(button.textContent ?? "")).length, 1);
-    assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true,"empty answers have no header edit control");
+    assert.equal(document.querySelector('button[aria-label="Editar resposta"]'), null, "the sheet is already editable");
     await rate("expectation", 4);
     assert.equal(ui.save().textContent?.trim(), "Salvar expectativa", "Save says what it saves");
     await act(async () => ui.save().click());
     assert.deepEqual(types, ["expectation"], "blank actual rating is neither required nor created");
+    assert.equal(document.querySelector("dialog"), null, "saving closes the sheet");
   } finally { await ui.cleanup(); }
 });
 
-test("editing a saved expectation shows Save and blocks unchanged answers", async () => {
+test("a saved answer reopens from its row, blocks an unchanged Save, and × drops edits", async () => {
   const ui = setup();
   try {
     const saved: Array<{type: string | undefined; values: Record<string, unknown>}> = [];
     const entries = [{id:"guess-entry",userId:"me",itemId:"film",entryTypeId:"expectation",values:{guess:3}}] as Entry[];
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={entries} user={{id:"me"} as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item,values,_entry,_date,type) => {saved.push({type,values});}} />)));
-    await act(async () => ui.button("Editar resposta").click());
-    assert.ok(document.querySelector("dialog"), "the settings icon opens the answer in a modal (a sheet on a phone)");
-    assert.equal([...document.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Cancelar").length,0);
+    await openItem();
     assert.equal(ui.save().disabled,true);
-    const save = ui.save();
-    assert.equal(document.querySelector('button [data-lock-state]') === null, true);
-    assert.equal(document.querySelector('#entry-type-expectation button[aria-label="Editar resposta"]') === null, true);
     await rate("expectation", 4);
-    assert.equal(save.disabled,false);
-    assert.equal(save.textContent?.trim(),"Salvar alterações","a saved guess is changed, not created");
-    // The modal's × closes it without saving.
+    assert.equal(ui.save().disabled,false);
+    assert.equal(ui.save().textContent?.trim(),"Salvar alterações","a saved guess is changed, not created");
     await act(async () => ui.button("Fechar").click());
-    assert.equal(ui.hasSave(),false,"Save is hidden outside edit mode");
-    await act(async () => ui.button("Editar resposta").click());
-    assert.equal(ui.save().disabled,true,"canceling restores saved answers");
+    assert.equal(ui.hasSave(),false,"the sheet closed without saving");
+    await openItem();
+    assert.equal(ui.save().disabled,true,"closing restores saved answers");
     await rate("expectation", 4);
     await act(async () => ui.save().click());
     assert.deepEqual(saved,[{type:"expectation",values:{guess:4}}]);
@@ -173,10 +179,11 @@ for (const required of [true, false]) {
         types.push(type!);
         if (type === "expectation") await pending;
       }} />)));
+      await openItem();
       await rate("expectation", 4);
       await rate("rating", 3);
       assert.equal(ui.save().textContent?.trim(), "Salvar tudo", "two changed answers save together");
-      await act(async () => ui.save().click());
+      await act(async () => { ui.save().click(); });
       assert.deepEqual(types, ["expectation", "rating"], "rating saves independently while expectation is pending");
       await act(async () => finish());
       assert.deepEqual(types, ["expectation", "rating"]);
@@ -188,6 +195,7 @@ test("rating can be saved first without filling expectation", async () => {
   const ui=setup(); const saved:string[]=[];
   try {
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={[]} user={{id:"me"} as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item,_values,_entry,_date,type) => {saved.push(type!);}} />)));
+    await openItem();
     assert.equal(ui.save().disabled,true);
     await rate("rating", 3);
     assert.equal(ui.save().textContent?.trim(),"Salvar nota");
@@ -196,21 +204,19 @@ test("rating can be saved first without filling expectation", async () => {
   } finally {await ui.cleanup();}
 });
 
-test("a saved answer gains an edit control and clearing it removes the control while Save stays visible", async () => {
+test("clearing a saved answer and saving removes it; the sheet then opens empty", async () => {
   const ui=setup(); let deletes=0;
   const value={...cinema,entryTypes:[cinema.entryTypes[0]]};
   const entry={id:"guess-entry",userId:"me",itemId:"film",entryTypeId:"expectation",values:{guess:3}} as Entry;
   try {
     await act(async()=>ui.root.render(withIntl(<ParticipantChallengeScreen challenge={value} entries={[entry]} user={{id:"me"} as never} tab="today" onTab={()=>undefined} onBack={()=>undefined} onSaveEntry={async()=>undefined} onDeleteEntry={async()=>{deletes++;}} />)));
     assert.equal(ui.hasSave(),false);
-    await act(async()=>ui.button("Editar resposta").click());
+    await openItem();
+    assert.ok(ui.button("Remover resposta"), "a saved answer can be removed from its sheet");
     const slider=document.querySelector<HTMLElement>('#entry-type-expectation [role="slider"]')!;
     await act(async()=>{slider.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Backspace",bubbles:true}));});
     await act(async()=>ui.save().click());
     assert.equal(deletes,1);
-    assert.equal(document.querySelector('button[aria-label="Editar resposta"]') === null, true);
-    assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true);
-    assert.equal(ui.save().disabled,true);
-    assert.equal(document.querySelector('#entry-type-expectation [role="slider"]')!.getAttribute("aria-disabled"),null,"the empty form is ready to answer again");
+    assert.equal(document.querySelector("dialog"), null, "the sheet closes");
   } finally {await ui.cleanup();}
 });

@@ -680,7 +680,7 @@ test("expectativa vem antes da avaliação no formulário do item, independente 
   assert.deepEqual(itemEntryTypes(noExpectation).map((type) => type.id), ["progress", "done"], "sem expectativa, a ordem de criação vale");
 });
 
-test("Hoje: duas seções obrigatórias empilhadas (Expectativa+Avaliação) dividem um único botão de salvar", () => {
+test("lista: cada item traz suas propriedades sob o nome, e os formulários esperam na folha do item", () => {
   const challenge = {
     id: "t2",
     title: "Cine Curadoria",
@@ -717,14 +717,13 @@ test("Hoje: duas seções obrigatórias empilhadas (Expectativa+Avaliação) div
   };
   const html = renderWithIntl(createElement(ParticipantChallengeScreen, props));
 
-  assert.match(html, /<h2[^>]*>Parasita<\/h2>/);
-  assert.match(html, /2019 · Drama · 2h12 · Bong Joon-ho · 0 · Não/);
-  assert.equal(html.match(/2019 · Drama/g)?.length, 1, "item properties appear beside the rating form, not in the picker");
-  assert.ok(html.indexOf("2019 · Drama") > html.indexOf(">Parasita</h2>"));
-  assert.ok(html.indexOf("Bong Joon-ho") < html.indexOf("Salvar"));
-  assert.match(html, /Salvar/, "um único botão salva as duas seções obrigatórias de uma vez");
-  assert.doesNotMatch(html, /border-l/, "expectation and rating fields have no decorative left border");
-  assert.doesNotMatch(html, /Salvar registro/, "cada seção não carrega mais o próprio botão de salvar");
+  assert.match(html, /2019 · Drama · 2h12 · Bong Joon-ho · 0 · Não/, "as propriedades do item vêm sob o nome, na lista");
+  assert.match(html, /2024 · Comédia/);
+  assert.ok(html.indexOf("2019 · Drama") > html.indexOf(">Parasita<"), "a linha de propriedades fica abaixo do nome");
+  assert.match(html, /aria-haspopup="dialog"[^>]*aria-label="1\. Parasita"/, "a linha abre a folha do item");
+  assert.doesNotMatch(html, /aria-pressed="true"/, "nenhum item fica selecionado");
+  assert.doesNotMatch(html, /role="slider"|Salvar/, "não há formulário na página: ele abre na folha");
+  assert.doesNotMatch(html, />Hoje</, "não há mais aba Hoje");
 
   const draft = renderWithIntl(createElement(ParticipantChallengeScreen, { ...props, challenge: { ...challenge, status: "draft" } }));
   assert.match(draft, /Parasita/);

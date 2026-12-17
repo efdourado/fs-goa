@@ -25,6 +25,8 @@ import { ChallengeCoverRules, visibleRuleSections } from "../rules";
 import { instantToDateKey } from "../schedule";
 import { AdaptiveSheet } from "../bottom-sheet";
 import { CommentEditor } from "../comment-editor";
+import { GroupAnswers } from "../group-answers";
+import { PropertyLine, startPropertyScroll, stopPropertyScroll, useCatalogPropertyText } from "../catalog-views";
 import { ConfirmDialog, ModalActions } from "../dialog";
 import type {
   CatalogAttributeValue,
@@ -45,7 +47,6 @@ import type {
 } from "../types";
 import { AddItemsDialog } from "../cine-items";
 import type { CatalogScope } from "../libraries";
-import { ItemEditorDialog } from "./admin";
 import {
   ArrowRightIcon,
   AvatarMark,
@@ -70,7 +71,6 @@ import {
   canManage,
   shiftDateKey,
   dateKeyInSaoPaulo,
-  displayAnswer,
   entryRatingReader,
   findMissingRequiredField,
   formatRuntime,
@@ -781,6 +781,7 @@ function ItemEntryPanel({
   onSaveEntry,
   onDeleteEntry,
   skipTypeId,
+  onDone,
 }: {
   challenge: ChallengeDetail;
   item: ChallengeItem;
@@ -803,10 +804,11 @@ function ItemEntryPanel({
   onDeleteEntry?: (entryId: Id) => Promise<void>;
   // A type the check-in log above already edits (a book's daily pages) — left out here.
   skipTypeId?: Id | null;
+  /** Called once a save or a removal went through: the item's sheet closes. */
+  onDone?: () => void;
 }) {
   const t = useTranslations("participant");
   const tc = useTranslations("common");
-  const f = useGoaFormat();
   const tv = useTranslations("visibility");
   const tEntry = useTranslations("entryForm");
   // Individual answers first, each person's own; the group's shared ones follow.
@@ -831,7 +833,6 @@ function ItemEntryPanel({
     savedTypesRef.current = next;
     setSavedTypes(next);
   }
-  const [editingAll, setEditingAll] = useState(() => savedTypes.size === 0);
   const [unreadyTypes, setUnreadyTypes] = useState<Set<Id>>(new Set());
   const markReady = (id: Id, ready: boolean) => setUnreadyTypes((current) => {
     if (current.has(id) === !ready) return current;
@@ -855,8 +856,6 @@ function ItemEntryPanel({
   const savedEntries = types.flatMap((type) => { const entry = entryForType(type); return entry ? [entry] : []; });
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [removingAll, setRemovingAll] = useState(false);
-  // Saved answers reopen in a dialog (the lock); the page keeps showing them, locked, underneath.
-  const [modalOpen, setModalOpen] = useState(false);
   async function removeAll() {
     if (!onDeleteEntry) return;
     setRemovingAll(true);
@@ -864,19 +863,15 @@ function ItemEntryPanel({
       for (const entry of savedEntries) await onDeleteEntry(entry.id);
       for (const type of types) markSaved(type, {});
       setConfirmingRemove(false);
-      setModalOpen(false);
+      onDone?.();
     } finally {setRemovingAll(false);}
   }
   async function saveAll() {
     setSavingAll(true);
     try {
       const results = await Promise.all([...dirtyTypeIds].map((id) => formRefs.current.get(id)?.submitIfEditing()));
-      if (results.every((result) => result?.ok)) { setEditingAll(savedTypesRef.current.size === 0); setModalOpen(false); }
+      if (results.every((result) => result?.ok)) onDone?.();
     } finally {setSavingAll(false);}
-  }
-  function cancelAll() {
-    formRefs.current.forEach((form) => form?.reset());
-    setDirtyTypeIds(new Set()); setEditingAll(false); setModalOpen(false);
   }
   const attachForm = (id: Id) => (handle: DynamicEntryFormHandle | null) => { formRefs.current.set(id, handle); };
   const saveType = (type: EntryTypeView, perDay: boolean) => async (values: Record<Id, unknown>, saved?: Entry) => {
@@ -887,8 +882,8 @@ function ItemEntryPanel({
     markSaved(type, values);
   };
   const deleteType = (type: EntryTypeView, entry: Entry) => async () => { await onDeleteEntry!(entry.id); markSaved(type, {}); };
-  // The stacked forms: live or locked; `withHandles` is the set Save reaches (the page's, or the dialog's while it is open).
-  const renderForms = (live: boolean, withHandles: boolean) => types.map((type) => {
+  // The stacked forms, live wherever the person may answer; the one Save below reaches each of them.
+  const forms = types.map((type) => {
         const perDay = type.cardinality === "once_per_item_day";
         const entry = entryForType(type);
         // Spell out who will see this answer before the first submit (V1 §8) — except
@@ -899,15 +894,15 @@ function ItemEntryPanel({
           ? <p className="mb-3 rounded-lg bg-[var(--wash)] px-3 py-2 text-xs text-[var(--muted)]">{tv(`note.${type.visibilityPolicy}`)}</p>
           : undefined;
         return (
-          <div key={type.id || "registro"} id={type.id && withHandles ? `entry-type-${type.id}` : undefined}>
+          <div key={type.id || "registro"} id={type.id ? `entry-type-${type.id}` : undefined}>
             <DynamicEntryForm
-              key={`${type.id}-${item.id}-${perDay ? occurredOn || today : "fixed"}-${entry?.id ?? "new"}${withHandles ? "" : `-saved-${entry?.updatedAt ?? ""}`}`}
-              ref={withHandles ? attachForm(type.id) : undefined}
+              key={`${type.id}-${item.id}-${perDay ? occurredOn || today : "fixed"}-${entry?.id ?? "new"}`}
+              ref={attachForm(type.id)}
               hideOwnSaveButton
               hideEditButton
-              editingOverride={live}
-              onDirtyChange={withHandles ? (dirty) => markDirty(type.id, dirty) : undefined}
-              onReadyChange={withHandles ? (ready) => markReady(type.id, ready) : undefined}
+              editingOverride={canEdit}
+              onDirtyChange={(dirty) => markDirty(type.id, dirty)}
+              onReadyChange={(ready) => markReady(type.id, ready)}
               note={note}
               purpose={type.purpose}
               fields={type.fields}
@@ -923,39 +918,34 @@ function ItemEntryPanel({
         );
       });
 
+  const saveDisabled = savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id));
+  const confirmRemove = confirmingRemove ? <ConfirmDialog danger title={tEntry("removeItemTitle", { title: item.title })} body={tEntry("removeEntryBody")} confirmLabel={tEntry("removeLog")} busyLabel={t("deletingEntry")} onConfirm={removeAll} onClose={() => setConfirmingRemove(false)} /> : null;
+  const sharedSections = sharedTypes.map((type) => (
+    <SharedAnswerSection
+      key={type.id}
+      challenge={challenge}
+      item={item}
+      type={type}
+      entries={entries}
+      timeZone={timeZone}
+      unavailableMessage={unavailableMessage}
+      onSaveEntry={onSaveEntry}
+      onDeleteEntry={onDeleteEntry}
+      onReload={onReload}
+    />
+  ));
+
   return (
     <div className="space-y-6">
-      {types.length ? <div className="flex items-center justify-between gap-2"><h3 className={sectionLabelClass}>{types.some((type) => type.cardinality === "once_per_item_day" || type.cardinality === "once_per_day") ? (!occurredOn || occurredOn === today ? t("yourResponseToday") : occurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(occurredOn,{day:"numeric",month:"long"})})) : t("yourResponseTitle")}</h3><span className="ml-auto flex items-center gap-0.5">{canEdit && savedTypes.size > 0 ? <StateButton type="button" disabled={savingAll} aria-label={tEntry("editAnswer")} aria-haspopup="dialog" onClick={() => { setEditingAll(true); setModalOpen(true); }} title={tEntry("editAnswer")} className="rounded-full p-1.5 text-[var(--muted)]"><SlidersIcon className="size-4" /></StateButton> : null}</span></div> : null}
-      <div className={fieldRowsClass}>{modalOpen ? renderForms(false, false) : renderForms(editingAll, true)}</div>
-      {types.length && canEdit && editingAll && !modalOpen ? <div className="flex gap-2 [&>*]:flex-1">
-        <Button disabled={!editingAll || savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id))} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
-      </div> : null}
-      {modalOpen ? (
-        <AdaptiveSheet title={item.title} onClose={cancelAll} busy={savingAll || removingAll}>
-          <div className="space-y-6">
-            <div className={fieldRowsClass}>{renderForms(true, true)}</div>
-            <ModalActions className="border-t border-[var(--line)] pt-4">
-              {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
-              <Button disabled={savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id))} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
-            </ModalActions>
-          </div>
-        </AdaptiveSheet>
+      <div className={fieldRowsClass}>{forms}</div>
+      {types.length && canEdit ? (
+        <ModalActions className="border-t border-[var(--line)] pt-4">
+          {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
+          <Button disabled={saveDisabled} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
+        </ModalActions>
       ) : null}
-      {confirmingRemove ? <ConfirmDialog danger title={tEntry("removeItemTitle", { title: item.title })} body={tEntry("removeEntryBody")} confirmLabel={tEntry("removeLog")} busyLabel={t("deletingEntry")} onConfirm={removeAll} onClose={() => setConfirmingRemove(false)} /> : null}
-      {sharedTypes.map((type) => (
-        <SharedAnswerSection
-          key={type.id}
-          challenge={challenge}
-          item={item}
-          type={type}
-          entries={entries}
-          timeZone={timeZone}
-          unavailableMessage={unavailableMessage}
-          onSaveEntry={onSaveEntry}
-          onDeleteEntry={onDeleteEntry}
-          onReload={onReload}
-        />
-      ))}
+      {confirmRemove}
+      {sharedSections}
     </div>
   );
 }
@@ -965,16 +955,6 @@ function CheckGlyph() {
     <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
       <path d="M3.5 8.5 6.5 11.5 12.5 4.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-  );
-}
-
-/** A rating on a 0–5 scale as a small filled meter, the number beside it. */
-function RatingBar({ value }: { value: number }) {
-  const nf = useFormatter();
-  return (
-    <div className="flex w-6 items-center justify-end gap-2">
-      <span className="flex-none text-sm font-medium tabular-nums text-[var(--ink)]">{nf.number(value, { maximumFractionDigits: 1 })}</span>
-    </div>
   );
 }
 
@@ -1001,6 +981,8 @@ interface PickerOption {
   meta?: string;
   /** The rating this participant gave the item, shown at the end of the row. */
   rating?: number | null;
+  /** Its library properties (year, genre, runtime…), on one line under the name. */
+  facts?: readonly string[];
 }
 
 function EntryPicker({
@@ -1010,7 +992,7 @@ function EntryPicker({
   selectedId,
   onSelect,
   onAdd,
-  onEdit,
+  opensSheet = false,
   groups,
 }: {
   title: string;
@@ -1022,12 +1004,11 @@ function EntryPicker({
   onSelect: (id: Id) => void;
   /** A quiet "+ Add" beside the heading — there when you need it, never in the way. */
   onAdd?: () => void;
-  /** The settings sliders on the picked row, to fix its details. */
-  onEdit?: (id: Id) => void;
+  /** A row opens the item's own sheet (its answer), rather than picking what the page below shows. */
+  opensSheet?: boolean;
 }) {
   const nf = useFormatter();
   const tCine = useTranslations("cineItems");
-  const tAdmin = useTranslations("adminChallenge");
   const t = useTranslations("participant");
   // A long list gets a search: the loupe beside the heading opens it, Escape or emptying it closes it.
   const [searching, setSearching] = useState(false);
@@ -1061,8 +1042,6 @@ function EntryPicker({
       setShownAt(options.length);
     }
   }
-  // A phone's other gesture: swipe an item right to left to fix its details.
-  const swipe = useRef<{ x: number; y: number } | null>(null);
   // From ten items on, every number has the same width: 01, 02 … 10, 11.
   const digits = options.length >= 10 ? String(options.length).length : 1;
   // Opening on the item already chosen, not on the top of the list: scroll the box (never the page) to it.
@@ -1100,21 +1079,18 @@ function EntryPicker({
         key={option.id}
         ref={active ? selectedRow : undefined}
         className="flex items-center gap-1.5"
-        onTouchStart={onEdit ? (event) => { const touch = event.touches[0]; swipe.current = touch ? { x: touch.clientX, y: touch.clientY } : null; } : undefined}
-        onTouchEnd={onEdit ? (event) => {
-          const start = swipe.current;
-          const touch = event.changedTouches[0];
-          swipe.current = null;
-          // Clearly sideways, right to left: a list scrolled up and down never counts.
-          if (start && touch && start.x - touch.clientX > 70 && Math.abs(touch.clientY - start.y) < 30) onEdit(option.id);
-        } : undefined}
       >
         <StateButton
           type="button"
           disabled={option.soon}
-          aria-pressed={active}
+          aria-pressed={opensSheet ? undefined : active}
+          aria-haspopup={opensSheet ? "dialog" : undefined}
           aria-label={`${index + 1}. ${option.label}${option.statusLabel ? ` (${option.statusLabel})` : ""}`}
           onClick={() => onSelect(option.id)}
+          onMouseEnter={(event) => startPropertyScroll(event.currentTarget)}
+          onMouseLeave={(event) => stopPropertyScroll(event.currentTarget)}
+          onFocus={(event) => startPropertyScroll(event.currentTarget)}
+          onBlur={(event) => stopPropertyScroll(event.currentTarget)}
           className={cx(
             "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-45",
             active
@@ -1136,6 +1112,7 @@ function EntryPicker({
           </span>
           <span className="min-w-0 flex-1">
             <span className={cx("block truncate text-sm", active ? "font-medium text-[var(--main-strong)]" : "font-light")}>{option.label}</span>
+            {option.facts?.length ? <PropertyLine values={option.facts} focusable={false} swipe className="mt-0.5" /> : null}
             {option.statusLabel ? (
               <span className={cx("block truncate text-[11px] sm:hidden", option.done ? "text-[var(--ok)]" : "text-[var(--muted)]")}>{option.statusLabel}</span>
             ) : null}
@@ -1147,11 +1124,6 @@ function EntryPicker({
             <span className="flex-none text-sm font-medium tabular-nums text-[var(--ink)]">{nf.number(rating, { maximumFractionDigits: 1 })}</span>
           ) : null}
         </StateButton>
-        {onEdit && active ? (
-          <StateButton type="button" onClick={() => onEdit(option.id)} aria-label={tAdmin("editItem")} title={tAdmin("editItem")} className="grid h-10 w-10 flex-none cursor-pointer place-items-center rounded-full text-[var(--muted)] transition hover:bg-[var(--wash)] hover:text-[var(--ink)]">
-            <SlidersIcon className="h-[18px] w-[18px]" />
-          </StateButton>
-        ) : null}
       </li>
     );
   };
@@ -1320,42 +1292,6 @@ function StageCard({ stage, items }: { stage: ChallengeItem; items: ChallengeIte
 }
 
 
-/** The group's shared answers for one item, read-only, with who last changed each — shown on the Grupo tab. */
-function SharedAnswersSummary({ types, entries, itemId }: { types: EntryTypeView[]; entries: Entry[]; itemId: Id }) {
-  const tSa = useTranslations("sharedAnswers");
-  const tc = useTranslations("common");
-  const f = useGoaFormat();
-  const words = { yes: tc("yes"), no: tc("no") };
-  return (
-    <div className="mb-5 space-y-3 border-b border-[var(--line)] pb-5">
-      {types.map((type) => {
-        const shared = entries.find((entry) => entry.entryTypeId === type.id && itemIdForEntry(entry) === itemId && entry.answerScope === "shared");
-        const values = shared ? valuesAsRecord(shared.values) : {};
-        const shown = type.fields.filter((field) => field.id && displayAnswer(field, values[field.id], words));
-        return (
-          <div key={type.id} className="rounded-xl border border-[var(--main-line)] bg-[var(--main-soft)]/25 px-4 py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--main-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--main-strong)]"><SharedGlyph />{tSa("badge")}</span>
-              <strong className="text-sm font-medium">{type.name}</strong>
-            </div>
-            {shared ? (
-              <dl className="mt-2 space-y-1">
-                {shown.map((field) => (
-                  <div key={field.id} className="flex flex-wrap items-baseline gap-x-2">
-                    <dt className="text-xs text-[var(--muted)]">{field.label}</dt>
-                    <dd className="text-base font-light">{displayAnswer(field, values[field.id as Id], words)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : <p className="mt-2 text-sm text-[var(--muted)]">{tSa("notFilled")}</p>}
-            {shared?.lastEditedByName ? <p className="mt-2 text-[11px] text-[var(--muted)]">{tSa("lastEdited", { name: shared.lastEditedByName, when: f.dateTime(shared.updatedAt) })}</p> : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Full item context belongs beside the response form, while the picker stays compact. */
 function SelectedItemProperties({ item, library }: { item: ChallengeItem; library: ChallengeLibraryRef | null }) {
   const tc = useTranslations("common");
@@ -1437,16 +1373,11 @@ export function ParticipantChallengeScreen({
   previewActions?: ReactNode;
   /** Actions aligned to the far side of a template preview's card. */
   previewEndActions?: ReactNode;
-  /**
-   * For whoever manages the challenge: add items and edit an item's details right from Today — the same
-   * dialogs as Manage › Items.
-   */
+  /** For whoever manages the challenge: add items right from the list, the same dialog as Manage › Items. */
   itemTools?: {
     members: Member[];
     scope: CatalogScope;
     onAdd: (items: ChallengeItemInput[]) => Promise<void>;
-    onUpdate: (itemId: Id, payload: Record<string, unknown>) => Promise<void>;
-    onRemove: (itemId: Id) => Promise<void>;
   };
 }) {
   const t = useTranslations("participant");
@@ -1464,7 +1395,8 @@ export function ParticipantChallengeScreen({
   // The PDF log, over the challenge.
   const [exporting, setExporting] = useState(false);
   const closeExport = useCallback(() => setExporting(false), []);
-  const [editingItem, setEditingItem] = useState<ChallengeItem | null>(null);
+  // The picked item's answer, in its own sheet over the list.
+  const [itemSheetOpen, setItemSheetOpen] = useState(false);
   // A shared answer has no author (`userId` is null), so it rides along with every person's own.
   const ownEntries = entries.filter((entry) => !entry.userId || entry.userId === user?.id);
   const sharedTypes = challenge.entryTypes.filter((type) => type.answerScope === "shared");
@@ -1503,22 +1435,6 @@ export function ParticipantChallengeScreen({
     }
     return map;
   }, [ownEntries, readRating]);
-  // Everyone else's rating for each item — shown alongside the entry form so a
-  // person can weigh their own take against the group's while filling it in,
-  // not just after the round closes.
-  const groupRatingsByItem = useMemo(() => {
-    const map = new Map<Id, Array<{ id: Id; name: string; value: number }>>();
-    for (const entry of entries) {
-      if (entry.userId && entry.userId === user?.id) continue;
-      const itemId = itemIdForEntry(entry);
-      const value = itemId ? readRating(entry) : null;
-      if (!itemId || value === null) continue;
-      const list = map.get(itemId) ?? [];
-      list.push({ id: entry.userId ?? entry.id, name: entry.participantName ?? "—", value });
-      map.set(itemId, list);
-    }
-    return map;
-  }, [entries, user?.id, readRating]);
   const sortedItems = useMemo(() => [...challenge.items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)), [challenge.items]);
   // Stages fold into the list on Today: each stage's name (and period) heads its items, so no item is listed twice.
   // Items no stage holds come last under "No stage". A hidden schedule (showSchedule off) keeps the plain list.
@@ -1544,6 +1460,14 @@ export function ParticipantChallengeScreen({
     const byId = new Map(sortedItems.map((item) => [item.id, item]));
     return stageGroups.flatMap((group) => group.ids.map((id) => byId.get(id)!));
   }, [stageGroups, sortedItems]);
+  // An item's library properties, as the catalogue lists them, minus the ones its library hides.
+  const { properties: libraryProperties } = useLibraryProperties((challenge.libraries ?? [])[0] ?? null);
+  const propertyText = useCatalogPropertyText();
+  const hiddenProperties = useMemo(
+    () => (libraryProperties ?? []).filter((property) => property.hidden).map((property) => property.storage === "attribute" ? property.attributeKey ?? property.key : property.key),
+    [libraryProperties],
+  );
+  const factsOf = (item: ChallengeItem) => item.catalogItem ? propertyText(item.catalogItem, hiddenProperties) : [];
   // A workout-style challenge: one check-in that holds a record for each of several items. It replaces the
   // per-item picker and form on Today, and its progress is "check-ins logged", not "items done".
   const sessionSpec = useMemo(() => sessionSpecOf(challenge), [challenge]);
@@ -1619,8 +1543,6 @@ export function ParticipantChallengeScreen({
   const itemForms = itemEntryTypes(challenge);
   const useItemPanel = itemForms.length > 0 && !undatedDaily && Boolean(selectedItem);
   const perDayItem = itemForms.some((type) => type.cardinality === "once_per_item_day");
-  // Whether this challenge has any rating-purpose form at all.
-  const hasRatingType = itemForms.some((type) => type.purpose === "rating" && type.answerScope !== "shared");
   // A daily / per-day round needs a concrete date, so it gets a prominent picker.
   // A plain round instead offers the date among the entry form's optional fields.
   const dateRequired = undatedDaily || (useItemPanel && perDayItem);
@@ -1703,10 +1625,6 @@ export function ParticipantChallengeScreen({
           entry.userId === participantUserId
           && itemIdForEntry(entry) === itemId
           && (!challenge.completionEntryTypeId || entry.entryTypeId === challenge.completionEntryTypeId));
-  const ratingForParticipant = (participantUserId: Id | undefined, itemId: Id): number | null => {
-    if (participantUserId && participantUserId === user?.id) return ratingByItem.get(itemId) ?? null;
-    return groupRatingsByItem.get(itemId)?.find((rating) => rating.id === participantUserId)?.value ?? null;
-  };
   const completedCountForParticipant = (participantUserId: Id | undefined): number =>
     sortedItems.filter((item) => doneForParticipant(participantUserId, item.id)).length;
   // An entry with no explicit date (a retrospective/undated form) still has a
@@ -1725,22 +1643,28 @@ export function ParticipantChallengeScreen({
   };
 
   // A template preview has nothing to log — only the Results showcase.
-  const activeTab: ParticipantTab = preview ? "results" : tab;
-  // A closed challenge still opens Today, read only, its greens turned to greys.
-  const closedToday = activeTab === "today" && challenge.status === "closed";
+  // An item list is the page itself: a row opens its answer in a sheet, so there is no Today tab to fill it in.
+  // A habit's daily check-in and a workout's sessions, with no list to tap, keep Today.
+  const listMode = !preview && !sessionSpec && !undatedDaily && (sessionMode || sortedItems.length > 0 || canAddItems);
+  const activeTab: ParticipantTab = preview ? "results" : listMode && tab === "today" ? (hasGroup ? "grupo" : "results") : tab;
+  // A closed challenge still opens Today (or the list and its sheets), read only, its greens turned to greys.
+  const closedToday = (activeTab === "today" || listMode) && challenge.status === "closed";
   const tabs: Array<{ id: ParticipantTab }> = preview
     ? [{ id: "results" }]
-    : hasGroup
-      ? [{ id: "today" }, { id: "grupo" }, { id: "results" }]
-      : [{ id: "today" }, { id: "results" }];
+    : listMode
+      ? hasGroup ? [{ id: "grupo" }, { id: "results" }] : [{ id: "results" }]
+      : hasGroup
+        ? [{ id: "today" }, { id: "grupo" }, { id: "results" }]
+        : [{ id: "today" }, { id: "results" }];
 
   // The picker on Today drives which checkpoint the form is filling; each row
   // ends with the rating this participant gave it.
   const checkpointPicker = sessionSpec ? null : sessionMode && sortedSessions.length > 1 ? (
     <EntryPicker
       title={t("sessionsTitle")}
-      selectedId={selectedSession?.id ?? null}
-      onSelect={(id) => setSelectedSessionId(id)}
+      selectedId={listMode ? null : selectedSession?.id ?? null}
+      onSelect={(id) => { setSelectedSessionId(id); setItemSheetOpen(listMode); }}
+      opensSheet={listMode}
       options={sortedSessions.map((session) => {
         const boundItem = sortedItems.find((item) => item.checkpointId === session.id);
         const soon = session.status === "scheduled";
@@ -1750,15 +1674,16 @@ export function ParticipantChallengeScreen({
           label, soon, statusLabel: soon ? t("checkpointSoonLabel") : undefined, rating: boundItem ? ratingByItem.get(boundItem.id) ?? null : null };
       })}
     />
-  ) : sortedItems.length > 1 || canAddItems ? (
+  ) : listMode || sortedItems.length > 1 ? (
     <EntryPicker
       onAdd={canAddItems ? () => setAddingItems(true) : undefined}
-      onEdit={itemTools && !preview ? (id) => setEditingItem(sortedItems.find((item) => item.id === id) ?? null) : undefined}
+      opensSheet={listMode}
       title={t("checkpointsTitle")}
       groups={stageGroups}
       tally={t("checkpointTally", { done: doneCount, pending: Math.max(0, sortedItems.length - doneCount) })}
-      selectedId={selectedItem?.id ?? null}
-      onSelect={(id) => setSelectedItemId(id)}
+      // A row opens its sheet; none stays lit behind it.
+      selectedId={listMode ? null : selectedItem?.id ?? null}
+      onSelect={(id) => { setSelectedItemId(id); setItemSheetOpen(listMode); }}
       options={pickerItems.map((item) => {
         const done = doneByItem.has(item.id);
         const soon = item.status === "scheduled" && !entriesByItem.has(item.id);
@@ -1770,11 +1695,91 @@ export function ParticipantChallengeScreen({
         const progress = !pages || !bookCount ? null
           : done || (read ?? 0) >= pages ? t("bookDone")
             : read === undefined ? null : t(item.catalogItem?.kind === "book" ? "bookProgress" : "countProgress", { page: read, total: pages, left: pages - read });
-        return { id: item.id, label, done, soon, statusLabel: done ? "" : soon ? t("checkpointSoonLabel") : undefined, meta: progress ?? undefined, rating: ratingByItem.get(item.id) ?? null };
+        return { id: item.id, label, done, soon, statusLabel: done ? "" : soon ? t("checkpointSoonLabel") : undefined, meta: progress ?? undefined, rating: ratingByItem.get(item.id) ?? null, facts: factsOf(item) };
       })}
     />
   ) : null;
 
+
+  // The picked item's answer: the card on Today, or the body of the item's sheet (whose title already names it).
+  const answerCard = (sheet: boolean) => (
+    <div>
+      <section className={sheet ? "min-w-0" : cx(cardClass, "min-w-0 p-5 sm:p-7")}>
+        {/* A habit's log names the day itself, so its card needs no "Check-in for …" title on top. */}
+        {showLog && !selectedItem ? null : sheet ? (
+          // The sheet's title names the item; its details and deadline lead the body, when it has any.
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3 empty:hidden">
+            {selectedItem ? <SelectedItemProperties item={selectedItem} library={(challenge.libraries ?? []).find((library) => library.kind === selectedItem.catalogItem?.kind) ?? null} /> : null}
+            {selectedItem?.dueAt ? <span className={cx("flex-none rounded-full px-3 py-2 text-xs font-medium", selectedItem.status === "past_due" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--wash)] text-[var(--muted)]")}>{t("dueBy", { date: f.itemDeadline(selectedItem, timeZone) ?? "" })}</span> : null}
+          </div>
+        ) : <div className="mb-5 flex flex-col gap-3 border-b border-[var(--line)] pb-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className={cx("font-light tracking-[-0.04em]", selectedItem ? "text-xl sm:text-[22px]" : "text-2xl")}>
+              {selectedItem
+                ? selectedItem.title
+                : (undatedDaily ? t("checkInOf", { date: f.date(effectiveOccurredOn, longDate) }) : t("newEntry"))}
+            </h2>
+            {selectedItem ? <SelectedItemProperties item={selectedItem} library={(challenge.libraries ?? []).find((library) => library.kind === selectedItem.catalogItem?.kind) ?? null} /> : null}
+          </div>
+          {selectedItem?.dueAt
+            ? <span className={cx("flex-none rounded-full px-3 py-2 text-xs font-medium", selectedItem.status === "past_due" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--wash)] text-[var(--muted)]")}>
+                {t("dueBy", { date: f.itemDeadline(selectedItem, timeZone) ?? "" })}
+              </span>
+            : null
+          }
+        </div>}
+        {showLog ? (
+          <CheckinLog
+            hideDayHeading
+            from={logBounds.from}
+            to={logBounds.to}
+            today={today}
+            deadline={logDeadline}
+            records={logRecords}
+            selectedDay={countHidesDates ? lastLoggableDay : effectiveOccurredOn}
+            onSelectDay={setOccurredOn}
+            counter={logCounter}
+            compact={countHidesDates}
+            canEdit={!unavailableMessage && Boolean(onSaveEntry)}
+            unavailableMessage={unavailableMessage}
+            openEnded={!challenge.startsOn && !challenge.endsOn && !logOpensOn && !logDueOn}
+          >
+            {logItem ? (
+              <ItemEntryPanel key={`${logItem.id}-no-session`} challenge={challenge} item={logItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} />
+            ) : (
+              <DynamicEntryForm key={`daily-${effectiveOccurredOn}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={effectiveOccurredOn === today ? t("yourResponseToday") : effectiveOccurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(effectiveOccurredOn,{day:"numeric",month:"long"})})} fields={challenge.fields} item={null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(null, values, entry, effectiveOccurredOn)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
+            )}
+          </CheckinLog>
+        ) : null}
+        {/* The rest of the book's forms (Terminei, a rating) follow the log's own editor. */}
+        {showLog && logItem && logCounter && itemForms.some((type) => type.id !== logDayType?.id) ? (
+          <div className="mt-8 border-t border-[var(--line)] pt-6">
+            <ItemEntryPanel key={`${logItem.id}-rest`} challenge={challenge} item={logItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} skipTypeId={logDayType?.id} />
+          </div>
+        ) : null}
+        {showLog ? null : <>
+        {/* When more than one form is stacked (ItemEntryPanel), "Sua
+            resposta" introduces the whole group and each form gets
+            its own heading below. A single form instead takes the
+            label itself, in the same row as its own lock icon —
+            otherwise the icon sits in its own row with nothing next
+            to it, an orphaned control with a visible gap above it. */}
+
+        {dateRequired ? <label className="mb-5 block"><span className={labelClass}>{t("occurredOnLabel")}</span><input className={inputClass} type="date" max={today} value={effectiveOccurredOn} disabled={Boolean(unavailableMessage)} onChange={(event) => setOccurredOn(event.target.value || today)} /><small className="mt-1 block text-[var(--muted)]">{t("occurredOnHint")}</small></label> : !useItemPanel && currentEntry?.occurredOn ? <p className="mb-5 text-xs text-[var(--muted)]">{t("occurredOn", { date: f.date(currentEntry.occurredOn, longDate) })}</p> : null}
+        {useItemPanel && selectedItem ? (
+          <ItemEntryPanel key={`${selectedItem.id}-${selectedSession?.id ?? "no-session"}`} challenge={challenge} item={selectedItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} checkpointId={selectedSession?.id ?? null} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} onDone={() => setItemSheetOpen(false)} />
+        ) : (
+          <DynamicEntryForm key={`${selectedItem?.id ?? "free"}-${undatedDaily ? effectiveOccurredOn : "fixed"}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={sheet ? undefined : t("yourResponseTitle")} alwaysEditable={sheet} hideEditButton={sheet} fields={challenge.fields} item={selectedItem ?? null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(selectedItem?.id ?? null, values, entry, undatedDaily ? effectiveOccurredOn : undefined)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
+        )}
+        </>}
+      </section>
+      {sealedType && (logItem ?? selectedItem) ? (
+        <div className="mt-5">
+          <RevealPanel challenge={challenge} item={(logItem ?? selectedItem)!} type={sealedType} entries={entries} userId={user?.id} onReveal={onRevealItem} onPoll={onReload} onCreateInvite={onCreateChallengeInvite} />
+        </div>
+      ) : null}
+    </div>
+  );
 
   return (
     <main className="mx-auto max-w-7xl overflow-x-clip px-4 py-6 pb-28 sm:px-6 sm:py-10">
@@ -1826,12 +1831,12 @@ export function ParticipantChallengeScreen({
           read-only context). Grupo already lists the same checkpoints as
           table columns, and a real Results tab doesn't act on one at all. */}
       {/* The stages live in the item list when it's shown; only without it do they get their own section. */}
-      {(activeTab === "today" || preview) && !sessionSpec && !(stageGroups && checkpointPicker && !sessionMode) ? <CheckpointSchedule challenge={challenge} /> : null}
+      {(activeTab === "today" || preview || listMode) && !sessionSpec && !(stageGroups && checkpointPicker && !sessionMode) ? <CheckpointSchedule challenge={challenge} /> : null}
 
       {/* Shared across Today and Grupo — whichever item/session is picked here
           is what both tabs act on, so it lives above the tab selector itself,
           not inside either tab's own body. */}
-      {checkpointPicker && activeTab !== "results" ? <div className={cx("mt-5", closedToday && "goa-readonly")}>{checkpointPicker}</div> : null}
+      {checkpointPicker && (listMode || activeTab !== "results") ? <div className={cx("mt-5", closedToday && "goa-readonly")}>{checkpointPicker}</div> : null}
 
       {tabs.length > 1 ? (
         <nav className="mt-5 hidden gap-1 rounded-2xl bg-[var(--wash-strong)]/70 p-1 sm:flex" aria-label={t("navAria")}>
@@ -1839,7 +1844,7 @@ export function ParticipantChallengeScreen({
         </nav>
       ) : null}
 
-      <div className={cx("mt-5", closedToday && "goa-readonly")}>
+      <div className={cx("mt-5", closedToday && activeTab === "today" && "goa-readonly")}>
         {activeTab === "today" && challenge.status !== "draft" ? (
           sessionSpec ? (
             <SessionLog
@@ -1856,76 +1861,7 @@ export function ParticipantChallengeScreen({
           ) : challenge.submissionMode !== "free" && !selectedItem && !undatedDaily ? (
             <FaceEmptyState title={t("noCheckpointTitle")} />
           ) : (
-            <div>
-              <section className={cx(cardClass, "min-w-0 p-5 sm:p-7")}>
-                {/* A habit's log names the day itself, so its card needs no "Check-in for …" title on top. */}
-                {showLog && !selectedItem ? null : <div className="mb-5 flex flex-col gap-3 border-b border-[var(--line)] pb-5 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <h2 className={cx("font-light tracking-[-0.04em]", selectedItem ? "text-xl sm:text-[22px]" : "text-2xl")}>
-                      {selectedItem
-                        ? selectedItem.title
-                        : (undatedDaily ? t("checkInOf", { date: f.date(effectiveOccurredOn, longDate) }) : t("newEntry"))}
-                    </h2>
-                    {selectedItem ? <SelectedItemProperties item={selectedItem} library={(challenge.libraries ?? []).find((library) => library.kind === selectedItem.catalogItem?.kind) ?? null} /> : null}
-                  </div>
-                  {selectedItem?.dueAt
-                    ? <span className={cx("flex-none rounded-full px-3 py-2 text-xs font-medium", selectedItem.status === "past_due" ? "bg-[var(--warn-soft)] text-[var(--warn)]" : "bg-[var(--wash)] text-[var(--muted)]")}>
-                        {t("dueBy", { date: f.itemDeadline(selectedItem, timeZone) ?? "" })}
-                      </span>
-                    : null
-                  }
-                </div>}
-                {showLog ? (
-                  <CheckinLog
-                    hideDayHeading
-                    from={logBounds.from}
-                    to={logBounds.to}
-                    today={today}
-                    deadline={logDeadline}
-                    records={logRecords}
-                    selectedDay={countHidesDates ? lastLoggableDay : effectiveOccurredOn}
-                    onSelectDay={setOccurredOn}
-                    counter={logCounter}
-                    compact={countHidesDates}
-                    canEdit={!unavailableMessage && Boolean(onSaveEntry)}
-                    unavailableMessage={unavailableMessage}
-                    openEnded={!challenge.startsOn && !challenge.endsOn && !logOpensOn && !logDueOn}
-                  >
-                    {logItem ? (
-                      <ItemEntryPanel key={`${logItem.id}-no-session`} challenge={challenge} item={logItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} />
-                    ) : (
-                      <DynamicEntryForm key={`daily-${effectiveOccurredOn}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={effectiveOccurredOn === today ? t("yourResponseToday") : effectiveOccurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(effectiveOccurredOn,{day:"numeric",month:"long"})})} fields={challenge.fields} item={null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(null, values, entry, effectiveOccurredOn)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
-                    )}
-                  </CheckinLog>
-                ) : null}
-                {/* The rest of the book's forms (Terminei, a rating) follow the log's own editor. */}
-                {showLog && logItem && logCounter && itemForms.some((type) => type.id !== logDayType?.id) ? (
-                  <div className="mt-8 border-t border-[var(--line)] pt-6">
-                    <ItemEntryPanel key={`${logItem.id}-rest`} challenge={challenge} item={logItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} skipTypeId={logDayType?.id} />
-                  </div>
-                ) : null}
-                {showLog ? null : <>
-                {/* When more than one form is stacked (ItemEntryPanel), "Sua
-                    resposta" introduces the whole group and each form gets
-                    its own heading below. A single form instead takes the
-                    label itself, in the same row as its own lock icon —
-                    otherwise the icon sits in its own row with nothing next
-                    to it, an orphaned control with a visible gap above it. */}
-
-                {dateRequired ? <label className="mb-5 block"><span className={labelClass}>{t("occurredOnLabel")}</span><input className={inputClass} type="date" max={today} value={effectiveOccurredOn} disabled={Boolean(unavailableMessage)} onChange={(event) => setOccurredOn(event.target.value || today)} /><small className="mt-1 block text-[var(--muted)]">{t("occurredOnHint")}</small></label> : !useItemPanel && currentEntry?.occurredOn ? <p className="mb-5 text-xs text-[var(--muted)]">{t("occurredOn", { date: f.date(currentEntry.occurredOn, longDate) })}</p> : null}
-                {useItemPanel && selectedItem ? (
-                  <ItemEntryPanel key={`${selectedItem.id}-${selectedSession?.id ?? "no-session"}`} challenge={challenge} item={selectedItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} checkpointId={selectedSession?.id ?? null} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} />
-                ) : (
-                  <DynamicEntryForm key={`${selectedItem?.id ?? "free"}-${undatedDaily ? effectiveOccurredOn : "fixed"}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={t("yourResponseTitle")} fields={challenge.fields} item={selectedItem ?? null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(selectedItem?.id ?? null, values, entry, undatedDaily ? effectiveOccurredOn : undefined)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
-                )}
-                </>}
-              </section>
-              {sealedType && (logItem ?? selectedItem) ? (
-                <div className="mt-5">
-                  <RevealPanel challenge={challenge} item={(logItem ?? selectedItem)!} type={sealedType} entries={entries} userId={user?.id} onReveal={onRevealItem} onPoll={onReload} onCreateInvite={onCreateChallengeInvite} />
-                </div>
-              ) : null}
-            </div>
+            answerCard(false)
           )
         ) : null}
 
@@ -1953,48 +1889,32 @@ export function ParticipantChallengeScreen({
         ) : null}
 
         {activeTab === "grupo" && !sessionSpec ? (
-          <div>
-            <section className={cx(cardClass, "min-w-0 p-5 sm:p-7")}>
-              {selectedItem
-                ? <h2 className="text-2xl font-light tracking-[-0.04em] mb-5 pb-5 border-b border-[var(--line)]">
-                    {selectedItem.title}
-                  </h2>
-                : null
-              }
-
-              {selectedItem && sharedTypes.length ? <SharedAnswersSummary types={sharedTypes} entries={entries} itemId={selectedItem.id} /> : null}
-              <div className="divide-y divide-[var(--line)]">
-                {[...challenge.participants].sort((a, b) => Number(b.userId === user?.id) - Number(a.userId === user?.id)).map((participant) => {
-                  const isSelf = participant.userId === user?.id;
-                  const rating = selectedItem && hasRatingType ? ratingForParticipant(participant.userId, selectedItem.id) : null;
-                  const daysAgo = lastEntryDaysAgo(participant.userId);
-                  const completed = sortedItems.length > 1 ? completedCountForParticipant(participant.userId) : null;
-                  const caption = [
-                    completed !== null ? t("groupCompletion", { done: completed, total: sortedItems.length }) : null,
-                    daysAgo === null ? t("groupLastRegisterNone") : t("groupLastRegister", { days: daysAgo }),
-                  ].filter(Boolean).join(" · ");
-                  return (
-                    <div key={participant.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <span className="grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full border-2 border-[var(--paper)] bg-[var(--main-line)]" aria-hidden="true"><AvatarMark /></span>
-                      <div className="min-w-0 flex-1 leading-tight">
-                        <span className="block truncate text-sm">{participant.name} {isSelf && `(${t("youLabel")})`}</span>
-                        <span className="block truncate text-xs text-[var(--muted)]">{caption}</span>
-                      </div>
-                      <div className="flex-none">
-                        {rating !== null && !(sealedType && selectedItem && !isSelf && isSealed(challenge, selectedItem)) ? (
-                          <RatingBar value={rating} />
-                        ) : sealedType && selectedItem && isSealed(challenge, selectedItem) && participant.userId && selectedItem.answeredUserIds?.includes(participant.userId) ? (
-                          <span className="text-xs text-[var(--muted)]">{t("groupSealed")}</span>
-                        ) : (
-                          <span className="text-sm text-[var(--muted)]"></span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
+          <GroupAnswers
+            challenge={challenge}
+            entries={entries}
+            items={pickerItems}
+            people={[...challenge.participants].sort((a, b) => Number(b.userId === user?.id) - Number(a.userId === user?.id)).map((participant) => {
+              const daysAgo = lastEntryDaysAgo(participant.userId);
+              const completed = sortedItems.length > 1 ? completedCountForParticipant(participant.userId) : null;
+              return {
+                id: participant.id,
+                userId: participant.userId ?? undefined,
+                name: participant.name,
+                isSelf: participant.userId === user?.id,
+                caption: [
+                  completed !== null ? t("groupCompletion", { done: completed, total: sortedItems.length }) : null,
+                  daysAgo === null ? t("groupLastRegisterNone") : t("groupLastRegister", { days: daysAgo }),
+                ].filter(Boolean).join(" · "),
+                done: completed,
+                total: sortedItems.length,
+              };
+            })}
+            types={itemForms.filter((type) => type.answerScope !== "shared")}
+            sharedTypes={sharedTypes}
+            ratingTypeId={sealedType?.id ?? null}
+            readRating={readRating}
+            factsOf={factsOf}
+          />
         ) : null}
 
         {activeTab === "results" ? (
@@ -2015,6 +1935,11 @@ export function ParticipantChallengeScreen({
           tabLabel={(tab) => t(`tabs.${tab}`)}
         />
       ) : null}
+      {listMode && itemSheetOpen && selectedItem && challenge.status !== "draft" ? (
+        <AdaptiveSheet title={selectedItem.title} onClose={() => setItemSheetOpen(false)}>
+          <div className={cx(closedToday && "goa-readonly")}>{answerCard(true)}</div>
+        </AdaptiveSheet>
+      ) : null}
       {exporting ? <ExportModal challenge={challenge} entries={entries} userId={user?.id ?? ""} onClose={closeExport} /> : null}
       {addingItems && itemTools ? (
         <AddItemsDialog
@@ -2026,20 +1951,6 @@ export function ParticipantChallengeScreen({
           timeZone={timeZone}
           onClose={() => setAddingItems(false)}
           onAdd={async (items) => { await itemTools.onAdd(items); setAddingItems(false); }}
-        />
-      ) : null}
-      {editingItem && itemTools ? (
-        <ItemEditorDialog
-          item={editingItem}
-          challenge={challenge}
-          members={itemTools.members}
-          library={(challenge.libraries ?? []).find((library) => library.kind === editingItem.catalogItem?.kind) ?? null}
-          scope={itemTools.scope}
-
-          onCancel={() => setEditingItem(null)}
-          onSave={async (payload) => { await itemTools.onUpdate(editingItem.id, payload); setEditingItem(null); }}
-          entryCount={entries.filter((entry) => itemIdForEntry(entry) === editingItem.id).length}
-          onRemove={challenge.status !== "closed" ? async () => { await itemTools.onRemove(editingItem.id); setEditingItem(null); } : undefined}
         />
       ) : null}
     </main>

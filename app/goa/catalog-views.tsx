@@ -61,7 +61,7 @@ export function useCatalogPropertyText() {
   };
 }
 
-function startPropertyScroll(container: HTMLElement) {
+export function startPropertyScroll(container: HTMLElement) {
   const line = container.querySelector<HTMLElement>(".catalog-property-text");
   if (!line || line.hasAttribute("data-scrolling")) return;
   const distance = line.scrollWidth - line.clientWidth;
@@ -71,22 +71,27 @@ function startPropertyScroll(container: HTMLElement) {
   line.setAttribute("data-scrolling", "");
 }
 
-function stopPropertyScroll(container: HTMLElement) {
+export function stopPropertyScroll(container: HTMLElement) {
   container.querySelector(".catalog-property-text")?.removeAttribute("data-scrolling");
 }
 
-function PropertyLine({ values, note, warn, className, id, focusable = true }: {
+/**
+ * An item's properties on one line, never wrapping: hovering (or focusing) slides a long one along, and `swipe` lets a
+ * touch screen drag it sideways, for a line that sits inside a button of its own and so is never focused.
+ */
+export function PropertyLine({ values, note, warn, className, id, focusable = true, swipe = false }: {
   values: readonly string[];
   note?: string;
   warn?: boolean;
   className?: string;
   id?: string;
   focusable?: boolean;
+  swipe?: boolean;
 }) {
   if (!values.length && !note) return null;
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to focus the scrollable line.
-    <small id={id} className={cx("catalog-property-line block min-w-0 text-xs text-[var(--muted)]", className)} tabIndex={focusable ? 0 : undefined} onFocus={(event) => startPropertyScroll(event.currentTarget)} onBlur={(event) => stopPropertyScroll(event.currentTarget)}>
+    <small id={id} data-swipe={swipe || undefined} className={cx("catalog-property-line block min-w-0 text-xs text-[var(--muted)]", className)} tabIndex={focusable ? 0 : undefined} onFocus={(event) => startPropertyScroll(event.currentTarget)} onBlur={(event) => stopPropertyScroll(event.currentTarget)}>
       <span className="catalog-property-text block truncate">
         {values.join(" · ")}
         {note ? <span className={warn ? "text-[var(--warn)]" : undefined}>{values.length ? " · " : ""}{note}</span> : null}

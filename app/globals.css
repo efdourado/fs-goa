@@ -415,6 +415,9 @@ button:focus-visible, a:focus-visible {
 @media (hover: none), (prefers-reduced-motion: reduce) {
   .catalog-property-line:focus { overflow-x: auto; scrollbar-width: none; }
   .catalog-property-line:focus > .catalog-property-text { overflow: visible; text-overflow: clip; }
+  .catalog-property-line[data-swipe] { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .catalog-property-line[data-swipe]::-webkit-scrollbar { display: none; }
+  .catalog-property-line[data-swipe] > .catalog-property-text { overflow: visible; text-overflow: clip; width: max-content; }
 }
 
 /* The upper half stays on the cover; opening the rules completes the small side curves. */

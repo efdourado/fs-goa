@@ -1046,7 +1046,11 @@
     "countProgress": "{page, number} of {total, number} · {left, number} to go",
     "yourResponseToday": "Your response for today",
     "yourResponseOnDate": "Your response for {date}",
-    "yourResponseYesterday": "Your response for yesterday"
+    "yourResponseYesterday": "Your response for yesterday",
+    "groupPeopleTitle": "People",
+    "groupAnswersTitle": "Answers",
+    "groupAverage": "average",
+    "groupAnswersEmpty": "No one has answered yet."
   },
   "sessionLog": {
     "emptyAnswers": "No answers yet",

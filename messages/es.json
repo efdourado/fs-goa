@@ -1051,7 +1051,11 @@
     "countProgress": "{page, number} de {total, number} · faltan {left, number}",
     "yourResponseToday": "Tu respuesta para hoy",
     "yourResponseOnDate": "Tu respuesta para el {date}",
-    "yourResponseYesterday": "Tu respuesta para ayer"
+    "yourResponseYesterday": "Tu respuesta para ayer",
+    "groupPeopleTitle": "Personas",
+    "groupAnswersTitle": "Respuestas",
+    "groupAverage": "media",
+    "groupAnswersEmpty": "Nadie ha respondido todavía."
   },
   "sessionLog": {
     "emptyAnswers": "Todavía no hay respuestas",
