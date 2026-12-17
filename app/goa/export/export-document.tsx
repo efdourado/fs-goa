@@ -448,6 +448,10 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   const oneFieldScore = item.entries.some((entry) => entry.values.filter((value) => value.score).length === 1);
   const scoreInRow = oneFieldScore && ratingCount % 2 === 0;
   const scoreInHead = loneScore && !scoreInRow;
+  // Alone, a row left with nothing to print (its one answer is the score beside the title) is just a divider over
+  // nothing, so it goes; a comment or any other answer keeps it.
+  const rows = byPerson(item.entries, !multiPeople && model.hasRatings && !scoreInRow)
+    .filter((entry) => multiPeople || entry.values.some((value) => value.long || printed(value, showWhen)));
   return (
     <article className={`xd-card ${stageTone(chapter)}${long ? " is-long" : ""}`}>
       <header className="xd-card-head">
@@ -462,8 +466,8 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
         </div>
       )}
       {item.note ? <p className="xd-lead"><b>{doc.t("about")} </b>{item.note}</p> : null}
-      <dl className="xd-rows">
-        {byPerson(item.entries, !multiPeople && model.hasRatings && !scoreInRow).map((entry) => {
+      {rows.length || item.progress.length ? <dl className="xd-rows">
+        {rows.map((entry) => {
           const person = people.get(entry.personKey);
           return (
             // Alone, the row needs no name: it's all yours.
@@ -485,7 +489,7 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
             </div>
           );
         })}
-      </dl>
+      </dl> : null}
     </article>
   );
 }
