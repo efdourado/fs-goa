@@ -28,6 +28,7 @@
   --main-strong: #17604e;
   --main-soft: #dfefe6;
   --main-line: #a4c8b9;
+  --check: #20735e;
   --main-2: #8a5738;
   --main-2-fill: #8a5738;
 
@@ -106,6 +107,7 @@
     --main-strong: #9cd4bd;
     --main-soft: #303c38;
     --main-line: #527b69;
+    --check: #3d9e7c;
     --main-2: #dfae8c;
     --main-2-fill: #8a5738;
 
@@ -173,6 +175,7 @@
   --main-strong: #9cd4bd;
   --main-soft: #303c38;
   --main-line: #527b69;
+  --check: #3d9e7c;
   --main-2: #dfae8c;
   --main-2-fill: #8a5738;
 
@@ -351,7 +354,7 @@ button:focus-visible, a:focus-visible {
     clip-path: inset(0 100% 0 0); transition: clip-path .1s ease;
   }
   input[type="checkbox"]:not(.sr-only):checked, .goa-check[data-on] {
-    background: var(--main); border-color: var(--control-line);
+    background: var(--check); border-color: var(--check);
     animation: copy-check-pop .45s cubic-bezier(.34, 1.4, .55, 1);
   }
   input[type="checkbox"]:not(.sr-only):checked::before, .goa-check[data-on]::before {
