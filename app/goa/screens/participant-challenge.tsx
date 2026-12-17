@@ -1040,7 +1040,8 @@ function EntryPicker({
             "flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:cursor-default disabled:opacity-45",
             active
               ? "border-[var(--main)] bg-[var(--main-soft)]"
-              : "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--main-line)]",
+              // A quiet hairline: the card around the list already draws the box, so each row only hints at its edge.
+              : "border-[color-mix(in_srgb,var(--line)_55%,transparent)] bg-[var(--paper)] hover:border-[var(--line)]",
           )}
         >
           <span
