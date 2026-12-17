@@ -1215,8 +1215,6 @@
     "editAnswer": "Edit answer",
     "readOnly": "This entry is read-only.",
     "dueAt": "Deadline: {date}",
-    "insertQuote": "Quote",
-    "insertDivider": "Divider",
     "unavailable": {
       "closed": "This challenge is closed. Logging is read-only.",
       "notParticipant": "You can follow this challenge, but you're not among the people selected to log entries.",

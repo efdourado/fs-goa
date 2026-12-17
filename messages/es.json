@@ -1220,8 +1220,6 @@
     "editAnswer": "Editar respuesta",
     "readOnly": "Este registro está disponible solo para lectura.",
     "dueAt": "Plazo: {date}",
-    "insertQuote": "Cita",
-    "insertDivider": "Separador",
     "unavailable": {
       "closed": "Este desafío fue cerrado. El registro está disponible solo para lectura.",
       "notParticipant": "Puedes seguir este desafío, pero no estás entre las personas seleccionadas para registrar.",

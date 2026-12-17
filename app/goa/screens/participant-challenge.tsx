@@ -279,56 +279,6 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
     setSuccess(null);
   }
 
-  // Keyed by field id so an "insert marker" button can reach the exact
-  // textarea it belongs to and drop the marker at the cursor, not the end.
-  const textareaRefs = useRef<Record<Id, HTMLTextAreaElement | null>>({});
-  // A standalone "---" line never needs blank-line isolation — it's read per
-  // exact line regardless of what's around it (see `parseCommentBlocks`) — so
-  // this just drops the marker on its own fresh line at the cursor.
-  function insertLineMarker(field: ChallengeField, marker: string) {
-    if (!field.id) return;
-    const current = String(values[field.id] ?? "");
-    const el = textareaRefs.current[field.id];
-    const start = el?.selectionStart ?? current.length;
-    const end = el?.selectionEnd ?? current.length;
-    const before = current.slice(0, start);
-    const after = current.slice(end);
-    const insertion = (before.length > 0 && !before.endsWith("\n") ? "\n" : "") + marker;
-    const next = before + insertion + after;
-    if (field.config?.maxLength && next.length > field.config.maxLength) return;
-    setValue(field, next);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(before.length + insertion.length, before.length + insertion.length);
-    });
-  }
-
-  // A quote has to be its own paragraph (blank line on each side) for
-  // `parseCommentBlocks` to read it — this wraps the current selection (or
-  // just drops an empty '' to type into) and pads with blank lines only where
-  // one isn't already there, so it never merges with text before or after.
-  function insertQuoteWrap(field: ChallengeField) {
-    if (!field.id) return;
-    const current = String(values[field.id] ?? "");
-    const el = textareaRefs.current[field.id];
-    const start = el?.selectionStart ?? current.length;
-    const end = el?.selectionEnd ?? current.length;
-    const before = current.slice(0, start);
-    const selected = current.slice(start, end);
-    const after = current.slice(end);
-    const gapBefore = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-    const gapAfter = after === "" || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
-    const insertion = `${gapBefore}'${selected}'${gapAfter}`;
-    const next = before + insertion + after;
-    if (field.config?.maxLength && next.length > field.config.maxLength) return;
-    setValue(field, next);
-    requestAnimationFrame(() => {
-      el?.focus();
-      const cursor = before.length + gapBefore.length + 1 + selected.length;
-      el?.setSelectionRange(cursor, cursor);
-    });
-  }
-
   // Returns whether it saved cleanly (or had nothing to save) — used both by
   // this form's own submit and by a combined "save everything" button above
   // several stacked sections, which calls every open section's version of
@@ -449,7 +399,6 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
       // The saved copy under an open dialog keeps its own ids, so the dialog's fields stay the ones a label or an error reaches.
       const id = `${live || !modal ? "entry-field" : "entry-saved"}-${field.id}`;
       const value = shown[field.id];
-      const fieldId = field.id;
       return (
         <div key={field.id}>
           <label className={labelIsHeading ? "sr-only" : labelClass} htmlFor={field.type === "rating" || field.type === "boolean" ? undefined : id}>{field.label}{readOnlyInline ? <span className="ml-1 font-normal text-[var(--muted)]">{t("readOnlyInline")}</span> : null}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={t("required")}>*</span> : <small className="ml-2 font-light text-[var(--muted)]">{t("optional")}</small>}</label>
@@ -460,12 +409,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
                 value={String(value ?? "")}
                 maxLength={field.config.maxLength}
                 disabled={busy}
-                textareaRef={(el) => { textareaRefs.current[fieldId] = el; }}
-                quoteLabel={t("insertQuote")}
-                dividerLabel={t("insertDivider")}
                 onChange={(next) => setValue(field, next)}
-                onQuote={() => insertQuoteWrap(field)}
-                onDivider={() => insertLineMarker(field, "---\n")}
               />
             ) : (
               <div id={id} className={cx(softInputClass, "min-h-11 py-2.5")}>
@@ -1092,7 +1036,7 @@ function EntryPicker({
           onFocus={(event) => startPropertyScroll(event.currentTarget)}
           onBlur={(event) => stopPropertyScroll(event.currentTarget)}
           className={cx(
-            "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-45",
+            "flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:cursor-default disabled:opacity-45",
             active
               ? "border-[var(--main)] bg-[var(--main-soft)]"
               : "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--main-line)]",

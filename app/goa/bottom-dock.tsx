@@ -153,9 +153,9 @@ export function ChallengeDock({ tabs, active, onTab, onBack, backLabel, label, t
     <nav aria-label={label} className={dockClass} style={{ gridTemplateColumns: `3.25rem repeat(${tabs.length}, minmax(0, 1fr))` }}>
       <DockBackButton onBack={onBack} label={backLabel} />
       {tabs.map((tab) => (
-        <StateButton key={tab} type="button" onClick={() => onTab(tab)} aria-current={tab === active ? "page" : undefined} className={cx(tabClass(tab === active), "flex-col gap-0.5 text-[10.5px]")}>
+        // Icon only: the dock is the challenge's own, so the icon says it; its name stays for a screen reader and a hover.
+        <StateButton key={tab} type="button" onClick={() => onTab(tab)} aria-current={tab === active ? "page" : undefined} aria-label={tabLabel(tab)} title={tabLabel(tab)} className={tabClass(tab === active)}>
           {TAB_ICONS[tab]}
-          {tabLabel(tab)}
         </StateButton>
       ))}
     </nav>

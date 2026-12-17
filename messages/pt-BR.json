@@ -1215,8 +1215,6 @@
     "editAnswer": "Editar resposta",
     "readOnly": "Este registro está disponível somente para leitura.",
     "dueAt": "Prazo: {date}",
-    "insertQuote": "Citação",
-    "insertDivider": "Divisória",
     "unavailable": {
       "closed": "Este desafio foi encerrado. O registro está disponível somente para leitura.",
       "notParticipant": "Você pode acompanhar este desafio, mas não está entre as pessoas selecionadas para registrar.",

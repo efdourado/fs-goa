@@ -7,6 +7,7 @@ import { RuleSectionsView } from "../app/goa/rules";
 import { DynamicEntryForm, itemEntryTypes, ParticipantChallengeScreen, ResultView } from "../app/goa/screens/participant-challenge";
 import type { ChallengeDetail, ChallengeField } from "../app/goa/types";
 import { AppHeader, ChallengeStatusBadge, SchedulePeriodFields } from "../app/goa/ui";
+import { breakAfterRule } from "../app/goa/comment-editor";
 import { NewLibraryDialog, TablesLibraryPrompt } from "../app/goa/library-dialogs";
 import { ReadyMadeTemplatesSection } from "../app/goa/template-gallery";
 import { WelcomePanel } from "../app/goa/welcome";
@@ -314,7 +315,7 @@ test("uma resposta já salva mantém os campos desabilitados e oculta Salvar at�
   assert.doesNotMatch(answered, />Cancelar</, "sem a resposta aberta, os botões salvar/cancelar não aparecem");
 });
 
-test("comentário: editando mostra só os botões de citação e divisória, sem dica; já salvo, a citação vira bloco com borda e o resto vira parágrafo", () => {
+test("comentário: editando não tem botões nem dica; já salvo, a citação vira bloco com borda e o resto vira parágrafo", () => {
   const commentField = { id: "f1", key: "comentario", label: "Comentário", type: "text", required: true, config: { multiline: true, maxLength: 500 } } as ChallengeField;
 
   const editing = renderWithIntl(createElement(DynamicEntryForm, {
@@ -325,8 +326,7 @@ test("comentário: editando mostra só os botões de citação e divisória, sem
   }));
   assert.match(editing, /<textarea/, "ainda editando, o campo real continua sendo o textarea");
   assert.doesNotMatch(editing, /aspas simples/, "sem frase de dica: o próprio campo se veste enquanto se escreve");
-  assert.match(editing, /Citação/, "o botão que envolve o trecho selecionado em aspas aparece");
-  assert.match(editing, /Divisória/, "o botão que insere uma divisória aparece");
+  assert.doesNotMatch(editing, /Citação|Divisória/, "sem botões: a divisória é só digitar ---");
 
   const answered = renderWithIntl(createElement(DynamicEntryForm, {
     fields: [commentField],
@@ -974,4 +974,21 @@ test("doca do celular: cinco ícones, a acesa segue a tela e some dentro de um d
   assert.doesNotMatch(dock, /aria-label="Voltar"/, "nas páginas das abas a doca é só as abas, sem ‹");
   const deeper = renderWithIntl(createElement(BottomDock, { active: "home", notificationCount: 0, onSelect: () => undefined, onBack: () => undefined, backLabel: "Voltar para Início" }));
   assert.match(deeper, /aria-label="Voltar para Início"/, "abaixo de uma aba, o ‹ sobe um nível");
+});
+
+test("comentário: o terceiro traço de uma linha fecha a divisória e leva o cursor para a linha de baixo", () => {
+  const type = (text: string) => {
+    let value = "";
+    for (const char of text) {
+      const next = value + char;
+      value = breakAfterRule(value, next, next.length)?.value ?? next;
+    }
+    return value;
+  };
+  assert.equal(type("Bom.\n--"), "Bom.\n--", "dois traços ainda são texto");
+  assert.deepEqual(breakAfterRule("Bom.\n--", "Bom.\n---", 8), { value: "Bom.\n---\n", caret: 9 }, "o terceiro abre uma linha nova, com o cursor nela");
+  assert.equal(type("Bom.\n----"), "Bom.\n---\n-", "um quarto traço cai na linha seguinte");
+  assert.equal(breakAfterRule("a---b", "a----b", 2), null, "um traço no meio da linha fica como digitado");
+  assert.equal(breakAfterRule("", "---", 3, 3), null, "sem espaço no limite de caracteres, nada muda");
+  assert.deepEqual(breakAfterRule("--\nfim", "---\nfim", 3), { value: "---\nfim", caret: 4 }, "com uma linha já embaixo, só o cursor desce");
 });
