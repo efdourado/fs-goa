@@ -8,6 +8,7 @@ import { ChallengeStatePanel } from "../app/goa/screens/challenge-actions";
 import { SessionLog, sessionSpecOf, type SessionPayload, type SessionSaveResult } from "../app/goa/session-log";
 import { ParticipantChallengeScreen } from "../app/goa/screens/participant-challenge";
 import type { ChallengeDetail, Entry } from "../app/goa/types";
+import { dateKeyInSaoPaulo, shiftDateKey } from "../app/goa/utils";
 import { withIntl } from "./helpers/intl";
 
 /** Picks a rating through the slider's keyboard, the way a screen-reader user would. */
@@ -80,6 +81,40 @@ test("Done during a pending workout save reuses the returned workout and exercis
     assert.equal(calls[1].entry?.id, "saved-visit", "the queued save edits the same workout");
     assert.equal(calls[1].payload.children[0].id, "saved-record", "the exercise is updated, not recreated");
     assert.equal(calls[1].payload.children[0].values.weight, 2, "the latest edit is kept");
+  } finally { await ui.cleanup(); }
+});
+
+test("a save that lands after another day was opened stays on its own day", async () => {
+  const ui = setup();
+  try {
+    const today = dateKeyInSaoPaulo(new Date());
+    const yesterday = shiftDateKey(today, { days: -1 });
+    const past: Entry[] = [
+      { id: "old", userId: "me", entryTypeId: "visit", occurredOn: yesterday, values: {} } as Entry,
+      { id: "old-bench", userId: "me", entryTypeId: "record", parentEntryId: "old", itemId: "bench", occurredOn: yesterday, values: { weight: 40 } } as Entry,
+    ];
+    const calls: Array<{ payload: SessionPayload; entry?: Entry }> = [];
+    let finish!: (saved: SessionSaveResult) => void;
+    const first = new Promise<SessionSaveResult>((resolve) => { finish = resolve; });
+    const onSave = async (payload: SessionPayload, entry?: Entry) => { calls.push({ payload, entry }); return first; };
+    await act(async () => ui.root.render(withIntl(<SessionLog challenge={workout} spec={sessionSpecOf(workout)!} entries={past} userId="me" canEdit dayOpensSheet onSave={onSave} />)));
+    const day = (key: string) => document.querySelector<HTMLButtonElement>(`[data-day="${key}"]`)!;
+    await act(async () => day(today).click());
+    // The tray shows Bench with its last weight ("Bench40+").
+    await act(async () => [...document.querySelectorAll("button")].find((node) => /^Bench/.test(node.textContent?.trim() ?? ""))!.click());
+    await act(async () => ui.button("Mais Weight").click());
+    // Done saves today's workout; before it answers, yesterday is opened.
+    await act(async () => ui.button("Pronto").click());
+    assert.equal(calls.length, 1);
+    await act(async () => day(yesterday).click());
+    await act(async () => finish({ id: "today-visit", children: [{ id: "today-record", itemId: "bench", values: { weight: 1 } }] }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 950)); });
+    assert.equal(calls.length, 1, "nothing is saved again for yesterday");
+    assert.equal(window.localStorage.getItem(`goa.workout.workout.${yesterday}`), null, "yesterday holds no draft of today's workout");
+    assert.equal(window.localStorage.getItem(`goa.workout.workout.${today}`), null, "today's saved workout leaves no draft");
+    const values = [...document.querySelectorAll("input")].map((input) => input.value);
+    assert.equal(values.includes("40"), true, "yesterday's sheet shows yesterday's set");
+    assert.equal(values.includes("1"), false, "today's set never lands in yesterday's sheet");
   } finally { await ui.cleanup(); }
 });
 

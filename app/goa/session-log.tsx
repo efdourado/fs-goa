@@ -337,7 +337,11 @@ export function SessionLog({
   // Read only, the day's workouts still show under the strip; only an editable log opens the sheet straight away.
   const sheetFirst = dayOpensSheet && canEdit;
 
+  // Which check-in the sheet holds: bumped on every load, so a save that comes back after another day was opened
+  // knows it no longer speaks for what's on screen.
+  const session = useRef(0);
   function load(visit: Entry | null, onDay: string) {
+    session.current += 1;
     setEditing(visit);
     setChip(openingChip(visit, visit?.occurredOn ?? onDay));
     setAdding(false);
@@ -361,6 +365,12 @@ export function SessionLog({
   useEffect(() => { latest.current = { rows, visitValues, editing, occurredOn, day }; });
 
   const draftKey = (onDay: string) => `goa.workout.${challenge.id}.${onDay}`;
+  /** A draft naming a check-in that is on another day. */
+  function draftOfOtherDay(draft: WorkoutDraft | null, onDay: string): boolean {
+    if (!draft?.visitId) return false;
+    const visit = ownVisits.find((candidate) => candidate.id === draft.visitId);
+    return Boolean(visit?.occurredOn && visit.occurredOn !== onDay);
+  }
   function readDraft(onDay: string): WorkoutDraft | null {
     try {
       const raw = window.localStorage.getItem(draftKey(onDay));
@@ -395,16 +405,23 @@ export function SessionLog({
         const key = window.localStorage.key(index);
         if (!key?.startsWith(prefix)) continue;
         const draft = JSON.parse(window.localStorage.getItem(key) ?? "null") as WorkoutDraft | null;
-        if (draft?.rows?.length) found.set(key.slice(prefix.length), draft.rows.length);
+        const onDay = key.slice(prefix.length);
+        // A draft tied to a check-in of another day was written into the wrong day (see autosave): it could never
+        // open or save, so it goes.
+        if (draftOfOtherDay(draft, onDay)) { window.localStorage.removeItem(key); index -= 1; continue; }
+        if (draft?.rows?.length) found.set(onDay, draft.rows.length);
       }
     } catch { /* storage refused: no drafts to show */ }
     setDraftDays(found);
+    // Once per challenge, with the check-ins it opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challenge.id]);
 
   async function autosave() {
     if (!canEdit) return;
     if (saving.current) { retry.current = true; return; }
     const { rows: current, visitValues: values, editing: visit, occurredOn: on, day: onDay } = latest.current;
+    const token = session.current;
     if (!current.length) { setSaveState("idle"); return; }
     const complete = current.filter((row) => row.itemId && !rowGap(row));
     if (!complete.length || visitGapOf(visit, values)) { setSaveState("incomplete"); return; }
@@ -417,6 +434,16 @@ export function SessionLog({
         values,
         children: complete.map((row) => ({ ...(row.id ? { id: row.id } : {}), itemId: row.itemId as Id, values: row.values })),
       }, visit ?? undefined);
+      const allSaved = complete.length === current.length;
+      // Another day was opened while this saved (the sheet closed, then a tap on yesterday): what came back belongs
+      // to the day it was typed on, never to the one now on screen. Reopening the same check-in still adopts it.
+      const sameCheckin = session.current === token
+        || (latest.current.day === onDay && (latest.current.editing?.id ?? null) === (visit?.id ?? null));
+      if (!sameCheckin) {
+        if (allSaved) clearDraft(onDay);
+        else writeDraft(onDay, { visitId: saved.id, rows: reconcileSessionRows(current, complete, saved), visitValues: values });
+        return;
+      }
       // Learn identities before releasing the save lock. A timer or Done tap
       // queued during this request must PATCH this workout, never POST another.
       const changed = latest.current.rows !== current || latest.current.visitValues !== values;
@@ -427,7 +454,6 @@ export function SessionLog({
       skipNextChange.current = true;
       setEditing(savedVisit);
       setRows(nextRows);
-      const allSaved = complete.length === current.length;
       setSaveState(allSaved ? "saved" : "incomplete");
       if (allSaved && !changed) clearDraft(onDay);
       else writeDraft(onDay, { visitId: saved.id, rows: nextRows, visitValues: latest.current.visitValues });
@@ -458,7 +484,8 @@ export function SessionLog({
     skipNextChange.current = true;
     load(visit, onDay);
     const draft = readDraft(onDay);
-    if (draft && draft.visitId === (visit?.id ?? null)) {
+    if (draftOfOtherDay(draft, onDay)) clearDraft(onDay);
+    else if (draft && draft.visitId === (visit?.id ?? null)) {
       skipNextChange.current = false;
       setRows(draft.rows.map((row) => ({ ...row, key: newRowKey() })));
       setVisitValues(draft.visitValues);

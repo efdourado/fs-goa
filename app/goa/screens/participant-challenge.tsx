@@ -1362,6 +1362,12 @@ export function ParticipantChallengeScreen({
   const canAddItems = Boolean(itemTools) && !preview && challenge.submissionMode === "item" && challenge.status !== "closed" && Boolean(challenge.libraries?.length);
   const [addingItems, setAddingItems] = useState(false);
   const [heroDialog, setHeroDialog] = useState<"copy" | "delete" | null>(null);
+  // The hero's options: only what this person may do to the challenge; with nothing to offer, no tab at all.
+  const heroMenu = [
+    ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
+    ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
+    ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
+  ];
   // The picked item's answer, in its own sheet over the list.
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
   // A daily check-in kept alone (no group): the day's answer opens in a modal over the page.
@@ -1790,16 +1796,12 @@ export function ParticipantChallengeScreen({
               <span className="min-w-0 flex-1">{challenge.title}</span>
               {/* The options, mirroring the status dot: the same height, level with the first line, a tab in the dot's colour whose
                   square end runs off the cover's right edge (only its left side is rounded). */}
-              {!preview ? (
+              {!preview && heroMenu.length ? (
                 <span className="relative w-0 flex-none">
                   <span className="absolute top-[0.5em] -right-7 flex -translate-y-1/2 sm:-right-10">
                     {/* Out of the title's type: the menu's items would take its size and tight tracking. */}
                     <span className="flex text-base font-normal leading-normal tracking-normal">
-                    <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={[
-                      ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
-                      ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
-                      ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
-                    ]}>
+                    <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={heroMenu}>
                       {/* One small dot: the tab is the button, the dot only marks it. */}
                       <span className="size-1.5 rounded-full bg-current opacity-70 transition-opacity group-hover/menu:opacity-100 group-aria-expanded/menu:opacity-100 sm:size-[7px]" aria-hidden="true" />
                     </Menu>
