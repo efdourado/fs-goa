@@ -20,6 +20,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // No AGENTS.md written by `next dev`.
+  agentRules: false,
   async redirects() {
     return [
       { source: "/catalog/:itemId", destination: "/catalog", permanent: true },
