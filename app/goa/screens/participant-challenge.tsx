@@ -1913,8 +1913,8 @@ export function ParticipantChallengeScreen({
         ) : null}
       </div>
 
-      {/* Every challenge keeps the dock on a phone (its ‹ is the way out), even with a single tab; only a preview has none. */}
-      {!preview ? (
+      {/* The dock only when there are tabs to switch between: a single tab gets neither a dock nor a back row. */}
+      {tabs.length > 1 ? (
         <ChallengeDock
           tabs={tabs.map((item) => item.id)}
           active={activeTab}
