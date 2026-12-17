@@ -15,6 +15,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { commentToDoc, docToComment } from "../app/goa/comment-editor";
+import { GroupActivity } from "../app/goa/group-activity";
 import { NewLibraryDialog, TablesLibraryPrompt } from "../app/goa/library-dialogs";
 import { ReadyMadeTemplatesSection } from "../app/goa/template-gallery";
 import { WelcomePanel } from "../app/goa/welcome";
@@ -997,4 +998,31 @@ test("comentário: o texto guardado vira blocos no editor e volta igual, aspas e
   assert.equal(roundTrip(""), "");
   // A quote just opened, still empty, isn't kept as a pair of marks.
   assert.equal(docToComment(PMNode.fromJSON(schema, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Oi" }] }, { type: "blockquote", content: [{ type: "paragraph" }] }] })), "Oi");
+});
+
+test("aba Grupo: quatro números e os registros recentes, quatro à vista e no máximo oito, sem notas nem comentários", () => {
+  const items = ["a", "b", "c"].map((id) => ({ id, title: `Filme ${id.toUpperCase()}` })) as unknown as Parameters<typeof GroupActivity>[0]["items"];
+  const people = [{ userId: "u1", name: "Vivi", isSelf: true }, { userId: "u2", name: "Dudu", isSelf: false }];
+  // Ten entries, the newest first once sorted; item C never logged; A done by both.
+  const entries = Array.from({ length: 10 }, (_, index) => ({
+    id: `e${index}`,
+    userId: index % 2 ? "u2" : "u1",
+    itemId: index < 6 ? "a" : "b",
+    submittedAt: `2026-12-${String(index + 1).padStart(2, "0")}T12:00:00Z`,
+    values: { nota: 5, comentario: "segredo" },
+  })) as unknown as Parameters<typeof GroupActivity>[0]["entries"];
+  const html = renderWithIntl(createElement(GroupActivity, {
+    entries, items, people, today: "2026-12-12",
+    doneBy: (userId: string, itemId: string) => itemId === "a" || (itemId === "b" && userId === "u1"),
+  }));
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(text, /10 registros no grupo/);
+  assert.match(text, /1 de 3 concluídos por todos/);
+  assert.match(text, /1 ainda sem registro/);
+  assert.match(text, /há 2 dias último registro, de Dudu/, "o mais novo é o décimo, de Dudu");
+  assert.match(text, /Recente/);
+  assert.equal((html.match(/<li /g) ?? []).length, 4, "quatro à vista");
+  assert.match(text, /Mostrar mais \(\+4\)/, "o botão leva até oito, nunca aos dez");
+  assert.match(text, /Dudu registrou Filme B/);
+  assert.doesNotMatch(text, /segredo/, "comentários ficam no Resultado");
 });

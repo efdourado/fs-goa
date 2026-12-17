@@ -25,7 +25,7 @@ import { ChallengeCoverRules, visibleRuleSections } from "../rules";
 import { instantToDateKey } from "../schedule";
 import { AdaptiveSheet } from "../bottom-sheet";
 import { CommentEditor } from "../comment-editor";
-import { GroupAnswers } from "../group-answers";
+import { GroupActivity } from "../group-activity";
 import { PropertyLine, startPropertyScroll, stopPropertyScroll, useCatalogPropertyText } from "../catalog-views";
 import { ConfirmDialog, ModalActions } from "../dialog";
 import type {
@@ -1615,8 +1615,6 @@ export function ParticipantChallengeScreen({
           entry.userId === participantUserId
           && itemIdForEntry(entry) === itemId
           && (!challenge.completionEntryTypeId || entry.entryTypeId === challenge.completionEntryTypeId));
-  const completedCountForParticipant = (participantUserId: Id | undefined): number =>
-    sortedItems.filter((item) => doneForParticipant(participantUserId, item.id)).length;
   // An entry with no explicit date (a retrospective/undated form) still has a
   // submission timestamp — fall back to that so "last register" always has an answer.
   const dayKeyForEntry = (entry: Entry): string | null =>
@@ -1879,31 +1877,14 @@ export function ParticipantChallengeScreen({
         ) : null}
 
         {activeTab === "grupo" && !sessionSpec ? (
-          <GroupAnswers
-            challenge={challenge}
+          <GroupActivity
             entries={entries}
-            items={pickerItems}
-            people={[...challenge.participants].sort((a, b) => Number(b.userId === user?.id) - Number(a.userId === user?.id)).map((participant) => {
-              const daysAgo = lastEntryDaysAgo(participant.userId);
-              const completed = sortedItems.length > 1 ? completedCountForParticipant(participant.userId) : null;
-              return {
-                id: participant.id,
-                userId: participant.userId ?? undefined,
-                name: participant.name,
-                isSelf: participant.userId === user?.id,
-                caption: [
-                  completed !== null ? t("groupCompletion", { done: completed, total: sortedItems.length }) : null,
-                  daysAgo === null ? t("groupLastRegisterNone") : t("groupLastRegister", { days: daysAgo }),
-                ].filter(Boolean).join(" · "),
-                done: completed,
-                total: sortedItems.length,
-              };
-            })}
-            types={itemForms.filter((type) => type.answerScope !== "shared")}
-            sharedTypes={sharedTypes}
-            ratingTypeId={sealedType?.id ?? null}
-            readRating={readRating}
-            factsOf={factsOf}
+            items={sortedItems}
+            people={challenge.participants.flatMap((participant) => participant.userId
+              ? [{ userId: participant.userId, name: participant.name, isSelf: participant.userId === user?.id }]
+              : [])}
+            doneBy={(userId, itemId) => doneForParticipant(userId, itemId)}
+            today={today}
           />
         ) : null}
 
