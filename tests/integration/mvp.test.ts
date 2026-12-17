@@ -3950,6 +3950,37 @@ test("apagar a conta também encerra a participação em desafios de outros grup
   assert.equal(stillParticipant.rows[0]?.count, 0, "apagar a conta fecha a participação, não só a membresia do grupo");
 });
 
+test("o responsável passa o grupo a um admin e vira admin; o novo responsável manda a partir daí", async () => {
+  const owner = await register("Dona Antiga", "dona_antiga");
+  const heir = await register("Nova Dona", "nova_dona");
+  const group = await call("POST", "/api/groups", { session: owner, body: { name: "Grupo que muda de mãos" } });
+  const groupId = (group.body as { id: string }).id;
+  const invite = await call("POST", `/api/groups/${groupId}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 5 } });
+  await call("POST", `/api/invites/${(invite.body as { token: string }).token}`, { session: heir, body: {} });
+  await call("PATCH", `/api/groups/${groupId}/members/${heir.user.id}`, { session: owner, body: { role: "admin" } });
+
+  const deniedByAdmin = await call("PATCH", `/api/groups/${groupId}/members/${heir.user.id}`, { session: heir, body: { role: "owner" } });
+  assert.equal(deniedByAdmin.response.status, 403, JSON.stringify(deniedByAdmin.body));
+
+  const handover = await call("PATCH", `/api/groups/${groupId}/members/${heir.user.id}`, { session: owner, body: { role: "owner" } });
+  assert.equal(handover.response.status, 200, JSON.stringify(handover.body));
+  assert.deepEqual(handover.body, { groupId, userId: heir.user.id, role: "owner" });
+
+  const roles = await adminPool.query<{ user_id: string; role: string }>(
+    "SELECT user_id, role FROM group_members WHERE group_id = $1 AND removed_at IS NULL", [groupId],
+  );
+  assert.equal(roles.rows.find((row) => row.user_id === heir.user.id)?.role, "owner");
+  assert.equal(roles.rows.find((row) => row.user_id === owner.user.id)?.role, "admin");
+  const ownerRow = await adminPool.query<{ owner_user_id: string }>("SELECT owner_user_id FROM groups WHERE id = $1", [groupId]);
+  assert.equal(ownerRow.rows[0].owner_user_id, heir.user.id);
+
+  // The former owner is an admin now: they can no longer change roles, and can leave.
+  const formerTries = await call("PATCH", `/api/groups/${groupId}/members/${heir.user.id}`, { session: owner, body: { role: "participant" } });
+  assert.equal(formerTries.response.status, 403, JSON.stringify(formerTries.body));
+  const back = await call("PATCH", `/api/groups/${groupId}/members/${owner.user.id}`, { session: heir, body: { role: "owner" } });
+  assert.equal(back.response.status, 200, JSON.stringify(back.body));
+});
+
 test("mais de um admin por grupo: só o dono promove e rebaixa, com as guardas certas", async () => {
   const owner = await register("Dona Admins", "dona_admins");
   const promoted = await register("Vira Admin", "vira_admin");
@@ -4000,7 +4031,8 @@ test("mais de um admin por grupo: só o dono promove e rebaixa, com as guardas c
     body: { role: "owner" },
   });
   assert.equal(invalidRole.response.status, 400, JSON.stringify(invalidRole.body));
-  assert.equal((invalidRole.body as { error: string }).error, "invalid_role");
+  // Only an admin can be handed the group.
+  assert.equal((invalidRole.body as { error: string }).error, "owner_must_be_admin");
 
   const demote = await call("PATCH", `/api/groups/${groupId}/members/${promoted.user.id}`, {
     session: owner,

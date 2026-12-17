@@ -110,7 +110,7 @@ export function GroupScreen({
   /** Present for non-owners: leave the group. */
   onLeaveGroup?: () => Promise<void>;
   /** Present for owners: promote a participant to admin or demote an admin back. */
-  onSetMemberRole?: (userId: Id, role: "admin" | "participant") => Promise<void>;
+  onSetMemberRole?: (userId: Id, role: "admin" | "participant" | "owner") => Promise<void>;
   /** Present for those who run the group: ban a member (everything of theirs here is erased) or lift a ban. */
   /** Out of the group, their records erased, the same as leaving; an invite can bring them back. */
   onRemoveMember?: (userId: Id) => Promise<void>;
@@ -157,19 +157,27 @@ export function GroupScreen({
   const person = selectedMember ?? selectedInvite;
   const personActions: PersonAction[] = [];
   if (selectedMember && selectedMember.role !== "owner") {
+    // The role changes first, side by side; removing sits alone underneath.
+    if (onSetMemberRole && group.role === "owner") {
+      const promote = selectedMember.role !== "admin";
+      personActions.push({
+        label: t(promote ? "makeAdmin" : "makeParticipant"),
+        run: () => onSetMemberRole(selectedMember.id, promote ? "admin" : "participant"),
+      });
+      if (selectedMember.role === "admin") {
+        personActions.push({
+          label: t("makeOwner"),
+          confirmation: { label: t("confirmMakeOwner"), body: t("makeOwnerBody", { name: selectedMember.name }) },
+          run: () => onSetMemberRole(selectedMember.id, "owner"),
+        });
+      }
+    }
     if (onRemoveMember && (group.role === "owner" || selectedMember.role === "participant")) {
       personActions.push({
         label: t("removeMember"),
         confirmation: { label: t("confirmRemoveMember"), body: t("removeMemberBody", { name: selectedMember.name }) },
         danger: true,
         run: () => onRemoveMember(selectedMember.id),
-      });
-    }
-    if (onSetMemberRole && group.role === "owner") {
-      const promote = selectedMember.role !== "admin";
-      personActions.push({
-        label: t(promote ? "makeAdmin" : "makeParticipant"),
-        run: () => onSetMemberRole(selectedMember.id, promote ? "admin" : "participant"),
       });
     }
   }
@@ -400,21 +408,25 @@ export function GroupScreen({
             {selectedMember ? <span className={memberRoleClass}>{tr(selectedMember.role)}</span> : null}
           </div>
           {personActions.length ? (
-            <ModalActions className="mt-6 border-t border-[var(--line)] pt-4">
-              {personActions.map((action) => (
-                <Button key={action.label} variant={action.danger ? "danger" : "secondary"} disabled={memberBusy} aria-expanded={action.confirmation ? confirmation?.label === action.label : undefined} onClick={() => {
-                  if (!action.confirmation) {
-                    setConfirmation(null);
-                    void runPersonAction(action);
-                    return;
-                  }
-                  setMemberError(null);
-                  setConfirmation(confirmation?.label === action.label ? null : action);
-                }}>
-                  {action.label}
-                </Button>
-              ))}
-            </ModalActions>
+            <div className="mt-6 space-y-3 border-t border-[var(--line)] pt-4">
+              {[personActions.filter((action) => !action.danger), personActions.filter((action) => action.danger)].map((row, index) => row.length ? (
+                <ModalActions key={index}>
+                  {row.map((action) => (
+                    <Button key={action.label} variant={action.danger ? "danger" : "secondary"} disabled={memberBusy} aria-expanded={action.confirmation ? confirmation?.label === action.label : undefined} onClick={() => {
+                      if (!action.confirmation) {
+                        setConfirmation(null);
+                        void runPersonAction(action);
+                        return;
+                      }
+                      setMemberError(null);
+                      setConfirmation(confirmation?.label === action.label ? null : action);
+                    }}>
+                      {action.label}
+                    </Button>
+                  ))}
+                </ModalActions>
+              ) : null)}
+            </div>
           ) : null}
           {confirmation?.confirmation ? (
             <div className="mt-4">

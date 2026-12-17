@@ -541,7 +541,7 @@ function GoaAppContent() {
     await refreshBootstrap();
   }
 
-  async function setMemberRole(groupId: Id, userId: Id, role: "admin" | "participant") {
+  async function setMemberRole(groupId: Id, userId: Id, role: "admin" | "participant" | "owner") {
     if (!bootstrap) return;
     await apiRequest(API_PATHS.groupMember(groupId, userId), {
       method: "PATCH",

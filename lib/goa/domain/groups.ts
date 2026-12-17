@@ -332,7 +332,7 @@ export async function respondToMemberRequest(
  * A member walks away from a group they were added to, and takes their content with them: everything
  * they answered in its challenges is erased (`purgeMemberFromGroup`), not kept under a neutral label.
  * Rankings, the showcase and the thread are computed live, so they simply stop counting those answers.
- * The owner cannot leave (no ownership transfer yet — delete the group instead).
+ * The owner cannot leave: they hand the group to an admin first (`setGroupMemberRole` with `owner`), or delete it.
  */
 export async function leaveGroup(session: SessionContext, groupId: string) {
   return inTransaction(async (client) => {
@@ -429,8 +429,9 @@ export async function setGroupMemberRole(
   memberUserId: string,
   body: Record<string, unknown>,
 ) {
-  const role = body.role === "admin" ? "admin" : body.role === "participant" ? "participant" : null;
+  const role = body.role === "admin" ? "admin" : body.role === "participant" ? "participant" : body.role === "owner" ? "owner" : null;
   if (!role) throw new ApiError(400, "invalid_role", "Escolha admin ou participante.");
+  if (role === "owner") return transferGroupOwnership(session, groupId, memberUserId);
   return inTransaction(async (client) => {
     await requireGroupRole(session.user.id, groupId, ["owner"], client);
     if (memberUserId === session.user.id) {
@@ -463,6 +464,51 @@ export async function setGroupMemberRole(
       );
     }
     return { groupId, userId: memberUserId, role };
+  });
+}
+
+/**
+ * Owner-only: hands the group to one of its admins. A group has exactly one responsável, so the current one
+ * steps down to admin in the same transaction (first, for the one-active-owner index) and the admin takes over,
+ * `groups.owner_user_id` included. The new owner must still be under their own cap of owned groups.
+ */
+async function transferGroupOwnership(session: SessionContext, groupId: string, memberUserId: string) {
+  return inTransaction(async (client) => {
+    await requireGroupRole(session.user.id, groupId, ["owner"], client);
+    if (memberUserId === session.user.id) {
+      throw new ApiError(400, "cannot_change_self", "Você não pode mudar seu próprio papel por aqui.");
+    }
+    const group = await oneOrNull<{ id: string }>(
+      client,
+      "SELECT id FROM groups WHERE id = $1 AND kind = 'standard' AND archived_at IS NULL AND deleted_at IS NULL FOR UPDATE",
+      [groupId],
+    );
+    if (!group) throw new ApiError(404, "not_found", "Grupo não encontrado.");
+    const member = await oneOrNull<{ role: GroupRole }>(
+      client,
+      "SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2 AND removed_at IS NULL FOR UPDATE",
+      [groupId, memberUserId],
+    );
+    if (!member) throw new ApiError(404, "not_found", "Pessoa não encontrada no grupo.");
+    if (member.role !== "admin") {
+      throw new ApiError(400, "owner_must_be_admin", "Só um admin pode virar responsável pelo grupo.");
+    }
+    const owned = await oneOrNull<{ count: number }>(
+      client,
+      "SELECT count(*)::int AS count FROM groups WHERE owner_user_id = $1 AND kind = 'standard' AND archived_at IS NULL",
+      [memberUserId],
+    );
+    assertUnder(
+      owned?.count ?? 0,
+      LIMITS.groupsPerOwner,
+      "group_limit",
+      `Essa pessoa já é responsável por ${LIMITS.groupsPerOwner} grupos, o limite.`,
+    );
+    await client.query("UPDATE group_members SET role = 'admin' WHERE group_id = $1 AND user_id = $2", [groupId, session.user.id]);
+    await client.query("UPDATE group_members SET role = 'owner' WHERE group_id = $1 AND user_id = $2", [groupId, memberUserId]);
+    await client.query("UPDATE groups SET owner_user_id = $2, updated_at = now() WHERE id = $1", [groupId, memberUserId]);
+    await writeAudit(client, groupId, null, session.user.id, "group.ownership_transferred", "group", groupId, { ownerUserId: session.user.id }, { ownerUserId: memberUserId });
+    return { groupId, userId: memberUserId, role: "owner" as const };
   });
 }
 
