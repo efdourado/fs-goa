@@ -2350,17 +2350,6 @@
         "headlineCount": "{count, plural, one {# registro} other {# registros}}"
       }
     },
-    "download": {
-      "button": "Resultados",
-      "title": "Resultados",
-      "steps": "Imágenes de resultados",
-      "goTo": "Imagen {index}: {title}",
-      "one": "Descargar imagen",
-      "preparing": "Preparando…",
-      "retry": "Intentar de nuevo",
-      "saveError": "No se pudo guardar la imagen. Inténtalo de nuevo.",
-      "shareOne": "Guardar imagen"
-    },
     "duo": {
       "title": "Ustedes dos",
       "mix": {

@@ -2345,17 +2345,6 @@
         "headlineCount": "{count, plural, one {# check-in} other {# check-ins}}"
       }
     },
-    "download": {
-      "button": "Results",
-      "title": "Results",
-      "steps": "Result images",
-      "goTo": "Image {index}: {title}",
-      "one": "Download image",
-      "preparing": "Preparing…",
-      "retry": "Try again",
-      "saveError": "Couldn’t save the image. Try again.",
-      "shareOne": "Save image"
-    },
     "duo": {
       "title": "The two of you",
       "mix": {

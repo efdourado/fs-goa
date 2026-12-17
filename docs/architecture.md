@@ -29,7 +29,7 @@ app/
   api/[...path]/        o roteador REST
   goa/                  interface: api.ts (contrato), types.ts, ui.tsx (kit), telas e componentes
     screens/            uma tela por arquivo (início, grupo, desafio, gestão, acervo, modelos…)
-    story/              o fio: model.ts (puro) → thread-*.tsx (desenho) + almanac.tsx (páginas) + pages.tsx (PNG)
+    story/              o fio: model.ts (puro) → thread-*.tsx (desenho) + almanac.tsx (páginas)
     export/             o documento imprimível de um desafio (PDF pelo navegador)
     score.ts            a pontuação Goa, matemática pura
   results/ nova-senha/  páginas renderizadas no servidor (as demais montam GoaApp)
@@ -137,8 +137,7 @@ ranking por item que leem exatamente a nota do desafio, e a nota do acervo.
 (uma linha por pessoa atravessando os títulos, notas fixadas e um almanaque, pódio,
 gêneros, anos, críticos, pares, terreno comum, surpresas, citações, duo e solo com
 leituras próprias) ou **dated** (raias de dias, sequências, constância, recordes).
-`almanac.tsx` vira páginas paginadas; `pages.tsx` gera PNG 1600×2000 por
-`html-to-image`. O mesmo modelo serve o desafio, o link público e o modelo, a versão
+`almanac.tsx` vira páginas paginadas. O mesmo modelo serve o desafio, o link público e o modelo, a versão
 pública é montada no servidor (`public-story.ts`) com nomes mascarados, chaves
 opacas e **nenhum** comentário.
 

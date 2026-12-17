@@ -15,7 +15,6 @@ import { RatingSlider } from "../rating-slider";
 import { isSealed, RevealPanel, sealedRatingType } from "../reveal";
 import { ChallengeResults, useChallengeStory, usePreviewStory } from "../story/for-challenge";
 import { StoryView } from "../story/view";
-import { DownloadPagesButton, PagesDialog } from "../story/pages";
 import { ChallengeCopyDialog, ChallengeDeleteDialog, type CopyTarget } from "./challenge-actions";
 import { ChallengeDock } from "../bottom-dock";
 import dynamic from "next/dynamic";
@@ -1354,7 +1353,6 @@ export function ParticipantChallengeScreen({
 }) {
   const t = useTranslations("participant");
   const tExport = useTranslations("exportDoc");
-  const tPages = useTranslations("story.download");
   const tNav = useTranslations("nav");
   const trules = useTranslations("rules");
   const tStages = useTranslations("checkpointPlanner");
@@ -1368,7 +1366,7 @@ export function ParticipantChallengeScreen({
   const [addingItems, setAddingItems] = useState(false);
   // The PDF log, over the challenge.
   const [exporting, setExporting] = useState(false);
-  const [heroDialog, setHeroDialog] = useState<"pages" | "copy" | "delete" | null>(null);
+  const [heroDialog, setHeroDialog] = useState<"copy" | "delete" | null>(null);
   const closeExport = useCallback(() => setExporting(false), []);
   // The picked item's answer, in its own sheet over the list.
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
@@ -1525,7 +1523,7 @@ export function ParticipantChallengeScreen({
   const dateRequired = undatedDaily || (useItemPanel && perDayItem);
   const canDeleteEntry = challenge.status === "active" ? onDeleteEntry : undefined;
   const hasGroup = challenge.participants.length > 1;
-  // The thread: drawn on the Results tab, downloadable as pages from the header.
+  // The thread: drawn on the Results tab.
   const { input: storyInput, story } = useChallengeStory(challenge, entries);
   // A template preview has no entries of its own to read — the server sends its public thread instead.
   const previewStory = usePreviewStory(challenge);
@@ -1806,7 +1804,6 @@ export function ParticipantChallengeScreen({
                     <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={[
                       ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
                       { label: tExport("button"), onSelect: () => setExporting(true) },
-                      ...(story.kind !== "empty" || challenge.metrics?.length ? [{ label: tPages("button"), onSelect: () => setHeroDialog("pages") }] : []),
                       ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
                       ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
                     ]}>
@@ -1830,7 +1827,6 @@ export function ParticipantChallengeScreen({
               ? (
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-white/15 pt-5">
                   {previewActions}
-                  {previewStory ? <DownloadPagesButton compactOnMobile input={previewStory.input} story={previewStory.story} metrics={challenge.metrics ?? []} /> : null}
                   {previewEndActions}
                 </div>
               )
@@ -1840,7 +1836,6 @@ export function ParticipantChallengeScreen({
         </div>
         <ChallengeCoverRules rules={ruleSections} />
       </section>
-      {heroDialog === "pages" ? <PagesDialog input={storyInput} story={story} metrics={challenge.metrics ?? []} onClose={() => setHeroDialog(null)} /> : null}
       {heroDialog === "copy" && onDuplicate && onOpenCopy ? <ChallengeCopyDialog challenge={challenge} duplicateTargets={duplicateTargets ?? []} onDuplicate={onDuplicate} onOpenCopy={onOpenCopy} onClose={() => setHeroDialog(null)} /> : null}
       {heroDialog === "delete" && onDeleteChallenge ? <ChallengeDeleteDialog challenge={challenge} onDelete={onDeleteChallenge} onClose={() => setHeroDialog(null)} /> : null}
 

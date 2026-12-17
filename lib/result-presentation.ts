@@ -1,4 +1,4 @@
-/** Shared by Results, Manage previews and downloadable pages. */
+/** Shared by Results and Manage previews. */
 export interface ResultPresentation {
   hiddenPages: string[];
   pageOrder: string[];

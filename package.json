@@ -46,7 +46,6 @@
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "drizzle-orm": "0.45.4",
-    "html-to-image": "^1.11.13",
     "next": "^16.4.6",
     "next-intl": "^4.15.1",
     "pg": "^8.23.1",

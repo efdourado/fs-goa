@@ -191,7 +191,7 @@ export function ThreadPanel({ input, story, fit = false, interactive = true, bar
 
 /**
  * "The thread" of a challenge on screen: the drawing, then the almanac's pages in the paginator (named
- * tabs, previous/next) — one theme at a time instead of one long scroll. Downloading lives next to "Download PDF" (see `pages.tsx`).
+ * tabs, previous/next) — one theme at a time instead of one long scroll.
  */
 export function StoryView({ input, story, metrics = [] }: { input: StoryInput; story: Story; metrics?: Metric[] }) {
   const pages = useAlmanacPages(story, input, metrics);
