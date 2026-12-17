@@ -374,6 +374,30 @@ function StoryListToggle({ expanded, count, onClick }: { expanded: boolean; coun
   );
 }
 
+/**
+ * A list that starts with its first few rows: on screen the rest unfold behind the ranking's "Show more (+N)"; a
+ * downloaded image can't unfold, so it says "+N others" instead.
+ */
+function FoldedList({ rows, preview, full = false, as: List = "ol", className }: {
+  rows: ReactNode[];
+  preview: number;
+  full?: boolean;
+  as?: "ol" | "ul";
+  className?: string;
+}) {
+  const t = useTranslations("story");
+  const [open, setOpen] = useState(false);
+  const hidden = rows.length - preview;
+  return (
+    <>
+      <List className={className}>{open && !full ? rows : rows.slice(0, preview)}</List>
+      {hidden > 0 ? (full
+        ? <p className="mt-2 text-xs text-[var(--muted)]">{t("metricsMore", { count: hidden })}</p>
+        : <StoryListToggle expanded={open} count={hidden} onClick={() => setOpen((value) => !value)} />) : null}
+    </>
+  );
+}
+
 type WallQuote = { key: string; person: { id: Id; name: string }; text: string; about: string; caption: string };
 
 /**
@@ -734,12 +758,9 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
           {/* A form with several ratings (food, ambience, value): who leads each one, after genres and years. */}
           {s.dimensions.map(({ dimension, ranking }) => (
             <Chapter key={dimension.id} lead={t.rich("dimension.lead", { label: dimension.label, title: ranking[0].item.title, b: bold })}>
-              <ol className="space-y-2">
-                {ranking.slice(0, 3).map((row, index) => (
-                  <li key={row.item.id}><Bar label={<><span className="mr-1.5 tabular-nums text-[var(--muted)]">{index + 1}</span>{row.item.title}</>} value={row.average - dimension.min} max={dimension.max - dimension.min} strong={index === 0} figure={fmt(row.average)} tone={index === 0 ? "var(--ink)" : "var(--muted)"} /></li>
-                ))}
-              </ol>
-              {ranking.length > 3 ? <p className="mt-2 text-xs text-[var(--muted)]">{t("metricsMore", { count: ranking.length - 3 })}</p> : null}
+              <FoldedList className="space-y-2" preview={3} rows={ranking.map((row, index) => (
+                <li key={row.item.id}><Bar label={<><span className="mr-1.5 tabular-nums text-[var(--muted)]">{index + 1}</span>{row.item.title}</>} value={row.average - dimension.min} max={dimension.max - dimension.min} strong={index === 0} figure={fmt(row.average)} tone={index === 0 ? "var(--ink)" : "var(--muted)"} /></li>
+              ))} />
             </Chapter>
           ))}
         </Grid>
@@ -753,8 +774,7 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
       const nameA = firstName(d.a.name);
       const nameB = firstName(d.b.name);
       const titleRows = (rows: typeof d.met, lead: "a" | "b" | null) => (
-        <ul className="space-y-2 text-sm">
-          {rows.slice(0, 5).map((row) => (
+        <FoldedList as="ul" className="space-y-2 text-sm" preview={5} full={full} rows={rows.map((row) => (
             <li key={row.item.id}>
               <ItemBar title={row.item.title} year={row.item.year} end={<>
                 <span className={lead === "b" ? "text-[var(--muted)]" : "font-medium"} style={lead === "a" ? { color: toneA } : undefined}>{fmt(row.a)}</span>
@@ -762,9 +782,7 @@ export function useAlmanacPages(story: Story, input: StoryInput, metrics: Metric
                 <span className={lead === "a" ? "text-[var(--muted)]" : "font-medium"} style={lead === "b" ? { color: toneB } : undefined}>{fmt(row.b)}</span>
               </>} />
             </li>
-          ))}
-          {rows.length > 5 ? <li className="text-xs text-[var(--muted)]">{t("metricsMore", { count: rows.length - 5 })}</li> : null}
-        </ul>
+          ))} />
       );
       const argumentQuotes = d.argument ? s.quotes.filter((quote) => quote.item.id === d.argument!.item.id) : [];
       const span = Math.max(1e-9, input.scale.max - input.scale.min);
