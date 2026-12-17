@@ -161,7 +161,8 @@ test("role changes run directly while removals and cancellations confirm inside 
     await act(async () => findButton("@teste").click());
     const memberDialog = document.querySelector("dialog")!;
     const promote = findButton("Tornar admin", memberDialog);
-    assert.equal(findButton("Remover do grupo", memberDialog).nextElementSibling === promote, true);
+    // The role change comes first; removing sits on its own row underneath.
+    assert.ok(promote.compareDocumentPosition(findButton("Remover do grupo", memberDialog)) & 4, "Remove follows the role change");
     assert.equal(promote.hasAttribute("aria-expanded"), false);
     await act(async () => promote.click());
     assert.deepEqual(calls, ["role:u:admin"]);

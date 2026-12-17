@@ -19,6 +19,8 @@ function setup() {
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   dom.window.HTMLElement.prototype.scrollIntoView = () => undefined;
+  dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
   const root = createRoot(document.getElementById("root")!);
   const button = (label: string) => {
     const found = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label);
@@ -130,6 +132,7 @@ test("editing a saved expectation shows Save and blocks unchanged answers", asyn
     const entries = [{id:"guess-entry",userId:"me",itemId:"film",entryTypeId:"expectation",values:{guess:3}}] as Entry[];
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={entries} user={{id:"me"} as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item,values,_entry,_date,type) => {saved.push({type,values});}} />)));
     await act(async () => ui.button("Editar resposta").click());
+    assert.ok(document.querySelector("dialog"), "the lock opens the answer in a dialog");
     assert.equal([...document.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Cancelar").length,0);
     assert.equal(ui.save().disabled,true);
     const save = ui.save();
@@ -138,7 +141,8 @@ test("editing a saved expectation shows Save and blocks unchanged answers", asyn
     await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
     assert.equal(save.disabled,false);
     assert.equal(save.textContent?.trim(),"Salvar alterações","a saved guess is changed, not created");
-    await act(async () => ui.button("Cancelar").click());
+    // The edit dialog's × closes it without saving.
+    await act(async () => ui.button("Fechar").click());
     assert.equal(ui.hasSave(),false,"Save is hidden outside edit mode");
     await act(async () => ui.button("Editar resposta").click());
     assert.equal(ui.save().disabled,true,"canceling restores saved answers");

@@ -638,7 +638,7 @@ export function SessionLog({
                 {t("draftWaiting")}
               </StateButton>
             ) : null}
-            {!canEdit && unavailableMessage ? <p className="rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage}</p> : null}
+            {!canEdit && unavailableMessage ? <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage}</p> : null}
           </div>
         </CheckinLog>
       </section>

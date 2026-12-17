@@ -196,7 +196,7 @@ export function CheckinLog({
         canEdit ? <StateButton type="button" aria-label={actionLabel} onClick={openCorrection} className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--ink)] transition hover:opacity-70">
           {counterFinished || records.has(selectedDay) ? <SlidersIcon className="h-4 w-4" /> : <span className="text-lg leading-none" aria-hidden="true">＋</span>}
           {actionLabel}
-        </StateButton> : unavailableMessage ? <p className="text-sm text-[var(--muted)]">{unavailableMessage}</p> : null
+        </StateButton> : unavailableMessage ? <p className="goa-unavailable text-sm text-[var(--muted)]">{unavailableMessage}</p> : null
       ) : (
         <div className="border-t border-[var(--line)] pt-6">
           {!hideDayHeading ? <DayHeading day={selectedDay} today={today} action={dayAction} /> : null}
@@ -694,7 +694,7 @@ function CounterEditor({
         </div>
       ))}
       {!canEdit ? (
-        <p className="rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage ?? t("readOnly")}</p>
+        <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage ?? t("readOnly")}</p>
       ) : confirming && record ? (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-[13px]">
           <span className="mr-auto">{t("removeConfirm", { date: f.date(day), value: shown(saved ?? 0) })}</span>

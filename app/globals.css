@@ -342,6 +342,10 @@ button:focus-visible, a:focus-visible {
   --main: var(--control-line); --main-strong: var(--ink); --main-soft: var(--wash); --main-line: var(--line);
   --check: var(--control-line); --ok: var(--muted); --ok-soft: var(--wash);
 }
+/* The grey already says it is closed: the "read only" sentence under each form would only repeat it. */
+.goa-readonly .goa-unavailable { display: none; }
+/* A saved answer shows what was picked in the progress bar's green (grey again inside a read-only screen). */
+.goa-answered { --main: var(--check); --main-line: var(--check); }
 
 /* Every checkbox is a circle (a real one, or `.goa-check` drawn for a button that toggles like one): ticking it
    fills it with the main tint, pops it like the copy-link check, and the tick draws itself in from the left.
