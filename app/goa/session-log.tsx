@@ -207,6 +207,7 @@ export function SessionLog({
   onSave,
   onDelete,
   onAddItem,
+  dayOpensSheet = false,
 }: {
   challenge: ChallengeDetail;
   spec: SessionSpec;
@@ -218,6 +219,8 @@ export function SessionLog({
   onDelete?: (entryId: Id) => Promise<void>;
   /** Present for someone who may add items to the challenge — makes "New item" available in the tray. */
   onAddItem?: (title: string) => Promise<Id>;
+  /** Tapping a day opens its workout in the sheet at once: no day section under the strip. */
+  dayOpensSheet?: boolean;
 }) {
   const t = useTranslations("sessionLog");
   const tf = useTranslations("entryForm");
@@ -331,6 +334,8 @@ export function SessionLog({
   const isCreating = creating !== null;
   useEffect(() => { if (isCreating) newItemInput.current?.focus(); }, [isCreating]);
   const disabled = !canEdit;
+  // Read only, the day's workouts still show under the strip; only an editable log opens the sheet straight away.
+  const sheetFirst = dayOpensSheet && canEdit;
 
   function load(visit: Entry | null, onDay: string) {
     setEditing(visit);
@@ -366,10 +371,35 @@ export function SessionLog({
   }
   function writeDraft(onDay: string, draft: WorkoutDraft) {
     try { window.localStorage.setItem(draftKey(onDay), JSON.stringify(draft)); } catch { /* storage refused: the server save still runs */ }
+    markDraft(onDay, draft.rows.length);
   }
   function clearDraft(onDay: string) {
     try { window.localStorage.removeItem(draftKey(onDay)); } catch { /* nothing to clear */ }
+    markDraft(onDay, 0);
   }
+  // The days holding a draft with sets in it, for the strip's yellow. Read from this device once mounted.
+  const [draftDays, setDraftDays] = useState<ReadonlyMap<string, number>>(() => new Map());
+  function markDraft(onDay: string, count: number) {
+    setDraftDays((current) => {
+      if ((current.get(onDay) ?? 0) === count) return current;
+      const next = new Map(current);
+      if (count > 0) next.set(onDay, count); else next.delete(onDay);
+      return next;
+    });
+  }
+  useEffect(() => {
+    const prefix = `goa.workout.${challenge.id}.`;
+    const found = new Map<string, number>();
+    try {
+      for (let index = 0; index < window.localStorage.length; index += 1) {
+        const key = window.localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        const draft = JSON.parse(window.localStorage.getItem(key) ?? "null") as WorkoutDraft | null;
+        if (draft?.rows?.length) found.set(key.slice(prefix.length), draft.rows.length);
+      }
+    } catch { /* storage refused: no drafts to show */ }
+    setDraftDays(found);
+  }, [challenge.id]);
 
   async function autosave() {
     if (!canEdit) return;
@@ -424,10 +454,10 @@ export function SessionLog({
   }, [rows, visitValues]);
 
   /** Opens the sheet on a check-in (or a new one), with whatever this device kept of it. */
-  function openSheet(visit: Entry | null) {
+  function openSheet(visit: Entry | null, onDay = day) {
     skipNextChange.current = true;
-    load(visit, day);
-    const draft = readDraft(day);
+    load(visit, onDay);
+    const draft = readDraft(onDay);
     if (draft && draft.visitId === (visit?.id ?? null)) {
       skipNextChange.current = false;
       setRows(draft.rows.map((row) => ({ ...row, key: newRowKey() })));
@@ -573,7 +603,11 @@ export function SessionLog({
           deadline={challenge.endsOn ?? null}
           records={logRecords}
           selectedDay={day}
-          onSelectDay={selectDay}
+          drafts={draftDays}
+          onSelectDay={sheetFirst ? (next) => { selectDay(next); openSheet(visitsByDay.get(next)?.[0] ?? null, next); } : selectDay}
+          // With the sheet first, nothing sits under the strip (the strip itself opens the day).
+          formOpen={sheetFirst ? false : undefined}
+          onFormOpen={sheetFirst ? () => undefined : undefined}
           canEdit={canEdit}
           unavailableMessage={unavailableMessage}
           openEnded={!challenge.startsOn && !challenge.endsOn}
@@ -644,7 +678,19 @@ export function SessionLog({
       </section>
 
       {sheetOpen ? (
-        <BottomSheet tall wide title={day === today ? t("sheetToday") : t("sheetOnDay", { date: f.date(day, { day: "numeric", month: "short" }) })} onClose={closeSheet}>
+        <BottomSheet
+          tall
+          wide
+          title={day === today ? t("sheetToday") : t("sheetOnDay", { date: f.date(day, { day: "numeric", month: "short" }) })}
+          onClose={closeSheet}
+          // The bar stays at the sheet's bottom, under what scrolls, clear of the phone's home area.
+          footer={
+            <div className="grid auto-cols-fr grid-flow-col items-center gap-3">
+              {editing && onDelete ? <DeleteButton open={removing} onClick={() => setRemoving((open) => !open)} /> : null}
+              <Button className="w-full" onClick={closeSheet}>{t("done")}</Button>
+            </div>
+          }
+        >
           {/* One even rhythm: status, today's items, the rest to pick from, the check-in's own fields. */}
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-3">
@@ -847,11 +893,6 @@ export function SessionLog({
               />
             </div>
           ) : null}
-          {/* The bar stays at the bottom, clear of the phone's home area. */}
-          <div className="sticky bottom-0 -mx-5 mt-6 grid auto-cols-fr grid-flow-col items-center gap-3 border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4">
-            {editing && onDelete ? <DeleteButton open={removing} onClick={() => setRemoving((open) => !open)} /> : null}
-            <Button className="w-full" onClick={closeSheet}>{t("done")}</Button>
-          </div>
         </BottomSheet>
       ) : null}
     </div>

@@ -168,7 +168,8 @@ export function FeedbackForm() {
 
       <StatusMessage error={error} />
       {/* Send stays pinned to the sheet's bottom edge while the questions scroll. */}
-      <div className="sticky bottom-0 -mx-5 -mb-8 grid border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4">
+      {/* Over the sheet's bottom padding (--modal-pad), so nothing shows under it and no gap is left beneath. */}
+      <div className="sticky bottom-[calc(var(--modal-pad)*-1)] z-10 -mx-[var(--modal-x)] -mb-[var(--modal-pad)] grid border-t border-[var(--line)] bg-[var(--paper)] px-[var(--modal-x)] pb-[var(--modal-gap)] pt-4">
         <Button type="submit" disabled={busy || !ready}>{busy ? t("sending") : t("send")}</Button>
       </div>
     </form>

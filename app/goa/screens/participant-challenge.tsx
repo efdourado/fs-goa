@@ -1388,6 +1388,8 @@ export function ParticipantChallengeScreen({
   const closeExport = useCallback(() => setExporting(false), []);
   // The picked item's answer, in its own sheet over the list.
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
+  // A daily check-in kept alone (no group): the day's answer opens in a modal over the page.
+  const [checkinFormOpen, setCheckinFormOpen] = useState(false);
   // A shared answer has no author (`userId` is null), so it rides along with every person's own.
   const ownEntries = entries.filter((entry) => !entry.userId || entry.userId === user?.id);
   const sharedTypes = challenge.entryTypes.filter((type) => type.answerScope === "shared");
@@ -1635,12 +1637,15 @@ export function ParticipantChallengeScreen({
   // An item list is the page itself: a row opens its answer in a sheet, so there is no Today tab to fill it in.
   // A habit's daily check-in and a workout's sessions, with no list to tap, keep Today.
   const listMode = !preview && !sessionSpec && !undatedDaily && (sessionMode || sortedItems.length > 0 || canAddItems);
-  const activeTab: ParticipantTab = preview ? "results" : listMode && tab === "today" ? (hasGroup ? "grupo" : "results") : tab;
+  // A daily check-in or a workout is one page too: the check-ins on top (a day opens its answer in a modal or the
+  // workout's sheet), then the group and the results. No Today tab, with or without a group.
+  const checkinPage = !preview && challenge.status !== "draft" && (Boolean(sessionSpec) || (undatedDaily && !logItem));
+  const activeTab: ParticipantTab = preview ? "results" : (listMode || checkinPage) && tab === "today" ? (hasGroup ? "grupo" : "results") : tab;
   // A closed challenge still opens Today (or the list and its sheets), read only, its greens turned to greys.
-  const closedToday = (activeTab === "today" || listMode) && challenge.status === "closed";
+  const closedToday = (activeTab === "today" || listMode || checkinPage) && challenge.status === "closed";
   const tabs: Array<{ id: ParticipantTab }> = preview
     ? [{ id: "results" }]
-    : listMode
+    : listMode || checkinPage
       ? hasGroup ? [{ id: "grupo" }, { id: "results" }] : [{ id: "results" }]
       : hasGroup
         ? [{ id: "today" }, { id: "grupo" }, { id: "results" }]
@@ -1690,6 +1695,21 @@ export function ParticipantChallengeScreen({
   ) : null;
 
 
+  const sessionLog = sessionSpec ? (
+    <SessionLog
+      challenge={challenge}
+      spec={sessionSpec}
+      entries={entries}
+      userId={user?.id}
+      canEdit={Boolean(onSaveSession) && !sessionUnavailable}
+      unavailableMessage={sessionUnavailable}
+      onSave={(payload, entry) => onSaveSession!(payload, entry)}
+      onDelete={canDeleteEntry}
+      onAddItem={challenge.status === "active" ? onAddSessionItem : undefined}
+      dayOpensSheet={checkinPage}
+    />
+  ) : null;
+
   // The picked item's answer: the card on Today, or the body of the item's sheet (whose title already names it).
   const answerCard = (sheet: boolean) => (
     <div>
@@ -1732,11 +1752,13 @@ export function ParticipantChallengeScreen({
             canEdit={!unavailableMessage && Boolean(onSaveEntry)}
             unavailableMessage={unavailableMessage}
             openEnded={!challenge.startsOn && !challenge.endsOn && !logOpensOn && !logDueOn}
+            formOpen={checkinPage ? checkinFormOpen : undefined}
+            onFormOpen={checkinPage ? setCheckinFormOpen : undefined}
           >
             {logItem ? (
               <ItemEntryPanel key={`${logItem.id}-no-session`} challenge={challenge} item={logItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} />
             ) : (
-              <DynamicEntryForm key={`daily-${effectiveOccurredOn}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={effectiveOccurredOn === today ? t("yourResponseToday") : effectiveOccurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(effectiveOccurredOn,{day:"numeric",month:"long"})})} fields={challenge.fields} item={null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(null, values, entry, effectiveOccurredOn)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
+              <DynamicEntryForm key={`daily-${effectiveOccurredOn}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} alwaysEditable={checkinPage} hideEditButton={checkinPage} heading={checkinPage ? undefined : effectiveOccurredOn === today ? t("yourResponseToday") : effectiveOccurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(effectiveOccurredOn,{day:"numeric",month:"long"})})} fields={challenge.fields} item={null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={async (values, entry) => { await onSaveEntry!(null, values, entry, effectiveOccurredOn); setCheckinFormOpen(false); }} onDelete={currentEntry && canDeleteEntry ? async () => { await canDeleteEntry(currentEntry.id); setCheckinFormOpen(false); } : undefined} />
             )}
           </CheckinLog>
         ) : null}
@@ -1840,6 +1862,9 @@ export function ParticipantChallengeScreen({
           not inside either tab's own body. */}
       {checkpointPicker && (listMode || activeTab !== "results") ? <div className={cx("mt-5", closedToday && "goa-readonly")}>{checkpointPicker}</div> : null}
 
+      {/* The check-ins lead the page; the tabs (the group, the results) follow them. */}
+      {checkinPage ? <div className={cx("mt-5", closedToday && "goa-readonly")}>{sessionSpec ? sessionLog : answerCard(false)}</div> : null}
+
       {tabs.length > 1 ? (
         <nav className="mt-5 hidden gap-1 rounded-2xl bg-[var(--wash-strong)]/70 p-1 sm:flex" aria-label={t("navAria")}>
           {tabs.map((item) => <StateButton className={cx("min-h-11 flex-1 rounded-xl px-3 text-sm font-light", activeTab === item.id ? "bg-[var(--paper)] text-[var(--ink-strong)] shadow-[var(--elevate-1)]" : "text-[var(--muted)] transition hover:text-[var(--ink-strong)]")} type="button" onClick={() => onTab(item.id)} key={item.id}>{t(`tabs.${item.id}`)}</StateButton>)}
@@ -1848,19 +1873,7 @@ export function ParticipantChallengeScreen({
 
       <div className={cx("mt-5", closedToday && activeTab === "today" && "goa-readonly")}>
         {activeTab === "today" && challenge.status !== "draft" ? (
-          sessionSpec ? (
-            <SessionLog
-              challenge={challenge}
-              spec={sessionSpec}
-              entries={entries}
-              userId={user?.id}
-              canEdit={Boolean(onSaveSession) && !sessionUnavailable}
-              unavailableMessage={sessionUnavailable}
-              onSave={(payload, entry) => onSaveSession!(payload, entry)}
-              onDelete={canDeleteEntry}
-              onAddItem={challenge.status === "active" ? onAddSessionItem : undefined}
-            />
-          ) : challenge.submissionMode !== "free" && !selectedItem && !undatedDaily ? (
+          sessionSpec ? sessionLog : challenge.submissionMode !== "free" && !selectedItem && !undatedDaily ? (
             <FaceEmptyState title={t("noCheckpointTitle")} />
           ) : (
             answerCard(false)

@@ -83,6 +83,9 @@ export function CheckinLog({
   children,
   hideDayHeading = false,
   dayAction,
+  formOpen,
+  onFormOpen,
+  drafts,
 }: {
   from: string;
   to: string;
@@ -107,6 +110,14 @@ export function CheckinLog({
   children?: ReactNode;
   hideDayHeading?: boolean;
   dayAction?: ReactNode;
+  /**
+   * With these, the form (`children`) opens in a modal instead of sitting under the strip: picking a day, or the
+   * button under it, opens that day's answer. Closing it is the caller's (after a save, too).
+   */
+  formOpen?: boolean;
+  onFormOpen?: (open: boolean) => void;
+  /** Days with something kept on this device and not saved yet, with how many things it holds: drawn in the draft yellow. */
+  drafts?: ReadonlyMap<string, number>;
 }) {
   const t = useTranslations("checkinLog");
   const [mode, setMode] = useState<EntryMode>(counter?.entry ?? "amount");
@@ -154,6 +165,8 @@ export function CheckinLog({
       setDraft(null);
     }
     onSelectDay(day);
+    // A day is the way in: it opens that day's answer (read only when it can't be edited, if there is one).
+    if (onFormOpen && !counter && (canEdit || records.has(day))) onFormOpen(true);
   }
 
   return (
@@ -188,7 +201,7 @@ export function CheckinLog({
               </p>
             </div>
           </div>
-          <DayStrip days={days} today={today} deadline={deadline} records={records} selectedDay={selectedDay} onSelect={select} />
+          <DayStrip days={days} today={today} deadline={deadline} records={records} drafts={drafts} selectedDay={selectedDay} onSelect={select} />
         </div>
       )}
 
@@ -197,12 +210,17 @@ export function CheckinLog({
           {counterFinished || records.has(selectedDay) ? <SlidersIcon className="h-4 w-4" /> : <span className="text-lg leading-none" aria-hidden="true">＋</span>}
           {actionLabel}
         </StateButton> : unavailableMessage ? <p className="goa-unavailable text-sm text-[var(--muted)]">{unavailableMessage}</p> : null
+      ) : onFormOpen ? (
+        !canEdit && unavailableMessage ? <p className="goa-unavailable text-sm text-[var(--muted)]">{unavailableMessage}</p> : null
       ) : (
         <div className="border-t border-[var(--line)] pt-6">
           {!hideDayHeading ? <DayHeading day={selectedDay} today={today} action={dayAction} /> : null}
           {children}
         </div>
       )}
+      {onFormOpen && formOpen && !counter ? (
+        <Dialog wide title={registerLabel(selectedDay)} onClose={() => onFormOpen(false)}>{children}</Dialog>
+      ) : null}
       {counter && correcting ? <Dialog wide title={counterFinished ? t("correct") : registerLabel(correctionDay)} busy={correctionBusy} onClose={() => {if (!correctionBusy) {setCorrecting(false); setDraft(null);}}}>
         <CounterEditor
           key={`${correctionDay}-${records.get(correctionDay)?.entry.id ?? "new"}`}
@@ -259,6 +277,7 @@ function DayStrip({
   today,
   deadline,
   records,
+  drafts,
   selectedDay,
   onSelect,
 }: {
@@ -266,6 +285,7 @@ function DayStrip({
   today: string;
   deadline?: string | null;
   records: ReadonlyMap<string, LogRecord>;
+  drafts?: ReadonlyMap<string, number>;
   selectedDay: string;
   onSelect: (day: string) => void;
 }) {
@@ -290,7 +310,8 @@ function DayStrip({
           const future = day > today;
           const isDeadline = day === deadline;
           const picked = day === selectedDay;
-          const state = record ? "done" : future ? "future" : "missed";
+          // A draft (unsaved, kept on this device) outranks the saved record: the day isn't finished yet.
+          const state = drafts?.has(day) ? "draft" : record ? "done" : future ? "future" : "missed";
           const label = dayLabel(day, today);
           const aria = record
             ? record.value !== null ? t("dayAriaValue", { date: label, value: chipNumber(record.value) }) : t("dayAriaDone", { date: label })
@@ -307,23 +328,29 @@ function DayStrip({
                 onClick={() => onSelect(day)}
                 className={cx(
                   "grid w-11 flex-none justify-items-center gap-1.5 rounded-[14px] border pb-2.5 pt-2 transition",
-                  picked ? "border-[var(--main)] bg-[var(--main-soft)]" : "border-transparent enabled:hover:bg-[var(--wash)]",
+                  // The picked day is a quiet grey tile, no coloured frame: the circle inside already says how it went.
+                  "border-transparent",
+                  picked ? "bg-[var(--wash-strong)]" : "enabled:hover:bg-[var(--wash)]",
                   future && "cursor-default opacity-45",
                 )}
               >
                 <span className="text-[10px] uppercase tracking-[0.06em] text-[var(--muted)]">{f.date(day, { weekday: "short" }).replace(".", "")}</span>
-                <span className={cx("text-[13px] tabular-nums", day === today && "font-semibold text-[var(--main-strong)]")}>{Number(day.slice(8))}</span>
+                {/* Today by weight and ink alone: dark and bold, the other days lighter. */}
+                <span className={cx("text-[13px] tabular-nums", day === today ? "font-semibold text-[var(--ink-strong)]" : "text-[var(--muted)]")}>{Number(day.slice(8))}</span>
                 <span
                   className={cx(
                     "grid h-8 w-8 place-items-center rounded-full text-[11px] font-medium tabular-nums",
-                    state === "done" && "bg-[var(--main)] text-white",
-                    state === "missed" && day !== today && "border-[1.5px] border-dashed border-[var(--line)] text-[var(--muted)]",
-                    state === "missed" && day === today && "border-[1.5px] border-[var(--main)] text-[var(--main)]",
+                    // The same green as a finished item's check in the item list.
+                    state === "done" && "bg-[var(--check)] text-white",
+                    // The yellow of a draft challenge.
+                    state === "draft" && "bg-[var(--status-draft)] text-white",
+                    state === "missed" && "border-[1.5px] border-dashed border-[var(--line)] text-[var(--muted)]",
                     state === "future" && (isDeadline ? "border-[1.5px] border-[var(--main-2)] text-[var(--main-2)]" : "bg-[var(--wash)]"),
                   )}
                   aria-hidden="true"
                 >
-                  {record ? (record.value !== null ? chipNumber(record.value) : <CheckMark />) : future ? (isDeadline ? <FlagMark /> : "") : "+"}
+                  {/* A draft isn't done: no check, only how many things it holds. */}
+                  {state === "draft" ? chipNumber(drafts?.get(day) ?? 0) : record ? (record.value !== null ? chipNumber(record.value) : <CheckMark />) : future ? (isDeadline ? <FlagMark /> : "") : "+"}
                 </span>
               </StateButton>
             </div>
@@ -331,8 +358,9 @@ function DayStrip({
         })}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-[var(--muted)]">
-        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[var(--main)]" />{t("legendDone")}</span>
+        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[var(--check)]" />{t("legendDone")}</span>
         <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-[1.5px] border-dashed border-[var(--muted)]" />{t("legendMissed")}</span>
+        {drafts?.size ? <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-[var(--status-draft)]" />{t("legendDraft")}</span> : null}
         {deadline ? <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--main-2)]" />{t("legendDeadline")}</span> : null}
       </div>
     </div>

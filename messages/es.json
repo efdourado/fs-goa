@@ -1192,7 +1192,8 @@
     "behindCount": "{count} por detrás del ritmo",
     "leftPerDayCount": "Faltan <b>{left}</b>{unit} · <b>{perDay}</b> por día hasta el {date}",
     "leftCount": "Faltan <b>{left}</b>{unit}",
-    "pageOverflow": "Se superó el límite de páginas."
+    "pageOverflow": "Se superó el límite de páginas.",
+    "legendDraft": "Borrador"
   },
   "entryForm": {
     "fillField": "Completa el campo “{label}”.",

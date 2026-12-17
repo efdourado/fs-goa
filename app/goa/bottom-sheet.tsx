@@ -20,6 +20,7 @@ export function BottomSheet({
   children,
   tall = false,
   wide = false,
+  footer,
 }: {
   title: string;
   onClose: () => void;
@@ -28,6 +29,8 @@ export function BottomSheet({
   tall?: boolean;
   /** More room for forms with several side-by-side fields on desktop. */
   wide?: boolean;
+  /** Actions pinned under the scrolling body (never scrolled past, nothing showing beneath them). */
+  footer?: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -114,9 +117,10 @@ export function BottomSheet({
           tall ? "max-h-[92dvh] min-h-[70dvh] sm:min-h-0" : "max-h-[85dvh]",
         )}
       >
-        <div className="shrink-0 touch-none select-none px-5 pt-2 sm:touch-auto" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
-        <div className="mx-auto mb-3 mt-1.5 h-1.5 w-10 rounded-full bg-[var(--wash-strong)]" aria-hidden="true" />
-        <div className="mb-4 flex items-center justify-between">
+        {/* A phone gets the drag handle; a computer the same header as every other modal, a line under the title. */}
+        <div className="shrink-0 touch-none select-none px-5 pt-2 sm:touch-auto sm:border-b sm:border-[var(--line)] sm:px-6 sm:py-4" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
+        <div className="mx-auto mb-3 mt-1.5 h-1.5 w-10 rounded-full bg-[var(--wash-strong)] sm:hidden" aria-hidden="true" />
+        <div className="mb-4 flex items-center justify-between sm:mb-0">
           <h2 id={titleId} className="text-lg font-medium tracking-[-0.02em]">{title}</h2>
           <StateButton
             type="button"
@@ -128,10 +132,19 @@ export function BottomSheet({
           </StateButton>
         </div>
         </div>
-        {/* Its own 2rem under the content plus the phone's home bar. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[var(--modal-pad)] [--modal-gap:calc(1rem+env(safe-area-inset-bottom))] [--modal-pad:calc(2rem+env(safe-area-inset-bottom))]">
+        {/* Its own 2rem under the content plus the phone's home bar; a computer's modal pads 1.5rem all round. With a
+            footer, the home bar is the footer's to clear. --modal-x is the side padding, for anything that runs edge to edge. */}
+        <div className={cx(
+          "min-h-0 flex-1 overflow-y-auto px-[var(--modal-x)] pb-[var(--modal-pad)] [--modal-x:1.25rem] sm:pt-6 sm:[--modal-gap:1.5rem] sm:[--modal-pad:1.5rem] sm:[--modal-x:1.5rem]",
+          footer ? "[--modal-gap:1rem] [--modal-pad:1.5rem]" : "[--modal-gap:calc(1rem+env(safe-area-inset-bottom))] [--modal-pad:calc(2rem+env(safe-area-inset-bottom))]",
+        )}>
           <InModal.Provider value>{children}</InModal.Provider>
         </div>
+        {footer ? (
+          <div className="shrink-0 border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pb-4">
+            <InModal.Provider value>{footer}</InModal.Provider>
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,
