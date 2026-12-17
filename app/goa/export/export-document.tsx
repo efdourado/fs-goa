@@ -10,8 +10,8 @@ import { CloseIcon, cx, modalIconButtonClass } from "../ui";
 import type { ChallengeDetail, Entry, Id } from "../types";
 import { dateKeyInSaoPaulo, parseCommentBlocks } from "../utils";
 import {
-  buildExportModel, coverLines, type DocChapter, type DocColor, type DocEntry, type DocItem,
-  type DocPerson, type DocStat, type ExportModel,
+  buildExportModel, coverLines, longestStreak, type DocChapter, type DocColor, type DocEntry, type DocItem,
+  type DocMark, type DocPerson, type DocStat, type ExportModel,
 } from "./model";
 
 type Section = "cover" | "rules" | "items" | "diary" | "records";
@@ -491,6 +491,73 @@ function Diary({ model, doc, people }: { model: ExportModel; doc: Doc; people: M
   );
 }
 
+const mark = (value: DocMark, doc: Doc) => `${doc.n(value.value)}${value.unit ? ` ${value.unit}` : ""}`;
+
+/**
+ * A workout in one page: no exercise lists month by month (those only repeat themselves), just how often it
+ * happened. A few numbers, every month as a small calendar, and which weekdays carried it.
+ */
+function WorkoutOverview({ model, doc }: { model: ExportModel; doc: Doc }) {
+  const sessions = model.diary.reduce((sum, month) => sum + month.entries.length, 0);
+  const days = model.diary.flatMap((month) => month.days.map((row) => row.day)).sort();
+  const span = days.length ? Math.round((dayDate(days.at(-1)!).getTime() - dayDate(days[0]).getTime()) / 86_400_000) + 1 : 0;
+  const weeks = Math.max(1, Math.ceil(span / 7));
+  const byWeekday = WEEK.map(() => 0);
+  for (const day of days) byWeekday[dayDate(day).getDay()] += 1;
+  const peak = Math.max(1, ...byWeekday);
+  const favourite = byWeekday.indexOf(Math.max(...byWeekday));
+  const weekday = (offset: number, style: "narrow" | "long") => doc.day(`2026-01-${String(4 + offset).padStart(2, "0")}`, { weekday: style });
+  const stats = [
+    { value: doc.n(sessions), label: doc.t("workout.sessions") },
+    { value: doc.n(Math.round((sessions / weeks) * 10) / 10), label: doc.t("workout.perWeek") },
+    { value: doc.t("streakValue", { count: longestStreak(days) }), label: doc.t("stats.streak") },
+    { value: weekday(favourite, "long"), label: doc.t("workout.favourite") },
+  ];
+  return (
+    <section className="xd-page">
+      <h2 className="xd-h2">{doc.t("diaryTitleSessions")}</h2>
+      <p className="xd-lede">{doc.t("workout.lede", { sessions, weeks })}</p>
+      <div className="xd-stats xd-stats-top">
+        {stats.map((stat) => <div className="xd-stat" key={stat.label}><b>{stat.value}</b><span>{stat.label}</span></div>)}
+      </div>
+      <div className="xd-months">
+        {model.diary.filter((month) => month.month).map((month) => {
+          const logged = new Map(month.days.map((row) => [row.day, row.personKeys]));
+          return (
+            <div className="xd-mini" key={month.month}>
+              <div className="xd-mini-head">
+                <h3>{doc.day(`${month.month}-15`, { month: "long" })} <span>{month.month.slice(0, 4)}</span></h3>
+                <p>{doc.n(month.entries.length)}</p>
+              </div>
+              <div className="xd-cal" aria-hidden="true">
+                {WEEK.map((offset) => <span key={offset}>{weekday(offset, "narrow")}</span>)}
+                {monthCells(month.month).map((day, index) => {
+                  if (!day) return <i key={index} />;
+                  const keys = logged.get(day);
+                  return <i key={index} className={keys ? `on${keys.length > 1 ? " many" : ""}` : undefined}>{Number(day.slice(8))}</i>;
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="xd-rhythm">
+        <p className="xd-plot-label">{doc.t("workout.rhythm")}</p>
+        <div className="xd-rhythm-bars">
+          {WEEK.map((offset) => (
+            <div key={offset} className={offset === favourite ? "top" : undefined}>
+              <b>{doc.n(byWeekday[offset])}</b>
+              <i style={{ height: `${(byWeekday[offset] / peak) * 100}%` }} />
+              <span>{weekday(offset, "narrow")}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Each exercise once: how often, where it started, its best set, and how far it moved. */
 function Records({ model, doc, showDates }: { model: ExportModel; doc: Doc; showDates: boolean }) {
   return (
     <section className="xd-page">
@@ -503,20 +570,29 @@ function Records({ model, doc, showDates }: { model: ExportModel; doc: Doc; show
               <th aria-hidden="true" />
               <th>{doc.t("col.item")}</th>
               <th className="score">{doc.t("col.sessions")}</th>
+              <th>{doc.t("col.first")}</th>
               <th>{doc.t("col.best")}</th>
+              <th>{doc.t("col.gain")}</th>
               {showDates ? <th>{doc.t("col.date")}</th> : null}
             </tr>
           </thead>
           <tbody>
-            {model.records.map((record, index) => (
-              <tr key={record.itemId}>
-                <td className="num">{String(index + 1).padStart(2, "0")}</td>
-                <td className="title">{record.title}</td>
-                <td className="score">{doc.n(record.sessions)}</td>
-                <td className="small">{record.bests.map((best) => `${best.label} ${doc.n(best.value)}${best.unit ? ` ${best.unit}` : ""}`).join(" · ")}</td>
-                {showDates ? <td className="small muted">{record.lastDay ? doc.day(record.lastDay, { day: "2-digit", month: "2-digit", year: "2-digit" }) : null}</td> : null}
-              </tr>
-            ))}
+            {model.records.map((record, index) => {
+              const gain = record.best && record.first !== null ? record.best.lead.value - record.first : null;
+              return (
+                <tr key={record.itemId}>
+                  <td className="num">{String(index + 1).padStart(2, "0")}</td>
+                  <td className="title">{record.title}</td>
+                  <td className="score">{doc.n(record.sessions)}</td>
+                  <td className="small muted">{record.best && record.first !== null ? mark({ ...record.best.lead, value: record.first }, doc) : null}</td>
+                  <td className="small">
+                    {record.best ? <><b>{mark(record.best.lead, doc)}</b>{record.best.rest.length ? <span className="muted"> · {record.best.rest.map((row) => `${row.label} ${mark(row, doc)}`).join(" · ")}</span> : null}</> : null}
+                  </td>
+                  <td className={cx("small", gain && gain > 0 ? "gain" : "muted")}>{gain ? `${gain > 0 ? "+" : "−"}${mark({ ...record.best!.lead, value: Math.abs(gain) }, doc)}` : "="}</td>
+                  {showDates ? <td className="small muted">{record.lastDay ? doc.day(record.lastDay, { day: "2-digit", month: "2-digit", year: "2-digit" }) : null}</td> : null}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -618,7 +694,7 @@ export function ExportDocument({ challenge, entries, userId, fontClassName = "",
           {shown("cover") ? <Cover challenge={challenge} model={model} doc={doc} footer={onlyCover ? colophon : undefined} /> : null}
           {shown("rules") ? <HowItWorks challenge={challenge} doc={doc} /> : null}
           {shown("items") ? <Items model={model} doc={doc} people={people} showWhen={showWhen} /> : null}
-          {shown("diary") ? <Diary model={model} doc={doc} people={people} /> : null}
+          {shown("diary") ? (model.sessionMode ? <WorkoutOverview model={model} doc={doc} /> : <Diary model={model} doc={doc} people={people} />) : null}
           {shown("records") ? <Records model={model} doc={doc} showDates={showWhen} /> : null}
           {onlyCover ? null : colophon}
         </article>

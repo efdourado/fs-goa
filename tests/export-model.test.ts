@@ -160,3 +160,31 @@ test("na capa, uma coluna com muitas notas iguais para em três pontos e um ⋮,
   assert.equal(plot.match(/r="0.55"/g)?.length, 3, "o ⋮ são três pontinhos");
   assert.equal(plot.match(/r="2.4" fill="#98948a"/g)?.length, 2, "seis empatados: a melhor e mais dois pontos, não seis");
 });
+
+test("num treino, cada exercício mostra onde começou e a melhor série inteira, sem misturar séries", () => {
+  const session = { id: "sess", name: "Treino", semanticKey: "treino", purpose: "checkin", answerScope: "individual", parentTypeId: null, fields: [] };
+  const record = {
+    id: "rec", name: "Desempenho", semanticKey: "desempenho", purpose: "progress", answerScope: "individual", parentTypeId: "sess",
+    fields: [
+      { id: "peso", key: "peso", label: "Peso", type: "number", required: true, config: { unit: "kg" } },
+      { id: "reps", key: "reps", label: "Reps", type: "number", required: true },
+    ],
+  };
+  const gym = {
+    ...challenge, title: "Treino", participants: [{ id: "p1", userId: "dudu", name: "Dudu" }], entryTypes: [session, record], ruleSections: [],
+    items: [{ id: "supino", title: "Supino", position: 0 }],
+  } as unknown as ChallengeDetail;
+  const day = (id: string, occurredOn: string, weight: number, reps: number): Entry[] => [
+    entry({ id, userId: "dudu", participantName: "Dudu", entryTypeId: "sess", occurredOn }),
+    entry({ id: `${id}-s`, userId: "dudu", participantName: "Dudu", entryTypeId: "rec", parentEntryId: id, itemId: "supino", occurredOn, values: { peso: weight, reps } }),
+  ];
+  const model = buildExportModel({
+    challenge: gym, userId: "dudu", words,
+    entries: [...day("a", "2026-01-05", 60, 14), ...day("b", "2026-01-07", 70, 6), ...day("c", "2026-01-09", 70, 8), ...day("d", "2026-01-12", 65, 15)],
+  });
+  const [supino] = model.records;
+  assert.equal(supino.sessions, 4);
+  assert.equal(supino.first, 60);
+  // The heaviest set with its own reps (70 × 8), never 70 kg with the 15 reps of a lighter day.
+  assert.deepEqual(supino.best, { lead: { label: "Peso", value: 70, unit: "kg" }, rest: [{ label: "Reps", value: 8, unit: null }] });
+});

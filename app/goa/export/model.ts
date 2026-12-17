@@ -126,12 +126,17 @@ export function summariseMonth(entries: DocEntry[]): DocMonthLine[] {
   return [...lines.values()].filter((line) => line.bests.length).sort((a, b) => b.times - a.times || a.order - b.order).map((line) => ({ name: line.name, personKey: line.personKey, times: line.times, bests: line.bests }));
 }
 
+export interface DocMark { label: string; value: number; unit: string | null }
+
 export interface DocRecord {
   itemId: Id;
   title: string;
   chapter: number;
   sessions: number;
-  bests: Array<{ label: string; value: number; unit: string | null }>;
+  /** The best set by its lead number (the first one, a weight), with the rest of that same set beside it, never mixed with others. */
+  best: { lead: DocMark; rest: DocMark[] } | null;
+  /** The lead number the first time, so the page can show how far it moved. */
+  first: number | null;
   lastDay: string | null;
 }
 
@@ -423,21 +428,28 @@ export function buildExportModel(input: {
       }
     }
     for (const item of sortedItems) {
-      const docs = perItem.get(item.id);
-      if (!docs?.length) continue;
-      const bests = new Map<string, number>();
-      const units = new Map<string, string | null>();
+      const docs = (perItem.get(item.id) ?? []).slice().sort((a, b) => (a.day ?? "").localeCompare(b.day ?? ""));
+      if (!docs.length) continue;
+      const marks = (doc: DocEntry): DocMark[] => doc.values
+        .filter((value) => value.number !== null).map((value) => ({ label: value.label, value: value.number!, unit: value.unit }));
+      const lead = docs.map(marks).find((row) => row.length)?.[0]?.label ?? null;
+      let best: DocRecord["best"] = null;
+      let first: number | null = null;
       for (const doc of docs) {
-        for (const value of doc.values) {
-          if (value.number === null) continue;
-          units.set(value.label, value.unit);
-          bests.set(value.label, Math.max(bests.get(value.label) ?? -Infinity, value.number));
+        const row = marks(doc);
+        const head = row.find((mark) => mark.label === lead);
+        if (!head) continue;
+        if (first === null) first = head.value;
+        const rest = row.filter((mark) => mark !== head);
+        const restSum = rest.reduce((sum, mark) => sum + mark.value, 0);
+        // The heaviest set wins; at the same weight, the one with more reps.
+        if (!best || head.value > best.lead.value || (head.value === best.lead.value && restSum >= best.rest.reduce((sum, mark) => sum + mark.value, 0))) {
+          best = { lead: head, rest };
         }
       }
       records.push({
         itemId: item.id, title: item.title, chapter: chapterOf.get(item.id) ?? 0, sessions: docs.length,
-        bests: [...bests].map(([label, value]) => ({ label, value, unit: units.get(label) ?? null })),
-        lastDay: latest(docs.map((doc) => doc.day)),
+        best, first, lastDay: latest(docs.map((doc) => doc.day)),
       });
     }
   }

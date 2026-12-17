@@ -411,6 +411,25 @@
 .xd-summary td.xd-times { width: 12mm; font-variant-numeric: tabular-nums; color: var(--xd-soft); white-space: nowrap; }
 .xd-summary .xd-who { display: block; margin-top: 0.4mm; font-size: 6.5pt; }
 
+/* ── A workout's overview: the months as small calendars, three to a row, and the week's rhythm ── */
+.xd-stats-top { margin-top: 8mm; border-top: 0; padding-top: 0; }
+.xd-months { margin-top: 9mm; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7mm 8mm; }
+.xd-mini { break-inside: avoid; }
+.xd-mini-head { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 0.6mm solid var(--c); padding-bottom: 1.5mm; margin-bottom: 2.5mm; }
+.xd-mini-head h3 { font-size: 10.5pt; font-weight: 600; color: var(--c); text-transform: capitalize; }
+.xd-mini-head h3 span { font-weight: 300; color: var(--xd-muted); }
+.xd-mini-head p { font-family: var(--xd-font-display), "Poppins", sans-serif; font-size: 10.5pt; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xd-mini .xd-cal { gap: 0.8mm; }
+.xd-mini .xd-cal > i { font-size: 5.5pt; }
+.xd-rhythm { margin-top: 10mm; break-inside: avoid; }
+.xd-rhythm-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4mm; height: 30mm; }
+.xd-rhythm-bars > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 1.2mm; min-height: 0; }
+.xd-rhythm-bars b { font-size: 8pt; font-variant-numeric: tabular-nums; color: var(--xd-soft); }
+.xd-rhythm-bars i { width: 46%; min-height: 0.6mm; border-radius: 1mm 1mm 0 0; background: #dcd6c9; }
+.xd-rhythm-bars .top i { background: var(--c); }
+.xd-rhythm-bars .top b { color: var(--xd-ink); }
+.xd-rhythm-bars span { font-family: var(--xd-font-display), "Poppins", sans-serif; font-size: 6.5pt; letter-spacing: 0.1em; text-transform: uppercase; color: var(--xd-muted); }
+
 /* ── Scoreboard ────────────────────────────────────────────────── */
 .xd-table { margin-top: 7mm; width: 100%; border-collapse: collapse; font-size: 9.5pt; }
 .xd-table th {
@@ -437,6 +456,7 @@
 .xd-table .avg { font-weight: 700; }
 .xd-table .muted { color: var(--xd-muted); }
 .xd-table .small { font-size: 8.5pt; white-space: nowrap; }
+.xd-table .gain { font-weight: 700; color: var(--c); }
 .xd-colophon { margin-top: 10mm !important; font-size: 8pt; color: var(--xd-muted); }
 
 /* ── Small screens: the sheet reflows instead of scrolling sideways ── */

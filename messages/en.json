@@ -2014,10 +2014,12 @@
       "item": "Item",
       "date": "Date",
       "sessions": "Times",
-      "best": "Best"
+      "best": "Best set",
+      "first": "Started",
+      "gain": "Gain"
     },
-    "recordsTitle": "Records",
-    "recordsLede": "The best for each item, across every entry.",
+    "recordsTitle": "Progress",
+    "recordsLede": "Each exercise once: where it started, its best set and how far it moved.",
     "colophon": "Made with Goa on {date}. The data is yours, this PDF is just a nice way to keep it.",
     "streakValue": "{count, plural, one {# day} other {# days}}",
     "showWhen": "Dates",
@@ -2027,7 +2029,14 @@
     "plotBest": "the best · {value}",
     "plotWorst": "the letdown · {value}",
     "plotAverage": "group average {value}",
-    "plotAverageSolo": "your average {value}"
+    "plotAverageSolo": "your average {value}",
+    "workout": {
+      "lede": "{sessions, plural, one {# workout} other {# workouts}} over {weeks, plural, one {# week} other {# weeks}}.",
+      "sessions": "workouts",
+      "perWeek": "a week",
+      "favourite": "favourite day",
+      "rhythm": "Days of the week"
+    }
   },
   "reveal": {
     "sealedTitle": "Sealed ratings",
