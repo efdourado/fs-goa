@@ -1020,7 +1020,6 @@
     "entriesProgress": "<b>{done}</b> of {total} entries",
     "scheduledTitle": "Challenge scheduled for {date}",
     "scheduledBody": "It's already active and can be viewed, but entries only open once it starts.",
-    "closedTitle": "Challenge closed",
     "noCheckpointTitle": "Nothing to log",
     "checkInOf": "Check-in for {date}",
     "newEntry": "New entry",

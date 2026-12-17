@@ -1748,6 +1748,8 @@ export function ParticipantChallengeScreen({
 
   // A template preview has nothing to log — only the Results showcase.
   const activeTab: ParticipantTab = preview ? "results" : tab;
+  // A closed challenge still opens Today, read only, its greens turned to greys.
+  const closedToday = activeTab === "today" && challenge.status === "closed";
   const tabs: Array<{ id: ParticipantTab }> = preview
     ? [{ id: "results" }]
     : hasGroup
@@ -1851,7 +1853,7 @@ export function ParticipantChallengeScreen({
       {/* Shared across Today and Grupo — whichever item/session is picked here
           is what both tabs act on, so it lives above the tab selector itself,
           not inside either tab's own body. */}
-      {checkpointPicker && activeTab !== "results" ? <div className="mt-5">{checkpointPicker}</div> : null}
+      {checkpointPicker && activeTab !== "results" ? <div className={cx("mt-5", closedToday && "goa-readonly")}>{checkpointPicker}</div> : null}
 
       {tabs.length > 1 ? (
         <nav className="mt-5 hidden gap-1 rounded-2xl bg-[var(--wash-strong)]/70 p-1 sm:flex" aria-label={t("navAria")}>
@@ -1859,11 +1861,9 @@ export function ParticipantChallengeScreen({
         </nav>
       ) : null}
 
-      <div className="mt-5">
+      <div className={cx("mt-5", closedToday && "goa-readonly")}>
         {activeTab === "today" && challenge.status !== "draft" ? (
-          challenge.status === "closed" ? (
-            <FaceEmptyState title={t("closedTitle")} />
-          ) : sessionSpec ? (
+          sessionSpec ? (
             <SessionLog
               challenge={challenge}
               spec={sessionSpec}

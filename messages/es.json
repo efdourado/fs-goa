@@ -1025,7 +1025,6 @@
     "entriesProgress": "<b>{done}</b> de {total} registros",
     "scheduledTitle": "Desafío programado para {date}",
     "scheduledBody": "Ya fue activado y puede consultarse, pero los registros solo se liberarán cuando empiece.",
-    "closedTitle": "Desafío cerrado",
     "noCheckpointTitle": "Nada que registrar",
     "checkInOf": "Check-in del {date}",
     "newEntry": "Nuevo registro",

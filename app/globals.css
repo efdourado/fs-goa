@@ -337,6 +337,12 @@ button:focus-visible, a:focus-visible {
   .copy-check, .copy-check * { animation: none !important; transition: none !important; }
 }
 
+/* A read-only screen (a closed challenge's Today) keeps its layout but trades every green for a grey. */
+.goa-readonly {
+  --main: var(--control-line); --main-strong: var(--ink); --main-soft: var(--wash); --main-line: var(--line);
+  --check: var(--control-line); --ok: var(--muted); --ok-soft: var(--wash);
+}
+
 /* Every checkbox is a circle (a real one, or `.goa-check` drawn for a button that toggles like one): ticking it
    fills it with the main tint, pops it like the copy-link check, and the tick draws itself in from the left.
    In the base layer, so a size class on the box (`h-4 w-4`) still wins. */
