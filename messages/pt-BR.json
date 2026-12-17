@@ -1186,7 +1186,6 @@
     "optional": "opcional",
     "readOnlyInline": "(somente leitura)",
     "select": "Selecione",
-    "ratingAria": "Nota {rating}",
     "hideOptional": "Ocultar campos opcionais",
     "showOptional": "Mostrar campos opcionais ({count})",
     "showMore": "Mostrar mais {count}",

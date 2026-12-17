@@ -351,8 +351,8 @@ test("limpar a nota não marca a nota 0 por engano (Number(null) e Number('') s�
     alwaysEditable: true,
     onSave: async () => undefined,
   }));
-  assert.match(cleared, /aria-pressed="false" aria-label="Nota 0"/, "a nota 0 não aparece marcada quando o valor está vazio");
-  assert.doesNotMatch(cleared, /aria-pressed="true"/, "nenhuma nota fica marcada com o campo vazio");
+  assert.match(cleared, /role="slider"/, "a nota vazia ainda mostra o controle");
+  assert.doesNotMatch(cleared, /aria-valuenow=/, "nenhuma nota fica marcada com o campo vazio");
 });
 
 test("sem botão de excluir: o rótulo 'Excluir registro' não aparece mais em lugar nenhum do formulário", () => {

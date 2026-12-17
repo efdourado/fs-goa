@@ -104,19 +104,14 @@ function RatingField({
   field,
   value,
   disabled,
-  ariaLabel,
   onPick,
-  slider = false,
   readOnly = false,
 }: {
   id: string;
   field: ChallengeField;
   value: unknown;
   disabled: boolean;
-  ariaLabel: (rating: string) => string;
   onPick: (rating: number | null) => void;
-  /** The phone's slider at every width (the edit sheet), instead of a row of eleven buttons on a wide screen. */
-  slider?: boolean;
   /** A saved answer: the phone's score and line, read only, without the labels under it. */
   readOnly?: boolean;
 }) {
@@ -124,38 +119,10 @@ function RatingField({
   const choices = ratingChoices(field.config);
   // `Number(null)` and `Number("")` are both 0 — without this guard, a cleared field wrongly lights up "0".
   const current = value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
-  if (readOnly) {
-    return <div id={id}><RatingSlider readOnly choices={choices} value={current} disabled label={field.label} clearLabel={t("clearRating")} onPick={onPick} /></div>;
-  }
+  // The phone's slider at every width, whether it is being answered or already saved.
   return (
     <div id={id} tabIndex={-1}>
-      <div className={slider ? undefined : "sm:hidden"}>
-        <RatingSlider choices={choices} value={current} disabled={disabled} label={field.label} clearLabel={t("clearRating")} onPick={onPick} />
-      </div>
-      <div className={cx("hidden grid-cols-11 gap-1.5", !slider && "sm:grid")}>
-        {choices.map((rating) => {
-          const picked = current === rating;
-          const text = String(rating).replace(".", ",");
-          return (
-            <StateButton
-              key={rating}
-              type="button"
-              aria-pressed={picked}
-              aria-label={ariaLabel(text)}
-              disabled={disabled}
-              onClick={() => onPick(picked ? null : rating)}
-              className={cx(
-                "h-11 rounded-xl border text-xs font-light tabular-nums",
-                picked
-                  ? "border-[var(--main)] bg-[var(--main)] text-white"
-                  : "border-transparent bg-[var(--wash)]",
-              )}
-            >
-              {text}
-            </StateButton>
-          );
-        })}
-      </div>
+      <RatingSlider readOnly={readOnly} choices={choices} value={current} disabled={disabled} label={field.label} clearLabel={t("clearRating")} onPick={onPick} />
     </div>
   );
 }
@@ -243,8 +210,6 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   // A parent response panel can own editing and the bottom actions.
   editingOverride?: boolean;
   hideEditButton?: boolean;
-  /** Drawn inside the edit sheet: ratings take the phone's slider at every width. */
-  inSheet?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onReadyChange?: (ready: boolean) => void;
   // Reports every change of the open/collapsed state — the combined button
@@ -267,7 +232,6 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   hideOwnSaveButton = false,
   editingOverride,
   hideEditButton = false,
-  inSheet = false,
   onDirtyChange,
   onReadyChange,
   onEditingChange,
@@ -477,7 +441,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   ) : null;
 
   // The fields, live (being filled) or as the saved answer reads; the dialog and the page each draw their own.
-  const renderFields = (live: boolean, shown: Record<Id, unknown>, sheet = inSheet) => fields.map((field) => {
+  const renderField = (field: ChallengeField, live: boolean, shown: Record<Id, unknown>) => {
       if (!field.id) return null;
       if (live && !showOptional && hiddenOptionalIds.has(field.id)) return null;
       // A saved answer shows only what was written: an optional field left empty (no comment) isn't drawn at all.
@@ -514,10 +478,13 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
           {field.type === "date" ? <input id={id} className={inputClass} type="date" value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value)} /> : null}
           {field.type === "select" ? <Select id={id} value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(next) => setValue(field, next)} options={[{ value: "", label: t("select") }, ...(field.config?.options ?? []).filter((option) => !option.archived || (option.id ?? option.value ?? option.label) === value).map((option) => ({ value: option.id ?? option.value ?? option.label, label: `${option.label}${option.archived ? ` ${t("optionArchived")}` : ""}` }))]} /> : null}
           {field.type === "boolean" ? <div id={id} className="grid grid-cols-2 gap-2" tabIndex={-1}>{[{ label: tc("yes"), value: true }, { label: tc("no"), value: false }].map((option) => <StateButton className={cx("min-h-12 rounded-xl border text-sm font-light", value === option.value ? "border-[var(--main)] bg-[var(--main-soft)] text-[var(--main-strong)]" : "border-[var(--line)] bg-[var(--paper)]")} type="button" aria-pressed={value === option.value} disabled={!live || busy} onClick={() => setValue(field, option.value)} key={option.label}>{option.label}</StateButton>)}</div> : null}
-          {field.type === "rating" ? <RatingField id={id} field={field} value={value} disabled={!live || busy} ariaLabel={(rating) => t("ratingAria", { rating })} onPick={(rating) => setValue(field, rating)} slider={sheet} readOnly={!live} /> : null}
+          {field.type === "rating" ? <RatingField id={id} field={field} value={value} disabled={!live || busy} onPick={(rating) => setValue(field, rating)} readOnly={!live} /> : null}
         </div>
       );
-  });
+  };
+
+  const renderFields = (live: boolean, shown: Record<Id, unknown>) =>
+    fields.map((field) => renderField(field, live, shown));
 
   const optionalToggle = overflowOptional.length > 0 ? (
     <StateButton type="button" className={cx(actionChipClass, ghostChipClass)} aria-expanded={showOptional} onClick={() => setShowOptional((open) => !open)}>
@@ -561,7 +528,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
         // Editing a saved answer: its fields in a dialog, Remove beside Save.
         <AdaptiveSheet title={heading ?? t("editAnswer")} onClose={reset} busy={busy || deleting}>
           <form className="space-y-5" onSubmit={handleFormSubmit} noValidate>
-            <div className={fieldRowsClass}>{renderFields(true, values, true)}</div>
+            <div className={fieldRowsClass}>{renderFields(true, values)}</div>
             {optionalToggle}
             <StatusMessage error={error} success={success} />
             <ModalActions className="border-t border-[var(--line)] pt-4">
@@ -921,7 +888,7 @@ function ItemEntryPanel({
   };
   const deleteType = (type: EntryTypeView, entry: Entry) => async () => { await onDeleteEntry!(entry.id); markSaved(type, {}); };
   // The stacked forms: live or locked; `withHandles` is the set Save reaches (the page's, or the dialog's while it is open).
-  const renderForms = (live: boolean, withHandles: boolean, sheet = false) => types.map((type) => {
+  const renderForms = (live: boolean, withHandles: boolean) => types.map((type) => {
         const perDay = type.cardinality === "once_per_item_day";
         const entry = entryForType(type);
         // Spell out who will see this answer before the first submit (V1 §8) — except
@@ -939,7 +906,6 @@ function ItemEntryPanel({
               hideOwnSaveButton
               hideEditButton
               editingOverride={live}
-              inSheet={sheet}
               onDirtyChange={withHandles ? (dirty) => markDirty(type.id, dirty) : undefined}
               onReadyChange={withHandles ? (ready) => markReady(type.id, ready) : undefined}
               note={note}
@@ -967,7 +933,7 @@ function ItemEntryPanel({
       {modalOpen ? (
         <AdaptiveSheet title={item.title} onClose={cancelAll} busy={savingAll || removingAll}>
           <div className="space-y-6">
-            <div className={fieldRowsClass}>{renderForms(true, true, true)}</div>
+            <div className={fieldRowsClass}>{renderForms(true, true)}</div>
             <ModalActions className="border-t border-[var(--line)] pt-4">
               {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
               <Button disabled={savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id))} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>

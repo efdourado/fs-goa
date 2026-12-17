@@ -1186,7 +1186,6 @@
     "optional": "optional",
     "readOnlyInline": "(read-only)",
     "select": "Select",
-    "ratingAria": "Rating {rating}",
     "hideOptional": "Hide optional fields",
     "showOptional": "Show optional fields ({count})",
     "showMore": "Show {count} more",

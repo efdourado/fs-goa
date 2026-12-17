@@ -10,6 +10,15 @@ import { ParticipantChallengeScreen } from "../app/goa/screens/participant-chall
 import type { ChallengeDetail, Entry } from "../app/goa/types";
 import { withIntl } from "./helpers/intl";
 
+/** Picks a rating through the slider's keyboard, the way a screen-reader user would. */
+async function rate(typeId: string, value: number) {
+  const slider = document.querySelector<HTMLElement>(`#entry-type-${typeId} [role="slider"]`)!;
+  const key = (name: string) => act(async () => { slider.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true })); });
+  await key("Home");
+  for (let guard = 0; Number(slider.getAttribute("aria-valuenow")) < value && guard < 40; guard++) await key("ArrowRight");
+  assert.equal(Number(slider.getAttribute("aria-valuenow")), value);
+}
+
 function setup() {
   const dom = new JSDOM("<div id='root'></div>", { url: "http://localhost" });
   Object.assign(globalThis, {
@@ -118,7 +127,7 @@ test("expectation and optional rating share one Save; a guess can be saved befor
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={[]} user={{ id: "me" } as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item, _values, _entry, _date, type) => { types.push(type!); }} />)));
     assert.equal([...document.querySelectorAll("button")].filter((button) => /Salvar/.test(button.textContent ?? "")).length, 1);
     assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true,"empty answers have no header edit control");
-    await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
+    await rate("expectation", 4);
     assert.equal(ui.save().textContent?.trim(), "Salvar expectativa", "Save says what it saves");
     await act(async () => ui.save().click());
     assert.deepEqual(types, ["expectation"], "blank actual rating is neither required nor created");
@@ -138,7 +147,7 @@ test("editing a saved expectation shows Save and blocks unchanged answers", asyn
     const save = ui.save();
     assert.equal(document.querySelector('button [data-lock-state]') === null, true);
     assert.equal(document.querySelector('#entry-type-expectation button[aria-label="Editar resposta"]') === null, true);
-    await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
+    await rate("expectation", 4);
     assert.equal(save.disabled,false);
     assert.equal(save.textContent?.trim(),"Salvar alterações","a saved guess is changed, not created");
     // The modal's × closes it without saving.
@@ -146,7 +155,7 @@ test("editing a saved expectation shows Save and blocks unchanged answers", asyn
     assert.equal(ui.hasSave(),false,"Save is hidden outside edit mode");
     await act(async () => ui.button("Editar resposta").click());
     assert.equal(ui.save().disabled,true,"canceling restores saved answers");
-    await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
+    await rate("expectation", 4);
     await act(async () => ui.save().click());
     assert.deepEqual(saved,[{type:"expectation",values:{guess:4}}]);
   } finally {await ui.cleanup();}
@@ -164,8 +173,8 @@ for (const required of [true, false]) {
         types.push(type!);
         if (type === "expectation") await pending;
       }} />)));
-      await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.click());
-      await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-rating button[aria-label="Nota 3"]')!.click());
+      await rate("expectation", 4);
+      await rate("rating", 3);
       assert.equal(ui.save().textContent?.trim(), "Salvar tudo", "two changed answers save together");
       await act(async () => ui.save().click());
       assert.deepEqual(types, ["expectation", "rating"], "rating saves independently while expectation is pending");
@@ -180,7 +189,7 @@ test("rating can be saved first without filling expectation", async () => {
   try {
     await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={cinema} entries={[]} user={{id:"me"} as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async (_item,_values,_entry,_date,type) => {saved.push(type!);}} />)));
     assert.equal(ui.save().disabled,true);
-    await act(async () => document.querySelector<HTMLButtonElement>('#entry-type-rating button[aria-label="Nota 3"]')!.click());
+    await rate("rating", 3);
     assert.equal(ui.save().textContent?.trim(),"Salvar nota");
     await act(async () => ui.save().click());
     assert.deepEqual(saved,["rating"]);
@@ -195,12 +204,13 @@ test("a saved answer gains an edit control and clearing it removes the control w
     await act(async()=>ui.root.render(withIntl(<ParticipantChallengeScreen challenge={value} entries={[entry]} user={{id:"me"} as never} tab="today" onTab={()=>undefined} onBack={()=>undefined} onSaveEntry={async()=>undefined} onDeleteEntry={async()=>{deletes++;}} />)));
     assert.equal(ui.hasSave(),false);
     await act(async()=>ui.button("Editar resposta").click());
-    await act(async()=>document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 3"]')!.click());
+    const slider=document.querySelector<HTMLElement>('#entry-type-expectation [role="slider"]')!;
+    await act(async()=>{slider.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Backspace",bubbles:true}));});
     await act(async()=>ui.save().click());
     assert.equal(deletes,1);
     assert.equal(document.querySelector('button[aria-label="Editar resposta"]') === null, true);
     assert.equal(document.querySelector('button[aria-label="Cancelar"]') === null, true);
     assert.equal(ui.save().disabled,true);
-    assert.equal(document.querySelector<HTMLButtonElement>('#entry-type-expectation button[aria-label="Nota 4"]')!.disabled,false,"the empty form is ready to answer again");
+    assert.equal(document.querySelector('#entry-type-expectation [role="slider"]')!.getAttribute("aria-disabled"),null,"the empty form is ready to answer again");
   } finally {await ui.cleanup();}
 });
