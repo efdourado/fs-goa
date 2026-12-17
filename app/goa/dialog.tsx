@@ -66,7 +66,7 @@ export function Dialog({ title, children, onClose, busy = false, wide = false, n
 
 /** Modal actions fill one row, with an equal-width column for every action. */
 export function ModalActions({ children, className, sticky = false }: { children: ReactNode; className?: string; sticky?: boolean }) {
-  return <div className={cx("grid w-full auto-cols-fr grid-flow-col gap-3 [&>*]:min-w-0 [&>*]:w-full", className, sticky && "sticky bottom-0 z-10 -mb-3 bg-[var(--paper)] pb-3")}>{children}</div>;
+  return <div className={cx("grid w-full auto-cols-fr grid-flow-col gap-3 [&>*]:min-w-0 [&>*]:w-full", className, sticky && "sticky bottom-0 z-10 -mb-3 bg-[var(--paper)] pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>{children}</div>;
 }
 
 /**

@@ -475,9 +475,9 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
             <div className={fieldRowsClass}>{renderFields(true, values)}</div>
             {optionalToggle}
             <StatusMessage error={error} success={success} />
-            <ModalActions className="border-t border-[var(--line)] pt-4">
+            <ModalActions className="border-t border-[var(--line)] pt-4" sticky>
               {canRemove ? <Button type="button" variant="danger" disabled={busy || deleting} onClick={() => setConfirmingRemove(true)}>{t("removeAnswer")}</Button> : null}
-              <Button type="submit" disabled={busy || deleting || !dirty || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : t("saveChanges")}</Button>
+              <Button type="submit" className="!font-light" disabled={busy || deleting || !dirty || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : t("saveChanges")}</Button>
             </ModalActions>
           </form>
         </AdaptiveSheet>
@@ -882,14 +882,15 @@ function ItemEntryPanel({
   return (
     <div className="space-y-6">
       <div className={fieldRowsClass}>{forms}</div>
+      {sharedSections}
+      {/* Pinned to the sheet's foot, so Remove and Save stay in reach however long the answer runs. */}
       {types.length && canEdit ? (
-        <ModalActions className="border-t border-[var(--line)] pt-4">
+        <ModalActions className="border-t border-[var(--line)] pt-4" sticky>
           {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
-          <Button disabled={saveDisabled} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
+          <Button className="!font-light" disabled={saveDisabled} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
         </ModalActions>
       ) : null}
       {confirmRemove}
-      {sharedSections}
     </div>
   );
 }
