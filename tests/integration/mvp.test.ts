@@ -9159,6 +9159,64 @@ test("um admin também manda o grupo para a lixeira; quem só participa não", a
   assert.equal(row.rows[0].gone, true);
 });
 
+test("quem só participa ou está de fora não mexe no grupo nem espia o que é de quem manda", async () => {
+  const owner = await register("Rita Dona", "rita_guarda");
+  const member = await register("Caio Participa", "caio_guarda");
+  const outsider = await register("Fora Daqui", "fora_guarda");
+  const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Grupo guardado", description: "antes" } })).body as { id: string }).id;
+  const invite = (await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 10 } })).body as { token: string };
+  await call("POST", `/api/invites/${invite.token}`, { session: member, body: {} });
+  await call("POST", `/api/groups/${gid}/members`, { session: owner, body: { username: "fora_guarda" } });
+
+  // A participant: 403 on every change; an outsider: 404, the group isn't even confirmed to exist.
+  for (const [session, expected] of [[member, 403], [outsider, 404]] as const) {
+    const tries: Array<["GET" | "POST" | "PATCH" | "DELETE", string, Record<string, unknown>?]> = [
+      ["PATCH", `/api/groups/${gid}`, { name: "Tomado" }],
+      ["DELETE", `/api/groups/${gid}`],
+      ["PATCH", `/api/groups/${gid}/members/${owner.user.id}`, { role: "participant" }],
+      ["PATCH", `/api/groups/${gid}/members/${member.user.id}`, { role: "admin" }],
+      ["PATCH", `/api/groups/${gid}/members/${member.user.id}`, { role: "owner" }],
+      ["POST", `/api/groups/${gid}/members/${owner.user.id}/remove`, {}],
+      ["POST", `/api/groups/${gid}/invites`, { expiresInDays: 7, maxUses: 10 }],
+      ["POST", `/api/groups/${gid}/members`, { username: "fora_guarda" }],
+      ["POST", `/api/groups/${gid}/challenges`, { recipe: "cinema", title: "Intruso", participantIds: [], items: [{ title: "X" }] }],
+      ["GET", `/api/groups/${gid}/trash`],
+      ["POST", `/api/groups/${gid}/trash/empty`, {}],
+    ];
+    for (const [method, path, body] of tries) {
+      if (session === member && path.endsWith(`/members/${member.user.id}`)) {
+        // Changing your own role is refused before anything else (400 or 403, never 200).
+        const own = await call(method, path, { session, body });
+        assert.ok(own.response.status === 400 || own.response.status === 403, `${method} ${path} → ${own.response.status}`);
+        continue;
+      }
+      const result = await call(method, path, { session, body });
+      assert.equal(result.response.status, expected, `${method} ${path} as ${session === member ? "member" : "outsider"} → ${result.response.status}`);
+    }
+    for (const path of [`/api/groups/${gid}/catalog`, `/api/groups/${gid}/catalog/shelf`, `/api/groups/${gid}/taste`]) {
+      const read = await call("GET", path, { session });
+      assert.equal(read.response.status === 200, session === member, `${path} as ${session === member ? "member" : "outsider"} → ${read.response.status}`);
+    }
+  }
+
+  const group = await adminPool.query<{ name: string; deleted: boolean }>("SELECT name, deleted_at IS NOT NULL AS deleted FROM groups WHERE id = $1", [gid]);
+  assert.deepEqual(group.rows[0], { name: "Grupo guardado", deleted: false }, "nada mudou");
+  const roles = await adminPool.query<{ user_id: string; role: string }>("SELECT user_id, role FROM group_members WHERE group_id = $1 AND removed_at IS NULL ORDER BY role", [gid]);
+  assert.deepEqual(roles.rows.map((row) => row.role).sort(), ["owner", "participant"]);
+
+  // The member sees names, handles and roles, never pending invitations or anything private.
+  type Boot = { groups: Array<{ id: string; members: Array<Record<string, unknown>>; pendingRequests: unknown[] }> };
+  const seen = ((await call("GET", "/api/bootstrap", { session: member })).body as Boot).groups.find((entry) => entry.id === gid)!;
+  assert.deepEqual(seen.pendingRequests, [], "convites pendentes só para quem manda");
+  for (const person of seen.members) assert.deepEqual(Object.keys(person).sort(), ["id", "name", "role", "username"]);
+  const ownerView = ((await call("GET", "/api/bootstrap", { session: owner })).body as Boot).groups.find((entry) => entry.id === gid)!;
+  assert.equal(ownerView.pendingRequests.length, 1, "quem manda vê o convite pendente");
+  // The outsider holding an invitation can't answer someone else's, and can't cancel it.
+  const requestId = (ownerView.pendingRequests[0] as { id: string }).id;
+  assert.equal((await call("POST", `/api/member-requests/${requestId}/cancel`, { session: member, body: {} })).response.status, 403);
+  assert.equal((await call("POST", `/api/member-requests/${requestId}/accept`, { session: member, body: {} })).response.status, 404);
+});
+
 test("remover: tudo da pessoa some do grupo, dois admins ao mesmo tempo dão uma remoção só, e um convite traz de volta do zero", async () => {
   const owner = await register("Olívia Bane", "olivia_bane");
   const admin = await register("Abel Admin", "abel_bane");
