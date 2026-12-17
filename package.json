@@ -23,6 +23,7 @@
     "db:seed": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-admin.mjs",
     "db:seed-reading": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-reading/index.ts",
     "db:seed-local": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-local/index.ts",
+    "db:seed-pdf": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-pdf/index.ts",
     "db:seed-local-accounts": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-local/accounts.ts",
     "db:seed-local-feedback": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-local/feedback.ts",
     "db:seed-local-system": "node --import tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seed-local/system.ts",
