@@ -930,6 +930,9 @@ interface PickerOption {
   facts?: readonly string[];
 }
 
+// Over the rows, not the scrollbar's lane beside them.
+const edgeShade = "pointer-events-none absolute left-0 right-2 h-10 transition-opacity duration-300";
+
 function EntryPicker({
   title,
   tally,
@@ -1015,6 +1018,26 @@ function EntryPicker({
     return () => cancelAnimationFrame(frame);
   }, [addShown, options.length]);
   const shown = options.flatMap((option, index) => matches(option) ? [{ option, index }] : []);
+  // Whether rows hide above or below the box: each side's fade shows only then.
+  const [edges, setEdges] = useState({ up: false, down: false });
+  function measureEdges() {
+    const list = listRef.current;
+    if (!list) return;
+    const up = list.scrollTop > 1;
+    const down = list.scrollTop + list.clientHeight < list.scrollHeight - 1;
+    setEdges((current) => current.up === up && current.down === down ? current : { up, down });
+  }
+  const measureRef = useRef(measureEdges);
+  useEffect(() => { measureRef.current = measureEdges; });
+  // The rows change (a search, a new item, the add row unfolding): measure again once they've laid out.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureRef.current());
+    observer.observe(list);
+    for (const row of list.children) observer.observe(row);
+    return () => observer.disconnect();
+  }, [shown.length, addShown]);
   const renderRow = ({ option, index }: { option: PickerOption; index: number }) => {
     const active = option.id === selectedId;
     const rating = typeof option.rating === "number" ? option.rating : null;
@@ -1040,8 +1063,8 @@ function EntryPicker({
             "flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition disabled:cursor-default disabled:opacity-45",
             active
               ? "border-[var(--main)] bg-[var(--main-soft)]"
-              // A quiet hairline: the card around the list already draws the box, so each row only hints at its edge.
-              : "border-[color-mix(in_srgb,var(--line)_55%,transparent)] bg-[var(--paper)] hover:border-[var(--line)]",
+              // Just a quiet hairline, no fill: the box around the list already holds them, so each row only hints at its edge.
+              : "border-[color-mix(in_srgb,var(--line)_55%,transparent)] bg-transparent hover:border-[var(--line)]",
           )}
         >
           <span
@@ -1076,32 +1099,35 @@ function EntryPicker({
   const indexById = new Map(options.map((option, index) => [option.id, index]));
   return (
     <div>
-      <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-        <p className={cx(sectionLabelClass, "flex-none")}>{title}</p>
-        <span className="flex min-w-0 items-center gap-2">
-          {/* The tally slides left as the search opens; on a phone it steps aside to give the search the room. */}
-          {tally ? <span className={cx("truncate text-xs text-[var(--muted)]", searching && "max-sm:hidden")}>{tally}</span> : null}
-          {options.length > 1 ? (
-            <SearchField
-              open={searching}
-              onOpenChange={setSearching}
-              openClassName="w-[min(16rem,62vw)]"
-              value={query}
-              onChange={setQuery}
-              placeholder={t("searchItems")}
-              onEnter={() => { if (shown.length === 1 && !shown[0].option.soon) onSelect(shown[0].option.id); }}
-            />
-          ) : null}
-        </span>
-      </div>
-      {/* The card gives up some of its right padding to the list, so the scrollbar runs in a lane of its own and the rows
-          keep the same distance from both edges. */}
-      <section className={cx(cardClass, "p-4 pr-2 sm:p-5 sm:pr-3")}>
+      {/* Just the box's line, no fill or shadow, with the heading (title, tally, search) inside it over the rows. The box
+          gives up some right padding to the list, so the scrollbar runs in a lane of its own and the rows keep the same
+          distance from both edges. Like Home's rails, a fade at the top or bottom says more rows wait there. */}
+      <section className="rounded-[20px] border border-[var(--line)] p-4 pr-2 sm:p-5 sm:pr-3">
+        <div className="mb-3 mr-2 flex min-h-9 items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
+          <p className={cx(sectionLabelClass, "flex-none")}>{title}</p>
+          <span className="flex min-w-0 items-center gap-2">
+            {/* The tally slides left as the search opens; on a phone it steps aside to give the search the room. */}
+            {tally ? <span className={cx("truncate text-xs text-[var(--muted)]", searching && "max-sm:hidden")}>{tally}</span> : null}
+            {options.length > 1 ? (
+              <SearchField
+                open={searching}
+                onOpenChange={setSearching}
+                openClassName="w-[min(16rem,62vw)]"
+                value={query}
+                onChange={setQuery}
+                placeholder={t("searchItems")}
+                onEnter={() => { if (shown.length === 1 && !shown[0].option.soon) onSelect(shown[0].option.id); }}
+              />
+            ) : null}
+          </span>
+        </div>
+      <div className="relative">
       <ol
         ref={listRef}
         className="max-h-60 space-y-1.5 overflow-y-auto overscroll-y-contain pr-2 [scrollbar-width:thin]"
         onWheel={(event) => pulled(event.deltaY, 260)}
         onScroll={() => {
+          measureEdges();
           // Once the open row has scrolled fully out of view (below the edge), fold it — nothing on screen moves.
           const list = listRef.current;
           const add = addRef.current;
@@ -1150,6 +1176,9 @@ function EntryPicker({
           </li>
         ) : null}
       </ol>
+      <div aria-hidden="true" className={cx(edgeShade, "top-0", edges.up ? "opacity-100" : "opacity-0")} style={{ background: "linear-gradient(to bottom, var(--canvas), transparent)" }} />
+      <div aria-hidden="true" className={cx(edgeShade, "bottom-0", edges.down ? "opacity-100" : "opacity-0")} style={{ background: "linear-gradient(to top, var(--canvas), transparent)" }} />
+      </div>
       </section>
     </div>
   );
