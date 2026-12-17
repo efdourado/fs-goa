@@ -127,7 +127,7 @@ test('the stage picker reveals matching items in batches and keeps hidden select
   assert.equal(checks().length, 6);
   const save = ui.button('Salvar');
   assert.equal(save.disabled, true);
-  assert.ok(save.closest('.sticky.bottom-0'));
+  assert.ok(save.closest('.sticky'));
   await act(async () => checks()[0].click());
   await act(async () => ui.button('Mostrar mais (+12)').click());
   assert.equal(checks().length, 18);

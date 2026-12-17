@@ -106,14 +106,15 @@ export function BottomSheet({
         aria-labelledby={titleId}
         style={dragY || leaving ? { transform: `translateY(${leaving ? "100%" : `${dragY}px`})`, transition: dragging ? "none" : "transform .22s cubic-bezier(.32,.72,0,1)" } : undefined}
         className={cx(
-          "goa-sheet safe-area-bottom overflow-y-auto rounded-t-[26px] border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-8 pt-2 shadow-[var(--elevate-2)]",
+          // The handle and title stay put; only the body below them scrolls.
+          "goa-sheet flex flex-col overflow-hidden rounded-t-[26px] border-t border-[var(--line)] bg-[var(--paper)] shadow-[var(--elevate-2)]",
           // From `sm:` up it's a card in the middle of the screen rather than a panel from the edge.
           "sm:w-full sm:rounded-[26px] sm:border",
           wide ? "sm:max-w-4xl" : "sm:max-w-2xl",
           tall ? "max-h-[92dvh] min-h-[70dvh] sm:min-h-0" : "max-h-[85dvh]",
         )}
       >
-        <div className="-mx-5 -mt-2 touch-none select-none px-5 pt-2 sm:touch-auto" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
+        <div className="shrink-0 touch-none select-none px-5 pt-2 sm:touch-auto" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
         <div className="mx-auto mb-3 mt-1.5 h-1.5 w-10 rounded-full bg-[var(--wash-strong)]" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between">
           <h2 id={titleId} className="text-lg font-medium tracking-[-0.02em]">{title}</h2>
@@ -127,7 +128,10 @@ export function BottomSheet({
           </StateButton>
         </div>
         </div>
-        <InModal.Provider value>{children}</InModal.Provider>
+        {/* Its own 2rem under the content plus the phone's home bar. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[var(--modal-pad)] [--modal-gap:calc(1rem+env(safe-area-inset-bottom))] [--modal-pad:calc(2rem+env(safe-area-inset-bottom))]">
+          <InModal.Provider value>{children}</InModal.Provider>
+        </div>
       </div>
     </div>,
     document.body,

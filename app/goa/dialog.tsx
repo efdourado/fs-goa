@@ -39,11 +39,12 @@ export function Dialog({ title, children, onClose, busy = false, wide = false, n
         "fixed inset-0 m-auto bg-[var(--paper)] p-0 text-[var(--ink)] shadow-[var(--elevate-2)] backdrop:bg-[var(--scrim)]",
         story
           ? "h-dvh max-h-none w-full max-w-none overflow-hidden open:flex open:flex-col sm:h-[850px] sm:max-h-[calc(100dvh-2rem)] sm:max-w-[440px] sm:rounded-3xl sm:border sm:border-[var(--line)]"
-          : cx("max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-3xl border border-[var(--line)] [scrollbar-color:var(--control-line)_var(--paper)] [scrollbar-width:thin]", wide ? "max-w-3xl" : narrow ? "max-w-md" : "max-w-xl", stickyActions && "scroll-pb-20"),
+          // The title row stays put; only the body below it scrolls.
+          : cx("max-h-[90dvh] w-[calc(100%-2rem)] overflow-hidden rounded-3xl border border-[var(--line)] open:flex open:flex-col", wide ? "max-w-3xl" : narrow ? "max-w-md" : "max-w-xl"),
       )}
     >
       <div
-        className={cx("flex items-center justify-between gap-4 border-b border-[var(--line)]", story ? "mx-auto shrink-0 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "px-6 py-4")}
+        className={cx("flex items-center justify-between gap-4 border-b border-[var(--line)]", story ? "mx-auto shrink-0 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]" : "shrink-0 px-6 py-4")}
         style={{ width: storyWidth }}
       >
         <h2 id={titleId} className="text-lg font-semibold tracking-tight">{title}</h2>
@@ -58,15 +59,18 @@ export function Dialog({ title, children, onClose, busy = false, wide = false, n
           <CloseIcon className={cx("size-5", story && "translate-x-0.5")} />
         </StateButton>
       </div>
-      <div className={story ? "flex min-h-0 flex-1 flex-col" : "p-6"}><InModal.Provider value>{children}</InModal.Provider></div>
+      <div className={story ? "flex min-h-0 flex-1 flex-col" : cx("min-h-0 flex-1 overflow-y-auto p-6 [--modal-gap:1.5rem] [--modal-pad:1.5rem] [scrollbar-color:var(--control-line)_var(--paper)] [scrollbar-width:thin]", stickyActions && "scroll-pb-20")}><InModal.Provider value>{children}</InModal.Provider></div>
     </dialog>
   );
   /* eslint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events */
 }
 
-/** Modal actions fill one row, with an equal-width column for every action. */
+/**
+ * A modal's actions fill one row, an equal-width column each. `sticky` pins them to the foot of the box that scrolls, over its bottom padding
+ * (`--modal-pad`, set by that box), leaving `--modal-gap` under the buttons.
+ */
 export function ModalActions({ children, className, sticky = false }: { children: ReactNode; className?: string; sticky?: boolean }) {
-  return <div className={cx("grid w-full auto-cols-fr grid-flow-col gap-3 [&>*]:min-w-0 [&>*]:w-full", className, sticky && "sticky bottom-0 z-10 -mb-3 bg-[var(--paper)] pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>{children}</div>;
+  return <div className={cx("grid w-full auto-cols-fr grid-flow-col gap-3 [&>*]:min-w-0 [&>*]:w-full", className, sticky && "sticky bottom-[calc(var(--modal-pad,0px)*-1)] z-10 mb-[calc(var(--modal-pad,0px)*-1)] bg-[var(--paper)] pb-[var(--modal-gap,0.75rem)]")}>{children}</div>;
 }
 
 /**

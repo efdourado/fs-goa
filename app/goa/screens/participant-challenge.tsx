@@ -1057,7 +1057,7 @@ function EntryPicker({
           </span>
           <span className="min-w-0 flex-1">
             <span className={cx("block truncate text-sm", active ? "font-medium text-[var(--main-strong)]" : "font-light")}>{option.label}</span>
-            {option.facts?.length ? <PropertyLine values={option.facts} focusable={false} swipe className="mt-0.5" /> : null}
+            {option.facts?.length ? <PropertyLine values={option.facts} focusable={false} className="mt-0.5" /> : null}
             {option.statusLabel ? (
               <span className={cx("block truncate text-[11px] sm:hidden", option.done ? "text-[var(--ok)]" : "text-[var(--muted)]")}>{option.statusLabel}</span>
             ) : null}
@@ -1093,10 +1093,12 @@ function EntryPicker({
           ) : null}
         </span>
       </div>
-      <section className={cx(cardClass, "p-4 sm:p-5")}>
+      {/* The card gives up some of its right padding to the list, so the scrollbar runs in a lane of its own and the rows
+          keep the same distance from both edges. */}
+      <section className={cx(cardClass, "p-4 pr-2 sm:p-5 sm:pr-3")}>
       <ol
         ref={listRef}
-        className="max-h-60 space-y-1.5 overflow-y-auto overscroll-y-contain pr-0.5"
+        className="max-h-60 space-y-1.5 overflow-y-auto overscroll-y-contain pr-2 [scrollbar-width:thin]"
         onWheel={(event) => pulled(event.deltaY, 260)}
         onScroll={() => {
           // Once the open row has scrolled fully out of view (below the edge), fold it — nothing on screen moves.

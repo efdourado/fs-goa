@@ -227,11 +227,10 @@ test("the header shows an icon-only leave action for non-owners and confirms lea
     await act(async () => edit.click());
     const adminDialog = document.querySelector("dialog")!;
     assert.ok(adminDialog.querySelector("input"));
-    assert.ok(adminDialog.classList.contains("overflow-y-auto"));
+    assert.ok(adminDialog.querySelector(".overflow-y-auto"), "the body scrolls under a title that stays put");
     const saveBar = adminDialog.querySelector("button[type='submit']")?.parentElement;
     assert.ok(saveBar);
     assert.ok(saveBar.classList.contains("sticky"));
-    assert.ok(saveBar.classList.contains("bottom-0"));
     assert.doesNotMatch(adminDialog.textContent ?? "", /Sair do grupo/);
     await act(async () => button("Fechar")!.click());
 
