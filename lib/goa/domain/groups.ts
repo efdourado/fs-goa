@@ -594,7 +594,8 @@ export async function updateGroup(
 
 export async function softDeleteGroup(session: SessionContext, groupId: string) {
   return inTransaction(async (client) => {
-    await requireGroupRole(session.user.id, groupId, ["owner"], client);
+    // Whoever runs the group may bin it; emptying the bin for good stays the owner's (`lib/goa/trash.ts`).
+    await requireGroupRole(session.user.id, groupId, ["owner", "admin"], client);
     const current = await oneOrNull<{ name: string }>(
       client,
       "SELECT name FROM groups WHERE id = $1 AND kind = 'standard' AND deleted_at IS NULL FOR UPDATE",

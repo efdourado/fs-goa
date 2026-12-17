@@ -384,6 +384,8 @@
   "group": {
     "updated": "Grupo guardado.",
     "deleteConfirm": "\"{name}\" va a la papelera, con sus desafíos.",
+    "deleteGroup": "Eliminar grupo",
+    "deleteTitle": "¿Eliminar grupo?",
     "linkCopied": "Enlace copiado.",
     "peopleCount": "{count, plural, one {# persona} other {# personas}}",
     "inviteRequested": "Invitación enviada a {handle}.",
@@ -432,7 +434,7 @@
     "makeParticipant": "Hacer participante",
     "makeOwner": "Hacer responsable",
     "confirmMakeOwner": "Confirmar cambio",
-    "makeOwnerBody": "{name} pasa a ser responsable del grupo y tú pasas a admin. Solo {name} podrá deshacerlo.",
+    "makeOwnerBody": "{name} pasa a ser responsable y tú pasas a admin.",
     "membersUnavailable": "La lista de miembros aparecerá cuando el bootstrap la proporcione.",
     "pendingInvitesTitle": "Invitaciones a la espera de respuesta",
     "pendingInviteMeta": "@{username} · invitado el {date}",

@@ -164,8 +164,10 @@ test("role changes run directly while removals and cancellations confirm inside 
     await act(async () => findButton("@teste").click());
     const memberDialog = document.querySelector("dialog")!;
     const promote = findButton("Tornar admin", memberDialog);
-    // The role change comes first; removing sits on its own row underneath.
-    assert.ok(promote.compareDocumentPosition(findButton("Remover do grupo", memberDialog)) & 4, "Remove follows the role change");
+    // Two actions share one row, the red one on the left.
+    const removeButton = findButton("Remover do grupo", memberDialog);
+    assert.equal(removeButton.parentElement === promote.parentElement, true);
+    assert.equal(removeButton.nextElementSibling === promote, true);
     assert.equal(promote.hasAttribute("aria-expanded"), false);
     await act(async () => promote.click());
     assert.deepEqual(calls, ["role:u:admin"]);
@@ -207,20 +209,26 @@ test("the header menu offers edit, members and leave by role, and confirms leavi
     const trigger = button("Opções do grupo");
     assert.ok(trigger);
     assert.equal(trigger.getAttribute("aria-haspopup"), "menu");
-    // The owner can't leave (ownership passes first).
-    assert.deepEqual(labels(), ["Editar grupo", "Membros"]);
+    // The owner can't leave (ownership passes first) but can delete the group, last and in red.
+    assert.deepEqual(labels(), ["Editar grupo", "Membros", "Excluir grupo"]);
+    assert.ok(menuItem("Excluir grupo")!.classList.contains("text-[var(--danger)]"));
     await act(async () => menuItem("Editar grupo")!.click());
     const ownerDialog = document.querySelector("dialog")!;
     assert.ok(ownerDialog.querySelector("input"));
+    // The edit window only saves or cancels; deleting lives in the menu.
     const save = ownerDialog.querySelector("button[type='submit']");
-    const remove = save?.parentElement?.querySelector<HTMLButtonElement>("button[type='button']");
-    assert.ok(remove);
-    assert.equal(remove.textContent, "Excluir");
-    assert.equal(remove.nextElementSibling === save, true);
-    await act(async () => remove.click());
-    assert.equal(remove.getAttribute("aria-expanded"), "true");
-    assert.match(ownerDialog.textContent ?? "", /Confirmar exclusão/);
-    assert.doesNotMatch(ownerDialog.textContent ?? "", /Sair/);
+    const cancel = save?.parentElement?.querySelector<HTMLButtonElement>("button[type='button']");
+    assert.ok(cancel);
+    assert.equal(cancel.textContent, "Cancelar");
+    assert.equal(cancel.nextElementSibling === save, true);
+    assert.doesNotMatch(ownerDialog.textContent ?? "", /Excluir/);
+    await act(async () => cancel.click());
+    assert.equal(document.querySelector("dialog") === null, true);
+
+    await act(async () => menuItem("Excluir grupo")!.click());
+    const deleteDialog = document.querySelector("dialog")!;
+    assert.equal(deleteDialog.querySelector("h2")?.textContent, "Excluir grupo?");
+    assert.match(deleteDialog.textContent ?? "", /vai para a lixeira/);
     await act(async () => button("Fechar")!.click());
 
     await act(async () => root.render(withIntl(groupScreen({ group: { ...group, role: "admin" }, onLeaveGroup }))));

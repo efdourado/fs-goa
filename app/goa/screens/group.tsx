@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
 import { copyText } from "../clipboard";
-import { ConfirmDialog, DeleteButton, DeleteConfirm, Dialog, InlineConfirmation, ModalActions } from "../dialog";
+import { ConfirmDialog, Dialog, InlineConfirmation, ModalActions } from "../dialog";
 import { useGoaFormat } from "../format";
 import { CatalogShelfView } from "../catalog-shelf";
 import { TasteMap } from "../taste-map";
@@ -176,7 +176,6 @@ export function GroupScreen({
     setGroupDescription(group.description ?? "");
     setGroupError(null);
     setGroupSuccess(null);
-    setDeletingGroup(false);
     setShowGroupEdit(true);
   }
 
@@ -346,11 +345,24 @@ export function GroupScreen({
         <Menu ariaLabel={t("groupMenu")} className={cx(groupActionClass, "hover:text-[var(--ink)] aria-expanded:bg-[var(--hover)] aria-expanded:text-[var(--ink)]")} items={[
           ...(canManageGroup ? [{ label: t("editToggleClosed"), onSelect: openGroupEdit }] : []),
           { label: t("membersTitle"), onSelect: () => setShowMembers(true) },
+          ...(onDeleteGroup ? [{ label: t("deleteGroup"), danger: true, onSelect: () => setDeletingGroup(true) }] : []),
           ...(onLeaveGroup ? [{ label: t("leaveToggle"), danger: true, onSelect: () => setLeaving(true) }] : []),
         ]}>
           <SlidersIcon className={groupActionIconClass} />
         </Menu>
       </div>
+
+      {deletingGroup && onDeleteGroup ? (
+        <ConfirmDialog
+          title={t("deleteTitle")}
+          body={t("deleteConfirm", { name: group.name })}
+          confirmLabel={tc("confirmDelete")}
+          busyLabel={tc("deleting")}
+          danger
+          onClose={() => setDeletingGroup(false)}
+          onConfirm={onDeleteGroup}
+        />
+      ) : null}
 
       {leaving && onLeaveGroup ? (
         <ConfirmDialog
@@ -417,10 +429,14 @@ export function GroupScreen({
           </div>
           {personActions.length ? (
             <div className="mt-6 space-y-3 border-t border-[var(--line)] pt-4">
-              {[personActions.filter((action) => !action.danger), personActions.filter((action) => action.danger)].map((row, index) => row.length ? (
+              {/* Two actions share a row, the red one on the left; more than two split into the plain ones, then the red one. */}
+              {(personActions.length <= 2
+                ? [[...personActions.filter((action) => action.danger), ...personActions.filter((action) => !action.danger)]]
+                : [personActions.filter((action) => !action.danger), personActions.filter((action) => action.danger)]
+              ).map((row, index) => row.length ? (
                 <ModalActions key={index}>
                   {row.map((action) => (
-                    <Button key={action.label} variant={action.danger ? "danger" : "secondary"} disabled={memberBusy} aria-expanded={action.confirmation ? confirmation?.label === action.label : undefined} onClick={() => {
+                    <Button key={action.label} variant={action.danger ? "danger" : "secondary"} className="whitespace-nowrap !px-3" disabled={memberBusy} aria-expanded={action.confirmation ? confirmation?.label === action.label : undefined} onClick={() => {
                       if (!action.confirmation) {
                         setConfirmation(null);
                         void runPersonAction(action);
@@ -457,9 +473,8 @@ export function GroupScreen({
             <Field label={t("nameLabel")}><input className={inputClass} value={groupName} onChange={(event) => setGroupName(event.target.value)} disabled={groupBusy} required maxLength={120} /></Field>
             <Field label={t("descriptionLabel")} optional><textarea className={inputClass} rows={3} value={groupDescription} onChange={(event) => setGroupDescription(event.target.value)} disabled={groupBusy} maxLength={1000} placeholder={t("descriptionPlaceholder")} /></Field>
             <StatusMessage error={groupError} success={groupSuccess} />
-            {onDeleteGroup && deletingGroup ? <DeleteConfirm body={t("deleteConfirm", { name: group.name })} onConfirm={onDeleteGroup} /> : null}
             <ModalActions className="border-t border-[var(--line)] pt-4" sticky>
-              {onDeleteGroup ? <DeleteButton open={deletingGroup} disabled={groupBusy} onClick={() => setDeletingGroup((open) => !open)} /> : null}
+              <Button type="button" variant="secondary" disabled={groupBusy} onClick={() => setShowGroupEdit(false)}>{tc("cancel")}</Button>
               <Button type="submit" disabled={groupBusy}>{groupBusy ? tc("saving") : tc("save")}</Button>
             </ModalActions>
           </form>

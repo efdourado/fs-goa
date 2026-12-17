@@ -384,6 +384,8 @@
   "group": {
     "updated": "Group saved.",
     "deleteConfirm": "\"{name}\" goes to the bin, with its challenges.",
+    "deleteGroup": "Delete group",
+    "deleteTitle": "Delete group?",
     "linkCopied": "Link copied.",
     "peopleCount": "{count, plural, one {# person} other {# people}}",
     "inviteRequested": "Invite sent to {handle}.",
@@ -432,7 +434,7 @@
     "makeParticipant": "Make participant",
     "makeOwner": "Make owner",
     "confirmMakeOwner": "Confirm handover",
-    "makeOwnerBody": "{name} becomes the group's owner and you become an admin. Only {name} can undo it.",
+    "makeOwnerBody": "{name} becomes the owner and you become an admin.",
     "membersUnavailable": "The member list will appear once the bootstrap provides it.",
     "pendingInvitesTitle": "Invitations awaiting a reply",
     "pendingInviteMeta": "@{username} · invited on {date}",

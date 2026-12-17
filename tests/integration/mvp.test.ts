@@ -9144,6 +9144,21 @@ test("o chat de criação: treino numa lista nova e hábito que conta rumo a uma
   assert.equal(counted?.config?.count?.goal?.value, 100, "a meta fica guardada no campo");
 });
 
+test("um admin também manda o grupo para a lixeira; quem só participa não", async () => {
+  const owner = await register("Dora Dona", "dora_lixo_admin");
+  const admin = await register("Ari Admin", "ari_lixo_admin");
+  const member = await register("Pia Participa", "pia_lixo_admin");
+  const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Grupo do admin" } })).body as { id: string }).id;
+  const invite = (await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 10 } })).body as { token: string };
+  for (const person of [admin, member]) await call("POST", `/api/invites/${invite.token}`, { session: person, body: {} });
+  await call("PATCH", `/api/groups/${gid}/members/${admin.user.id}`, { session: owner, body: { role: "admin" } });
+  assert.equal((await call("DELETE", `/api/groups/${gid}`, { session: member })).response.status, 403);
+  const binned = await call("DELETE", `/api/groups/${gid}`, { session: admin });
+  assert.equal(binned.response.status, 200, JSON.stringify(binned.body));
+  const row = await adminPool.query<{ gone: boolean }>("SELECT deleted_at IS NOT NULL AS gone FROM groups WHERE id = $1", [gid]);
+  assert.equal(row.rows[0].gone, true);
+});
+
 test("remover: tudo da pessoa some do grupo, dois admins ao mesmo tempo dão uma remoção só, e um convite traz de volta do zero", async () => {
   const owner = await register("Olívia Bane", "olivia_bane");
   const admin = await register("Abel Admin", "abel_bane");
