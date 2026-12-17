@@ -1793,12 +1793,13 @@ export function ParticipantChallengeScreen({
                     : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} className="!h-4 !w-4 ring-0 sm:!h-5 sm:!w-5" />}
                 </span>
               </span>
-              <span className="min-w-0 flex-1">{challenge.title}</span>
+              {/* Keeps clear of the options tab on the right; a word longer than the line breaks instead of running under it. */}
+              <span className={cx("min-w-0 flex-1 [overflow-wrap:anywhere]", !preview && heroMenu.length > 0 && "pr-5 sm:pr-6")}>{challenge.title}</span>
               {/* The options, mirroring the status dot: the same height, level with the first line, a tab in the dot's colour whose
                   square end runs off the cover's right edge (only its left side is rounded). */}
               {!preview && heroMenu.length ? (
                 <span className="relative w-0 flex-none">
-                  <span className="absolute top-[0.5em] -right-7 flex -translate-y-1/2 sm:-right-10">
+                  <span className="absolute top-[0.5em] -right-7 z-10 flex -translate-y-1/2 sm:-right-10">
                     {/* Out of the title's type: the menu's items would take its size and tight tracking. */}
                     <span className="flex text-base font-normal leading-normal tracking-normal">
                     <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={heroMenu}>
