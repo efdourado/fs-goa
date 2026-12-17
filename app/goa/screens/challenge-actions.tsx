@@ -8,11 +8,12 @@ import { ConfirmDialog } from "../dialog";
 import { useGoaFormat } from "../format";
 import { SetupBlockerList } from "../setup-progress";
 import type { ChallengeDetail, CopyResult, DuplicatePayload, Id } from "../types";
-import { BoxSection, Button, ChallengeStatusBadge, PageHeading, StatusMessage, Toggle } from "../ui";
+import { Button, ChallengeStatusBadge, PageHeading, StatusMessage, Toggle } from "../ui";
 import { isChallengeScheduled, isLivingList } from "../utils";
 import { PublicationPanel } from "./publication";
 
-type Target = { id: Id; name: string; challengeCount: number; challengeLimit: number };
+export type CopyTarget = { id: Id; name: string; challengeCount: number; challengeLimit: number };
+type Target = CopyTarget;
 
 /**
  * The switch starts a draft, closes an active round, or reopens a closed round.
@@ -109,69 +110,69 @@ function TemplatePanel({ challenge, onPublish, onUnpublish }: {
 }
 
 /**
- * Manage's Settings tab: what applies to the challenge as a whole, each with its controls in place — the public
- * page, copying it to another group, the template gallery (platform admins) and, last, deleting it (which still
- * asks once, since it takes the challenge away).
+ * Manage's Settings tab: what applies to the challenge as a whole, each with its controls in place: the public page
+ * and the template gallery (platform admins). Copying and deleting live in the challenge's own options menu.
  */
-export function ChallengeSettings({ challenge, duplicateTargets, onDuplicate, onOpenCopy, onDelete, isPlatformAdmin, onPublishTemplate, onUnpublishTemplate, onPublish, onUnpublish }: {
-  challenge: ChallengeDetail; duplicateTargets: Target[];
-  onDuplicate: (payload: DuplicatePayload) => Promise<CopyResult>;
-  onOpenCopy: (challengeId: Id) => void;
-  onDelete?: () => Promise<void>;
+export function ChallengeSettings({ challenge, isPlatformAdmin, onPublishTemplate, onUnpublishTemplate, onPublish, onUnpublish }: {
+  challenge: ChallengeDetail;
   isPlatformAdmin: boolean;
   onPublishTemplate: () => Promise<void>;
   onUnpublishTemplate: () => Promise<void>;
   onPublish: (payload: Record<string, unknown>) => Promise<{ url?: string | null } | undefined>;
   onUnpublish: () => Promise<void>;
 }) {
-  const t = useTranslations("adminChallenge");
   const tx = useTranslations("managementUX");
-  const [deleting, setDeleting] = useState(false);
-  const [copying, setCopying] = useState(false);
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeading title={tx("settingsTitle")} />
       <div className="space-y-4">
         <PublicationPanel challenge={challenge} onPublish={onPublish} onUnpublish={onUnpublish} />
-        <BoxSection title={tx("menuCopyTitle")} hint={tx("menuCopyHint")}>
-          <Button variant="secondary" className="w-full" onClick={() => setCopying(true)}>{t("reuseSubmit")}</Button>
-        </BoxSection>
         {isPlatformAdmin ? (
           <TemplatePanel challenge={challenge} onPublish={onPublishTemplate} onUnpublish={onUnpublishTemplate} />
         ) : null}
-        {onDelete ? (
-          <BoxSection title={t("delete")} hint={tx("menuDeleteHint")} danger>
-            <Button variant="danger" className="w-full" onClick={() => setDeleting(true)}>{tx("settingsDeleteAction")}</Button>
-          </BoxSection>
-        ) : null}
       </div>
-      {copying ? (
-        // The same dialog a template's copy opens (see templates.tsx).
-        <CopyChallengeDialog
-          title={tx("copyDialogTitle")}
-          submitLabel={t("reuseSubmit")}
-          origin={challenge.libraries?.[0] ?? null}
-          groups={duplicateTargets.map((target) => {
-            const full = target.challengeCount >= target.challengeLimit;
-            return { id: target.id, disabled: full, label: t("reuseTargetOption", { name: target.name, count: target.challengeCount, limit: target.challengeLimit }) + (full ? t("reuseTargetFull") : "") };
-          })}
-          onClose={() => setCopying(false)}
-          onCopy={async (destination, library) => {
-            const result = await onDuplicate({ title: challenge.title, ...destination, ...(library ? { library } : {}) });
-            setCopying(false);
-            if (result.challengeId) onOpenCopy(result.challengeId);
-          }}
-        />
-      ) : null}
-      {deleting && onDelete ? (
-        <ConfirmDialog
-          title={t("deleteTitle")}
-          body={challenge.publishedAsTemplate ? <>{t("deleteBody")} {t("deleteBodyTemplateWarning")}</> : t("deleteBody")}
-          danger
-          onClose={() => setDeleting(false)}
-          onConfirm={async () => { await onDelete(); setDeleting(false); }}
-        />
-      ) : null}
     </div>
+  );
+}
+
+/** Copying a challenge to a group and library: the same dialog a template's copy opens (see templates.tsx). */
+export function ChallengeCopyDialog({ challenge, duplicateTargets, onDuplicate, onOpenCopy, onClose }: {
+  challenge: ChallengeDetail; duplicateTargets: Target[];
+  onDuplicate: (payload: DuplicatePayload) => Promise<CopyResult>;
+  onOpenCopy: (challengeId: Id) => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations("adminChallenge");
+  const tx = useTranslations("managementUX");
+  return (
+    <CopyChallengeDialog
+      title={tx("copyDialogTitle")}
+      submitLabel={t("reuseSubmit")}
+      origin={challenge.libraries?.[0] ?? null}
+      groups={duplicateTargets.map((target) => {
+        const full = target.challengeCount >= target.challengeLimit;
+        return { id: target.id, disabled: full, label: t("reuseTargetOption", { name: target.name, count: target.challengeCount, limit: target.challengeLimit }) + (full ? t("reuseTargetFull") : "") };
+      })}
+      onClose={onClose}
+      onCopy={async (destination, library) => {
+        const result = await onDuplicate({ title: challenge.title, ...destination, ...(library ? { library } : {}) });
+        onClose();
+        if (result.challengeId) onOpenCopy(result.challengeId);
+      }}
+    />
+  );
+}
+
+/** Deleting a challenge, asked once (a template says it leaves the gallery too). */
+export function ChallengeDeleteDialog({ challenge, onDelete, onClose }: { challenge: ChallengeDetail; onDelete: () => Promise<void>; onClose: () => void }) {
+  const t = useTranslations("adminChallenge");
+  return (
+    <ConfirmDialog
+      title={t("deleteTitle")}
+      body={challenge.publishedAsTemplate ? <>{t("deleteBody")} {t("deleteBodyTemplateWarning")}</> : t("deleteBody")}
+      danger
+      onClose={onClose}
+      onConfirm={async () => { await onDelete(); onClose(); }}
+    />
   );
 }

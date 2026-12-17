@@ -208,7 +208,7 @@ export function DownloadPagesButton({ input, story, metrics = [], tone = "hero",
   );
 }
 
-function PagesDialog({ input, story, metrics, onClose }: { input: StoryInput; story: Story; metrics: Metric[]; onClose: () => void }) {
+export function PagesDialog({ input, story, metrics, onClose }: { input: StoryInput; story: Story; metrics: Metric[]; onClose: () => void }) {
   const t = useTranslations("story.download");
   const ts = useTranslations("story");
   const pages = useDesignedPages(input, story, metrics);

@@ -5,14 +5,10 @@
     "noMatches": "Nada com esses filtros",
     "menuPublicTitle": "Página pública",
     "menuPublicHint": "Compartilhe o resultado com seus amigos por um link.",
-    "menuCopyTitle": "Copiar desafio?",
-    "menuCopyHint": "Reaproveite a estrutura só para você ou em um grupo.",
     "menuTemplateTitle": "Galeria de modelos",
     "menuTemplateHint": "Qualquer pessoa pode copiar da galeria.",
     "adminOnly": "Só a administração do Goa vê isto",
-    "menuDeleteHint": "Vai para a lixeira com os registros. Os itens que só ele usa saem da coleção. Tudo volta se você restaurar.",
     "settingsTitle": "Configurações",
-    "settingsDeleteAction": "Excluir",
     "publicLinkWarning": "Se você desligar ou gerar um novo link, este para de funcionar.",
     "copyDialogTitle": "Copiar desafio"
   },
@@ -1058,7 +1054,11 @@
     "groupRecentLineNoItem": "<who>{name}</who> fez um registro",
     "groupRecentEmpty": "Ninguém registrou nada ainda.",
     "groupShowMore": "Mostrar mais (+{count})",
-    "groupShowLess": "Mostrar menos"
+    "groupShowLess": "Mostrar menos",
+    "challengeMenu": "Opções do desafio",
+    "editChallenge": "Editar desafio",
+    "copyChallenge": "Copiar desafio",
+    "deleteChallenge": "Excluir desafio"
   },
   "sessionLog": {
     "emptyAnswers": "Nenhuma resposta ainda",

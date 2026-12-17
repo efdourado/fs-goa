@@ -25,8 +25,6 @@ import type {
   ChallengeLibraryRef,
   ChallengeSummary,
   CheckpointInput,
-  CopyResult,
-  DuplicatePayload,
   Entry,
   GroupSummary,
   Id,
@@ -52,13 +50,6 @@ import {
 } from "../ui";
 import { isLivingList } from "../utils";
 import { SETUP_STEPS, SetupBlockerList, SetupBlockerMarker, setupBlockersByTab, useChallengePreflight } from "../setup-progress";
-
-interface DuplicateTargetGroup {
-  id: Id;
-  name: string;
-  challengeCount: number;
-  challengeLimit: number;
-}
 
 /**
  * The General tab: the basic details and, in a group, who takes part — saved together. One button writes
@@ -703,13 +694,9 @@ export function AdminScreen({
   backLabel,
   onSaveBasics,
   onTransition,
-  onDuplicate,
-  onOpenCopy,
   isPlatformAdmin = false,
   onPublishTemplate,
   onUnpublishTemplate,
-  duplicateTargets,
-  onDelete,
   onSaveParticipants,
   onSaveFields,
   onSetExpectation,
@@ -737,13 +724,9 @@ export function AdminScreen({
   onSaveMetric: (id: Id | null, payload: Record<string, unknown>) => Promise<void>;
   onDeleteMetric: (id: Id) => Promise<void>;
   onTransition: (status: "active" | "closed") => Promise<void>;
-  onDuplicate: (payload: DuplicatePayload) => Promise<CopyResult>;
-  onOpenCopy: (challengeId: Id) => void;
   isPlatformAdmin?: boolean;
   onPublishTemplate: () => Promise<void>;
   onUnpublishTemplate: () => Promise<void>;
-  duplicateTargets: DuplicateTargetGroup[];
-  onDelete?: () => Promise<void>;
   onSaveParticipants: (ids: Id[]) => Promise<void>;
   onSaveFields: (entryTypeId: Id, fields: ChallengeField[], deleteAnswers?: boolean) => Promise<void>;
   /** Renames what one check-in is called ("Workout") on a challenge that logs several items per check-in. */
@@ -825,7 +808,7 @@ export function AdminScreen({
         {activeTab === "fields" ? <AdminFields key={`${challenge.id}:${challenge.entryTypes.map((type) => `${type.id}#${type.visibilityPolicy}#${type.fields.map((field) => field.id ?? field.key).join(",")}`).join("|")}`} challenge={challenge} onSave={onSaveFields} onSetExpectation={onSetExpectation} onSetTracking={onSetPageCount} onAddShared={onAddSharedResponse} /> : null}
         {activeTab === "checkpoints" ? <CheckpointPlanner challenge={challenge} entries={entries} itemTools={itemTools} onSaveCheckpoints={onSaveCheckpoints} onAssign={onAssignCheckpointItems} onSaveSettings={onSaveBasics} /> : null}
         {activeTab === "results" ? <AdminMetrics challenge={challenge} entries={entries} onSaveSettings={onSaveBasics} onSaveMetric={onSaveMetric} onDeleteMetric={onDeleteMetric} /> : null}
-        {activeTab === "settings" ? <ChallengeSettings challenge={challenge} duplicateTargets={duplicateTargets} onDuplicate={onDuplicate} onOpenCopy={onOpenCopy} onDelete={onDelete} isPlatformAdmin={isPlatformAdmin} onPublishTemplate={onPublishTemplate} onUnpublishTemplate={onUnpublishTemplate} onPublish={onPublishResult} onUnpublish={onUnpublishResult} /> : null}
+        {activeTab === "settings" ? <ChallengeSettings challenge={challenge} isPlatformAdmin={isPlatformAdmin} onPublishTemplate={onPublishTemplate} onUnpublishTemplate={onUnpublishTemplate} onPublish={onPublishResult} onUnpublish={onUnpublishResult} /> : null}
       </div>
     </main>
   );

@@ -5,14 +5,10 @@
     "noMatches": "Nothing matches",
     "menuPublicTitle": "Public page",
     "menuPublicHint": "Share the results with your friends through a link.",
-    "menuCopyTitle": "Copy challenge?",
-    "menuCopyHint": "Reuse its setup just for you or in a group.",
     "menuTemplateTitle": "Template gallery",
     "menuTemplateHint": "Anyone can copy it from the gallery.",
     "adminOnly": "Only Goa admins see this",
-    "menuDeleteHint": "Goes to the bin with its entries. Items only it uses leave your catalogue. All of it comes back if you restore it.",
     "settingsTitle": "Settings",
-    "settingsDeleteAction": "Delete",
     "publicLinkWarning": "Turning it off or making a new link stops this one working.",
     "copyDialogTitle": "Copy challenge"
   },
@@ -1058,7 +1054,11 @@
     "groupRecentLineNoItem": "<who>{name}</who> made an entry",
     "groupRecentEmpty": "Nobody has logged anything yet.",
     "groupShowMore": "Show more (+{count})",
-    "groupShowLess": "Show less"
+    "groupShowLess": "Show less",
+    "challengeMenu": "Challenge options",
+    "editChallenge": "Edit challenge",
+    "copyChallenge": "Copy challenge",
+    "deleteChallenge": "Delete challenge"
   },
   "sessionLog": {
     "emptyAnswers": "No answers yet",

@@ -15,7 +15,8 @@ import { RatingSlider } from "../rating-slider";
 import { isSealed, RevealPanel, sealedRatingType } from "../reveal";
 import { ChallengeResults, useChallengeStory, usePreviewStory } from "../story/for-challenge";
 import { StoryView } from "../story/view";
-import { DownloadPagesButton } from "../story/pages";
+import { DownloadPagesButton, PagesDialog } from "../story/pages";
+import { ChallengeCopyDialog, ChallengeDeleteDialog, type CopyTarget } from "./challenge-actions";
 import { ChallengeDock } from "../bottom-dock";
 import dynamic from "next/dynamic";
 import { SharedGlyph } from "../shared-responses";
@@ -35,6 +36,8 @@ import type {
   ChallengeItem,
   ChallengeItemInput,
   ChallengeLibraryRef,
+  CopyResult,
+  DuplicatePayload,
   Entry,
   EntryPurpose,
   EntryTypeView,
@@ -62,6 +65,7 @@ import {
   FaceEmptyState,
   inputClass,
   labelClass,
+  Menu,
   sectionLabelClass,
   SearchField,
   Select,
@@ -537,38 +541,6 @@ export function ResultView({
       blocks={blocks}
       hideThinLabel={solo}
     />
-  );
-}
-
-/**
- * The challenge's outward actions, at the foot of its dark card: download the PDF log and the result images.
- * The public link is copied from the challenge's manage page (Publication), not from here.
- */
-function ChallengeCardActions({ onExport, extra, end }: { onExport: () => void; extra?: ReactNode; end?: ReactNode }) {
-  const te = useTranslations("exportDoc");
-  return (
-    <div className="mt-5 flex flex-wrap gap-2 border-t border-white/15 pt-5">
-      {/* Opens the PDF over the challenge (a modal), not a page of its own. */}
-      <StateButton
-        type="button"
-        onClick={onExport}
-        aria-label={te("button")}
-        title={te("button")}
-        className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-[var(--spotlight-ink)] px-4 text-sm font-medium transition hover:opacity-90"
-      >
-        <span className="inline-flex items-center gap-2 text-[var(--spotlight)]">
-          {/* A film strip represents the challenge's whole log. */}
-          <svg viewBox="0 0 20 20" className="size-[18px] flex-none sm:size-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="2.75" width="14" height="14.5" rx="2" />
-            <path d="M6.75 2.75v14.5M13.25 2.75v14.5" />
-            <path d="M3 6.25h3.75M3 10h3.75M3 13.75h3.75M13.25 6.25H17M13.25 10H17M13.25 13.75H17" strokeLinecap="round" />
-          </svg>
-          <span>{te("button")}</span>
-        </span>
-      </StateButton>
-      {extra}
-      {end}
-    </div>
   );
 }
 
@@ -1323,6 +1295,10 @@ export function ParticipantChallengeScreen({
   onBack,
   backLabel,
   onAdmin,
+  duplicateTargets,
+  onDuplicate,
+  onOpenCopy,
+  onDeleteChallenge,
   onSaveEntry,
   onSaveSession,
   onAddSessionItem,
@@ -1344,6 +1320,11 @@ export function ParticipantChallengeScreen({
   /** What the button says — the parent screen's name; falls back to plain "Back". */
   backLabel?: string;
   onAdmin?: () => void;
+  /** Copying and deleting the challenge, for whoever manages it (the hero's options menu). */
+  duplicateTargets?: CopyTarget[];
+  onDuplicate?: (payload: DuplicatePayload) => Promise<CopyResult>;
+  onOpenCopy?: (challengeId: Id) => void;
+  onDeleteChallenge?: () => Promise<void>;
   onSaveEntry?: (itemId: Id | null, values: Record<Id, unknown>, entry?: Entry, occurredOn?: string | null, entryTypeId?: Id, checkpointId?: Id | null, options?: { expectedUpdatedAt?: string | null }) => Promise<void>;
   /** A check-in that holds a record per item (a workout): saves it whole — a new one, or the given one rewritten. */
   onSaveSession?: (payload: SessionPayload, entry?: Entry) => Promise<SessionSaveResult>;
@@ -1372,6 +1353,8 @@ export function ParticipantChallengeScreen({
   };
 }) {
   const t = useTranslations("participant");
+  const tExport = useTranslations("exportDoc");
+  const tPages = useTranslations("story.download");
   const tNav = useTranslations("nav");
   const trules = useTranslations("rules");
   const tStages = useTranslations("checkpointPlanner");
@@ -1385,6 +1368,7 @@ export function ParticipantChallengeScreen({
   const [addingItems, setAddingItems] = useState(false);
   // The PDF log, over the challenge.
   const [exporting, setExporting] = useState(false);
+  const [heroDialog, setHeroDialog] = useState<"pages" | "copy" | "delete" | null>(null);
   const closeExport = useCallback(() => setExporting(false), []);
   // The picked item's answer, in its own sheet over the list.
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
@@ -1811,7 +1795,28 @@ export function ParticipantChallengeScreen({
                     : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} className="!h-4 !w-4 ring-0 sm:!h-5 sm:!w-5" />}
                 </span>
               </span>
-              <span className="min-w-0">{challenge.title}</span>
+              <span className="min-w-0 flex-1">{challenge.title}</span>
+              {/* The options, mirroring the status dot: the same height, level with the first line, a tab in the dot's colour whose
+                  square end runs off the cover's right edge (only its left side is rounded). */}
+              {!preview ? (
+                <span className="relative w-0 flex-none">
+                  <span className="absolute top-[0.5em] -right-7 flex -translate-y-1/2 sm:-right-10">
+                    {/* Out of the title's type: the menu's items would take its size and tight tracking. */}
+                    <span className="flex text-base font-normal leading-normal tracking-normal">
+                    <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={[
+                      ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
+                      { label: tExport("button"), onSelect: () => setExporting(true) },
+                      ...(story.kind !== "empty" || challenge.metrics?.length ? [{ label: tPages("button"), onSelect: () => setHeroDialog("pages") }] : []),
+                      ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
+                      ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
+                    ]}>
+                      {/* One small dot: the tab is the button, the dot only marks it. */}
+                      <span className="size-1.5 rounded-full bg-current opacity-70 transition-opacity group-hover/menu:opacity-100 group-aria-expanded/menu:opacity-100 sm:size-[7px]" aria-hidden="true" />
+                    </Menu>
+                    </span>
+                  </span>
+                </span>
+              ) : null}
             </h1>
             {challenge.description ? <p className="mt-4 text-sm leading-6 text-white/70">{challenge.description}</p> : null}
             {/* How far along, as on Home's cards: the percent large and light in the status colour, the count beside it. */}
@@ -1821,32 +1826,23 @@ export function ParticipantChallengeScreen({
                 <span className="truncate text-xs text-white/65">{t.rich("entriesProgress", { done: doneCount, total: sortedItems.length, b: (chunks) => <strong className="text-white">{chunks}</strong> })}</span>
               </div>
             ) : null}
-            {!preview
+            {preview
               ? (
-                <ChallengeCardActions
-                  onExport={() => setExporting(true)}
-                  extra={<DownloadPagesButton input={storyInput} story={story} metrics={challenge.metrics ?? []} />}
-                  // Manage: the app's settings sliders, on the right of the same row, dressed like "Download pages".
-                  end={onAdmin ? (
-                    <StateButton type="button" onClick={onAdmin} aria-label={t("manage")} title={t("manage")} className="ml-auto inline-flex h-10 w-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/35 text-sm text-[var(--spotlight-ink)] transition hover:border-white/60 hover:bg-white/5 sm:w-auto sm:px-4">
-                      <SlidersIcon className="h-[18px] w-[18px] flex-none sm:h-4 sm:w-4" />
-                      <span className="hidden sm:inline">{t("manage")}</span>
-                    </StateButton>
-                  ) : undefined}
-                />
-              )
-              : (
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-white/15 pt-5">
                   {previewActions}
                   {previewStory ? <DownloadPagesButton compactOnMobile input={previewStory.input} story={previewStory.story} metrics={challenge.metrics ?? []} /> : null}
                   {previewEndActions}
                 </div>
-              )}
+              )
+              : null}
           </div>
           <span className="pointer-events-none absolute -right-28 -top-36 h-96 w-96 rounded-full border border-white/10" aria-hidden="true" />
         </div>
         <ChallengeCoverRules rules={ruleSections} />
       </section>
+      {heroDialog === "pages" ? <PagesDialog input={storyInput} story={story} metrics={challenge.metrics ?? []} onClose={() => setHeroDialog(null)} /> : null}
+      {heroDialog === "copy" && onDuplicate && onOpenCopy ? <ChallengeCopyDialog challenge={challenge} duplicateTargets={duplicateTargets ?? []} onDuplicate={onDuplicate} onOpenCopy={onOpenCopy} onClose={() => setHeroDialog(null)} /> : null}
+      {heroDialog === "delete" && onDeleteChallenge ? <ChallengeDeleteDialog challenge={challenge} onDelete={onDeleteChallenge} onClose={() => setHeroDialog(null)} /> : null}
 
       {scheduled ? <section className="mt-5 rounded-2xl border border-[var(--main-line)] bg-[var(--paper)] px-5 py-4"><strong className="text-[var(--main-strong)]">{t("scheduledTitle", { date: f.date(challenge.startsOn, longDate) })}</strong><p className="mt-1 text-sm leading-6 text-[var(--muted)]">{t("scheduledBody")}</p></section> : null}
       {/* The Cronograma grid only matters where a checkpoint drives what's on

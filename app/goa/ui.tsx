@@ -3,7 +3,7 @@
 import { StateButton } from "./state-button";
 
 import { useTranslations } from "next-intl";
-import { Children, isValidElement, createContext, Fragment, type ClipboardEventHandler, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, useContext, useEffect, useId, useRef, useState } from "react";
+import { Children, isValidElement, createContext, Fragment, type ClipboardEventHandler, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, useContext, useEffect, useId, useRef, useState } from "react";
 
 import { useGoaFormat } from "./format";
 import { SettingsMenu } from "./SettingsMenu";
@@ -516,10 +516,12 @@ export interface MenuItem {
  * trigger by its right edge on a wide screen, a sheet from the bottom on a phone. Danger items sit last, under a rule.
  * Keys: arrows, Home/End, Enter or Space to run one, Escape to close.
  */
-export function Menu({ items, ariaLabel, className, children }: {
+export function Menu({ items, ariaLabel, className, style, children }: {
   items: MenuItem[];
   ariaLabel: string;
   className?: string;
+  /** The trigger's own colour, when it wears one (a challenge's status). */
+  style?: CSSProperties;
   /** The trigger's face, an icon. */
   children: ReactNode;
 }) {
@@ -603,6 +605,7 @@ export function Menu({ items, ariaLabel, className, children }: {
         popoverTarget={menuId}
         onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); listRef.current?.showPopover(); } }}
         className={className}
+        style={style}
       >
         {children}
       </StateButton>
