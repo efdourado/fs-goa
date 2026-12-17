@@ -244,9 +244,7 @@
 .xd-card.is-empty { margin-top: 2.5mm; padding-top: 2.6mm; padding-bottom: 2.6mm; }
 .xd-card.is-empty .xd-card-head { align-items: center; }
 .xd-card.is-empty .xd-num { min-width: 9mm; font-size: 12pt; line-height: 1; }
-.xd-card.is-empty .xd-card-title { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 3mm; }
 .xd-card.is-empty .xd-card-title h3 { font-size: 11pt; }
-.xd-card.is-empty .xd-card-title p { margin-top: 0 !important; }
 .xd-card.is-empty .xd-by { display: flex; align-items: baseline; gap: 2mm; }
 .xd-card.is-empty .xd-by strong { font-size: 9.5pt; }
 /* The empty updates panel's face, small: a ring with the glyph, muted. */
@@ -290,6 +288,19 @@
   font-weight: 700;
   color: var(--c);
 }
+/* The score beside the title, when it's the card's only figure: the label over the dots and the number. */
+.xd-score { flex: none; text-align: right; }
+.xd-score > span {
+  display: block;
+  font-family: var(--xd-font-display), "Poppins", sans-serif;
+  font-size: 6.5pt;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--xd-muted);
+}
+.xd-score > b { display: flex; margin-top: 0.8mm; align-items: center; gap: 1.6mm; font-family: var(--xd-font-display), "Poppins", sans-serif; font-size: 10pt; font-weight: 500; white-space: nowrap; }
+.xd-score small { font-size: 8.5pt; font-weight: 400; color: var(--xd-soft); }
+.xd-card-head + .xd-rows { margin-top: 4.5mm; }
 .xd-tiles {
   margin-top: 4.5mm;
   display: grid;
@@ -345,9 +356,25 @@
 .xd-row.is-solo { grid-template-columns: minmax(0, 1fr); }
 .xd-row dt small { display: block; margin-top: 0.4mm; font-size: 6.5pt; letter-spacing: 0.08em; color: var(--xd-muted); }
 .xd-row dd { margin: 0; min-width: 0; font-size: 9.2pt; }
+/* An answer's short values: four even columns, a small label over each value, so they read down as well as across. */
+.xd-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.6mm 4mm; }
+.xd-field { min-width: 0; }
+.xd-field.is-wide { grid-column: span 2; }
+.xd-field > span {
+  display: block;
+  font-family: var(--xd-font-display), "Poppins", sans-serif;
+  font-size: 6.5pt;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--xd-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xd-field > b { display: flex; margin-top: 0.5mm; align-items: center; gap: 1.6mm; font-weight: 700; overflow-wrap: anywhere; }
+.xd-field > b small { font-size: 8.5pt; font-weight: 400; color: var(--xd-soft); }
+.xd-fields + .xd-text { margin-top: 3mm; }
 .xd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1mm 3.5mm; }
-.xd-kv span { color: var(--xd-muted); }
-.xd-kv b { font-weight: 700; }
 .xd-text { margin-top: 1.2mm; color: #2b2a27; line-height: 1.6; white-space: pre-wrap; }
 .xd-text + .xd-text { margin-top: 1.8mm; }
 /* A quoted passage, as on the app's words page: a rounded panel in the paper's darker tone, no rule beside it. */

@@ -100,21 +100,36 @@ function printed(value: DocEntry["values"][number], showDates: boolean): boolean
   return showDates || value.type !== "date" || value.required;
 }
 
-/** One answer: the short values on a line, the comments as paragraphs underneath. */
+/** A rating answer's number, from its text ("3,5"). */
+function ratingNumber(value: DocEntry["values"][number]): number | null {
+  const number = Number(value.text.replace(",", "."));
+  return value.type === "rating" && Number.isFinite(number) ? number : null;
+}
+
+/**
+ * One answer: the short values in a grid of four columns, each its small label over the value, the ratings first
+ * and drawn as dots; a longer value takes two columns. The comments follow as paragraphs.
+ */
 function EntryBody({ entry, doc, showDates }: { entry: DocEntry; doc: Doc; showDates: boolean }) {
   const short = entry.values.filter((value) => !value.long && printed(value, showDates));
+  const ordered = [...short.filter((value) => ratingNumber(value) !== null), ...short.filter((value) => ratingNumber(value) === null)];
   const long = entry.values.filter((value) => value.long);
-  const shown = (value: DocEntry["values"][number]) => answerText(value, doc);
   return (
     <>
-      {short.length ? (
-        <div className="xd-line">
-          {short.map((value, index) => (
-            <span className="xd-kv" key={index}>
-              <span>{value.label} </span>
-              <b>{shown(value)}</b>
-            </span>
-          ))}
+      {ordered.length ? (
+        <div className="xd-fields">
+          {ordered.map((value, index) => {
+            const rating = ratingNumber(value);
+            const text = answerText(value, doc);
+            return (
+              <div className={cx("xd-field", rating === null && text.length > 22 && "is-wide")} key={index}>
+                <span>{value.label}</span>
+                {rating !== null
+                  ? <b><Dots value={rating} max={value.scale ?? 5} /><small>{doc.n(rating)}</small></b>
+                  : <b>{text}</b>}
+              </div>
+            );
+          })}
         </div>
       ) : null}
       {long.map((value, index) => (
@@ -380,16 +395,21 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   if (multiPeople) tiles.push({ label: doc.t("tiles.entries"), body: <>{doc.n(count)}</> });
   if (showWhen && item.lastDay) tiles.push({ label: doc.t("tiles.when"), body: <>{doc.day(item.lastDay)}</> });
   const long = item.entries.length > 5 || item.entries.some((entry) => entry.values.some((value) => value.long && value.text.length > 600));
+  // A lone score (one person, no date asked for) needs no row of its own: it sits beside the title.
+  const scoreInHead = tiles.length === 1 && model.hasRatings;
   return (
     <article className={`xd-card ${stageTone(chapter)}${long ? " is-long" : ""}`}>
       <header className="xd-card-head">
         {number}
         <div className="xd-card-title"><h3>{item.title}</h3>{meta}</div>
+        {scoreInHead ? <div className="xd-score"><span>{tiles[0].label}</span><b>{tiles[0].body}</b></div> : null}
       </header>
       {/* The tiles share the row: three in thirds, two in halves, one across the whole card. */}
-      <div className="xd-tiles" style={{ "--xd-tiles": tiles.length } as CSSProperties}>
-        {tiles.map((tile) => <div className="xd-tile" key={tile.label}><span>{tile.label}</span><b>{tile.body}</b></div>)}
-      </div>
+      {scoreInHead ? null : (
+        <div className="xd-tiles" style={{ "--xd-tiles": tiles.length } as CSSProperties}>
+          {tiles.map((tile) => <div className="xd-tile" key={tile.label}><span>{tile.label}</span><b>{tile.body}</b></div>)}
+        </div>
+      )}
       {item.note ? <p className="xd-lead"><b>{doc.t("about")} </b>{item.note}</p> : null}
       <dl className="xd-rows">
         {byPerson(item.entries, !multiPeople && model.hasRatings).map((entry) => {

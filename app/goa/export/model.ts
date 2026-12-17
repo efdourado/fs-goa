@@ -38,6 +38,8 @@ export interface DocValue {
   required: boolean;
   /** One of the rating fields that make up the entry's score (the card's tile already shows it). */
   score?: boolean;
+  /** A rating's top of the scale, so it can be drawn as dots. */
+  scale?: number;
 }
 
 export interface DocEntry {
@@ -320,6 +322,7 @@ export function buildExportModel(input: {
         long: field.type === "text" && (Boolean(field.config?.multiline) || text.length > 48),
         required: Boolean(field.required),
         ...(isScoreField(field) ? { score: true } : {}),
+        ...(field.type === "rating" ? { scale: field.config?.max ?? 5 } : {}),
       });
     }
     const children = (childrenOf.get(entry.id) ?? [])
