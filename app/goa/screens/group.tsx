@@ -330,7 +330,7 @@ export function GroupScreen({
   const groupHeaderDescription = group.description || undefined;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 pb-24 sm:px-6 sm:py-10">
+    <main className="px-4 py-8 pb-24 sm:px-6 sm:py-12 lg:px-20">
       <BackButton onClick={onBack} label={backLabel ?? tc("back")} className="mb-6" />
       <StatusMessage error={memberError} success={memberSuccess} />
 
