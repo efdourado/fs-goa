@@ -1,91 +1,153 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { Extension, type JSONContent } from "@tiptap/core";
+import Blockquote from "@tiptap/extension-blockquote";
+import Document from "@tiptap/extension-document";
+import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import Paragraph from "@tiptap/extension-paragraph";
+import Text from "@tiptap/extension-text";
+import { UndoRedo } from "@tiptap/extensions";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { cx, inputClass } from "./ui";
-import { commentLineKinds } from "./utils";
 
-// The page's own hairline, not the stronger control border: a comment box shouldn't shout.
-const boxClass = inputClass.replace("border-[var(--control-line)]", "border-[var(--line)]");
+// The page's own hairline, not the stronger control border: a comment box shouldn't shout. The editor isn't an
+// input, so the field's focus ring answers to focus anywhere inside it.
+const boxClass = inputClass
+  .replace("border-[var(--control-line)]", "border-[var(--line)]")
+  .replace("focus:border-[var(--field-focus)] focus:shadow-[0_0_0_2px_var(--field-halo)]", "focus-within:border-[var(--field-focus)] focus-within:shadow-[0_0_0_2px_var(--field-halo)]");
+
+const OPENS_QUOTE = /^['‘]/;
+const CLOSES_QUOTE = /['’]$/;
 
 /**
- * The comment box where a `---` line turns into a rule as you write, and the caret drops to a fresh line under it (a
- * fourth dash lands there, not on the rule). The text is typed into a transparent textarea over a copy of it drawn
- * line by line, with the same font and padding, so the rule never moves a letter. The box grows with the text.
+ * The comment as stored (plain text: a `'…'` quote over one or more lines, a `---` rule) read into the editor's
+ * blocks, by the same rules `parseCommentBlocks` prints with. A quote never closed stays plain lines, as it prints.
  */
-export function CommentEditor({ id, value, maxLength, disabled, onChange }: {
+export function commentToDoc(value: string): JSONContent {
+  const lines = value.split("\n");
+  const content: JSONContent[] = [];
+  const paragraph = (text: string): JSONContent => (text ? { type: "paragraph", content: [{ type: "text", text }] } : { type: "paragraph" });
+  let at = 0;
+  while (at < lines.length) {
+    const line = lines[at].trim();
+    if (/^-{3,}$/.test(line)) { content.push({ type: "horizontalRule" }); at += 1; continue; }
+    if (OPENS_QUOTE.test(line)) {
+      const rest = line.slice(1);
+      let end = rest.length > 0 && CLOSES_QUOTE.test(rest) ? at : -1;
+      for (let next = at + 1; end < 0 && next < lines.length; next += 1) if (CLOSES_QUOTE.test(lines[next].trim())) end = next;
+      if (end >= 0) {
+        const quoted = lines.slice(at, end + 1);
+        quoted[0] = quoted[0].trimStart().slice(1);
+        quoted[quoted.length - 1] = quoted[quoted.length - 1].trimEnd().slice(0, -1);
+        content.push({ type: "blockquote", content: quoted.map(paragraph) });
+        at = end + 1;
+        continue;
+      }
+    }
+    content.push(paragraph(lines[at]));
+    at += 1;
+  }
+  return { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
+}
+
+/** The editor's blocks written back as the stored text: a line per paragraph, `---` for a rule, a quote in `'…'`. */
+export function docToComment(doc: PMNode): string {
+  const lines: string[] = [];
+  doc.forEach((block) => {
+    if (block.type.name === "horizontalRule") { lines.push("---"); return; }
+    if (block.type.name === "blockquote") {
+      const quoted: string[] = [];
+      block.forEach((child) => { quoted.push(child.textContent); });
+      // A quote with nothing in it yet is nothing to keep.
+      if (!quoted.some((line) => line.trim())) return;
+      quoted[0] = `'${quoted[0]}`;
+      quoted[quoted.length - 1] = `${quoted[quoted.length - 1]}'`;
+      lines.push(...quoted);
+      return;
+    }
+    lines.push(block.textContent);
+  });
+  return lines.join("\n");
+}
+
+// A quote holds lines of text, never a rule or another quote.
+const Quote = Blockquote.extend({ content: "paragraph+" });
+
+/** Refuses any edit that would take the stored text past the field's limit (deleting is always allowed). */
+function lengthLimit(maxLength?: number) {
+  return Extension.create({
+    name: "commentLengthLimit",
+    addProseMirrorPlugins() {
+      if (!maxLength) return [];
+      return [new Plugin({
+        filterTransaction: (tr, state) => {
+          if (!tr.docChanged) return true;
+          const length = docToComment(tr.doc).length;
+          return length <= maxLength || length <= docToComment(state.doc).length;
+        },
+      })];
+    },
+  });
+}
+
+/**
+ * The comment box, written the way it prints: `---` and a rule appears, `>` and a space at the start of a line and
+ * the line turns into a quote, big mark and all (Enter on an empty line inside it steps back out). What's
+ * stored is the same plain text as ever, so a saved comment, the results and the story images read it unchanged.
+ */
+export function CommentEditor({ id, value, maxLength, disabled, ariaLabel, onChange }: {
   id: string;
   value: string;
   maxLength?: number;
   disabled?: boolean;
+  ariaLabel?: string;
   onChange: (value: string) => void;
 }) {
-  const box = useRef<HTMLTextAreaElement | null>(null);
-  // Where the caret goes once the value with the added line break is on screen.
-  const caret = useRef<number | null>(null);
-  const kinds = commentLineKinds(value);
-  const lines = value.split("\n");
+  // The text last handed up: a value coming back down that matches it is our own echo, not a reset.
+  const emitted = useRef(value);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; });
+  const limit = useMemo(() => lengthLimit(maxLength), [maxLength]);
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [Document, Paragraph, Text, Quote, HorizontalRule, UndoRedo, limit],
+    content: commentToDoc(value),
+    editable: !disabled,
+    editorProps: {
+      attributes: {
+        id,
+        role: "textbox",
+        "aria-multiline": "true",
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
+        class: "goa-comment-editor min-h-[4.5rem] whitespace-pre-wrap break-words leading-6 outline-none",
+      },
+    },
+    onUpdate: ({ editor: current }) => {
+      const text = docToComment(current.state.doc);
+      emitted.current = text;
+      onChangeRef.current(text);
+    },
+  }, [limit]);
 
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`;
-    if (caret.current !== null) {
-      element.setSelectionRange(caret.current, caret.current);
-      caret.current = null;
-    }
-  }, [value]);
+  // A value set from outside (a reset after saving, another item's answer) replaces what's in the box.
+  useEffect(() => {
+    if (!editor || value === emitted.current) return;
+    emitted.current = value;
+    editor.commands.setContent(commentToDoc(value), { emitUpdate: false });
+  }, [editor, value]);
 
-  function change(next: string, at: number) {
-    const broken = breakAfterRule(value, next, at, maxLength);
-    if (broken) caret.current = broken.caret;
-    onChange(broken?.value ?? next);
-  }
+  useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
 
   return (
-    <div className="relative">
-      <div aria-hidden="true" className={cx(boxClass, "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words border-transparent")}>
-        {lines.map((line, index) => (
-          <span
-            key={index}
-            className={cx(
-              "block min-h-[1lh]",
-              kinds[index] === "divider"
-                ? "text-transparent [background:linear-gradient(transparent_calc(50%-0.5px),var(--line)_calc(50%-0.5px),var(--line)_calc(50%+0.5px),transparent_calc(50%+0.5px))]"
-                : "text-[var(--ink)]",
-            )}
-          >
-            {line || "​"}
-          </span>
-        ))}
-      </div>
-      <textarea
-        ref={box}
-        id={id}
-        rows={3}
-        className={cx(boxClass, "relative block resize-none overflow-hidden whitespace-pre-wrap break-words text-transparent caret-[var(--ink)] selection:bg-[var(--main-soft)] selection:text-transparent")}
-        value={value}
-        maxLength={maxLength}
-        disabled={disabled}
-        onChange={(event) => change(event.target.value, event.target.selectionStart ?? event.target.value.length)}
-      />
+    <div role="presentation" className={cx(boxClass, "cursor-text", disabled && "cursor-not-allowed text-[var(--muted)]")} onMouseDown={(event) => {
+      // A click in the box's padding still lands in the text, as in a textarea.
+      if (editor && event.target === event.currentTarget) { event.preventDefault(); editor.commands.focus("end"); }
+    }}>
+      <EditorContent editor={editor} />
     </div>
   );
-}
-
-/**
- * The third dash of a line that is only dashes, just typed at its end: the rule is done, so a line break follows it
- * and the caret moves under it. Anything else (a paste, a dash mid-line, a quote still open) is left as typed.
- */
-export function breakAfterRule(previous: string, next: string, at: number, maxLength?: number): { value: string; caret: number } | null {
-  if (next.length !== previous.length + 1 || next[at - 1] !== "-") return null;
-  const lineStart = next.lastIndexOf("\n", at - 1) + 1;
-  const lineEnd = next.indexOf("\n", at);
-  if (lineEnd !== -1 && lineEnd !== at) return null;
-  if (next.slice(lineStart, at).trim() !== "---") return null;
-  if (commentLineKinds(next)[next.slice(0, lineStart).split("\n").length - 1] !== "divider") return null;
-  const value = next[at] === "\n" ? next : `${next.slice(0, at)}\n${next.slice(at)}`;
-  if (maxLength && value.length > maxLength) return null;
-  return { value, caret: at + 1 };
 }

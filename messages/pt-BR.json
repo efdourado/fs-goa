@@ -1042,7 +1042,6 @@
     "origin": "via {text}",
     "groupSealed": "Deu nota · selada",
     "bookProgress": "p. {page, number} de {total, number} · faltam {left, number}",
-    "bookDone": "Terminado",
     "searchItems": "Buscar itens",
     "searchItemsNone": "Nenhum item encontrado.",
     "countProgress": "{page, number} de {total, number} · faltam {left, number}",
@@ -1488,12 +1487,8 @@
     "writingTitle": "Comentários",
     "writing": [
       {
-        "title": "Citação",
-        "body": "Comece e termine o trecho com aspas simples, 'assim'. Pode ocupar uma linha ou várias; no resultado, vira um bloco de citação."
-      },
-      {
-        "title": "Divisória",
-        "body": "Digite --- numa linha sozinha. A linha vira um traço que separa uma ideia da outra, e o cursor já pula para a linha de baixo."
+        "title": "Citação e divisória",
+        "body": "Numa linha nova, digite > e espaço para citar, ou --- para um traço."
       }
     ],
     "rankingTitle": "Como o Goa ranqueia",
@@ -2321,8 +2316,8 @@
       },
       "words": {
         "title": "Nas palavras deles",
-        "headline": "{count, plural, one {Uma frase para guardar.} other {# frases para guardar.}}",
-        "headlinePicked": "{shown} das {count} frases para guardar.",
+        "headline": "{count, plural, one {Um comentário.} other {Todos os # comentários.}}",
+        "headlinePicked": "{shown} dos {count} comentários.",
         "titleSolo": "Nas suas palavras"
       },
       "metrics": {

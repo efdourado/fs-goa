@@ -386,6 +386,21 @@ button:focus-visible, a:focus-visible {
 }
 
 /* Our Select's list (ui.tsx): drops in under its trigger; on a phone it's a sheet that rises from the bottom. */
+/* The comment box (comment-editor.tsx): a quote and a rule drawn as they print (`CommentText` in ui.tsx). */
+.goa-comment-editor p { min-height: 1lh; }
+.goa-comment-editor blockquote {
+  position: relative; margin: 1.25rem 0 .25rem; border-radius: .75rem; background: var(--canvas);
+  padding: 1.25rem 1rem .75rem; color: color-mix(in srgb, var(--ink) 78%, transparent);
+}
+.goa-comment-editor blockquote:first-child { margin-top: 1rem; }
+.goa-comment-editor blockquote::before {
+  content: "\201C"; position: absolute; top: -15px; left: .625rem; pointer-events: none; user-select: none;
+  font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif; font-size: 72px; line-height: 1;
+  color: var(--ink); opacity: .35;
+}
+.goa-comment-editor hr { margin: 1.5rem 0 .75rem; border: 0; border-top: 1px solid var(--line); }
+.goa-comment-editor hr.ProseMirror-selectednode { border-top-color: var(--field-focus); }
+
 .goa-select-list:popover-open { animation: goa-select-drop .16s ease-out; }
 .goa-select-list.rounded-t-3xl:popover-open { animation: goa-select-rise .22s cubic-bezier(.2, .8, .3, 1); }
 @keyframes goa-select-drop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

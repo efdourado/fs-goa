@@ -7,7 +7,14 @@ import { RuleSectionsView } from "../app/goa/rules";
 import { DynamicEntryForm, itemEntryTypes, ParticipantChallengeScreen, ResultView } from "../app/goa/screens/participant-challenge";
 import type { ChallengeDetail, ChallengeField } from "../app/goa/types";
 import { AppHeader, ChallengeStatusBadge, SchedulePeriodFields } from "../app/goa/ui";
-import { breakAfterRule } from "../app/goa/comment-editor";
+import { getSchema } from "@tiptap/core";
+import Blockquote from "@tiptap/extension-blockquote";
+import Document from "@tiptap/extension-document";
+import HorizontalRule from "@tiptap/extension-horizontal-rule";
+import Paragraph from "@tiptap/extension-paragraph";
+import Text from "@tiptap/extension-text";
+import { Node as PMNode } from "@tiptap/pm/model";
+import { commentToDoc, docToComment } from "../app/goa/comment-editor";
 import { NewLibraryDialog, TablesLibraryPrompt } from "../app/goa/library-dialogs";
 import { ReadyMadeTemplatesSection } from "../app/goa/template-gallery";
 import { WelcomePanel } from "../app/goa/welcome";
@@ -324,7 +331,8 @@ test("comentário: editando não tem botões nem dica; já salvo, a citação vi
     canEdit: true,
     onSave: async () => undefined,
   }));
-  assert.match(editing, /<textarea/, "ainda editando, o campo real continua sendo o textarea");
+  assert.doesNotMatch(editing, /<textarea/, "ainda editando, o campo é o editor que desenha citação e divisória, não um textarea");
+  assert.match(editing, /focus-within:border-\[var\(--field-focus\)\]/, "a caixa acende com o foco em qualquer ponto dentro dela");
   assert.doesNotMatch(editing, /aspas simples/, "sem frase de dica: o próprio campo se veste enquanto se escreve");
   assert.doesNotMatch(editing, /Citação|Divisória/, "sem botões: a divisória é só digitar ---");
 
@@ -976,19 +984,17 @@ test("doca do celular: cinco ícones, a acesa segue a tela e some dentro de um d
   assert.match(deeper, /aria-label="Voltar para Início"/, "abaixo de uma aba, o ‹ sobe um nível");
 });
 
-test("comentário: o terceiro traço de uma linha fecha a divisória e leva o cursor para a linha de baixo", () => {
-  const type = (text: string) => {
-    let value = "";
-    for (const char of text) {
-      const next = value + char;
-      value = breakAfterRule(value, next, next.length)?.value ?? next;
-    }
-    return value;
-  };
-  assert.equal(type("Bom.\n--"), "Bom.\n--", "dois traços ainda são texto");
-  assert.deepEqual(breakAfterRule("Bom.\n--", "Bom.\n---", 8), { value: "Bom.\n---\n", caret: 9 }, "o terceiro abre uma linha nova, com o cursor nela");
-  assert.equal(type("Bom.\n----"), "Bom.\n---\n-", "um quarto traço cai na linha seguinte");
-  assert.equal(breakAfterRule("a---b", "a----b", 2), null, "um traço no meio da linha fica como digitado");
-  assert.equal(breakAfterRule("", "---", 3, 3), null, "sem espaço no limite de caracteres, nada muda");
-  assert.deepEqual(breakAfterRule("--\nfim", "---\nfim", 3), { value: "---\nfim", caret: 4 }, "com uma linha já embaixo, só o cursor desce");
+test("comentário: o texto guardado vira blocos no editor e volta igual, aspas e divisórias incluídas", () => {
+  const schema = getSchema([Document, Paragraph, Text, Blockquote.extend({ content: "paragraph+" }), HorizontalRule]);
+  const roundTrip = (value: string) => docToComment(PMNode.fromJSON(schema, commentToDoc(value)));
+  const kinds = (value: string) => (commentToDoc(value).content ?? []).map((block) => block.type);
+  const stored = "Gostei.\n'Ela disse que a casa\nnunca dormia.'\nAinda penso.\n---\n\nNota final";
+  assert.deepEqual(kinds(stored), ["paragraph", "blockquote", "paragraph", "horizontalRule", "paragraph", "paragraph"]);
+  assert.equal(roundTrip(stored), stored);
+  assert.equal(roundTrip("'Uma linha só.'"), "'Uma linha só.'");
+  assert.deepEqual(kinds("'nunca fechada\nsegue texto"), ["paragraph", "paragraph"], "aspas abertas e nunca fechadas ficam texto, como imprimem");
+  assert.equal(roundTrip("'nunca fechada\nsegue texto"), "'nunca fechada\nsegue texto");
+  assert.equal(roundTrip(""), "");
+  // A quote just opened, still empty, isn't kept as a pair of marks.
+  assert.equal(docToComment(PMNode.fromJSON(schema, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Oi" }] }, { type: "blockquote", content: [{ type: "paragraph" }] }] })), "Oi");
 });

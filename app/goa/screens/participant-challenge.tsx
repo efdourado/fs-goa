@@ -421,6 +421,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
                 value={String(value ?? "")}
                 maxLength={field.config.maxLength}
                 disabled={busy}
+                ariaLabel={field.label}
                 onChange={(next) => setValue(field, next)}
               />
             ) : (
@@ -1678,11 +1679,11 @@ export function ParticipantChallengeScreen({
         const soon = item.status === "scheduled" && !entriesByItem.has(item.id);
         const label = item.title;
         // An item counted toward its own goal says how far you are ("p. 212 de 340 · faltam 128" for a book,
-        // "12 de 21 · faltam 9" for anything else), or that it's done.
+        // "12 de 21 · faltam 9" for anything else); a finished one says nothing, its check already does.
         const read = pagesByItem.get(item.id);
         const pages = bookCount ? countGoal(bookCount, item.catalogItem).total : null;
         const progress = !pages || !bookCount ? null
-          : done || (read ?? 0) >= pages ? t("bookDone")
+          : done || (read ?? 0) >= pages ? null
             : read === undefined ? null : t(item.catalogItem?.kind === "book" ? "bookProgress" : "countProgress", { page: read, total: pages, left: pages - read });
         return { id: item.id, label, done, soon, statusLabel: done ? "" : soon ? t("checkpointSoonLabel") : undefined, meta: progress ?? undefined, rating: ratingByItem.get(item.id) ?? null, facts: factsOf(item) };
       })}

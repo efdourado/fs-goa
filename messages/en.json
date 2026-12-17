@@ -1042,7 +1042,6 @@
     "origin": "via {text}",
     "groupSealed": "Rated · sealed",
     "bookProgress": "p. {page, number} of {total, number} · {left, number} to go",
-    "bookDone": "Finished",
     "searchItems": "Search items",
     "searchItemsNone": "No item matches.",
     "countProgress": "{page, number} of {total, number} · {left, number} to go",
@@ -1488,12 +1487,8 @@
     "writingTitle": "Comments",
     "writing": [
       {
-        "title": "Quote",
-        "body": "Start and end the passage with single quotes, 'like this'. It can span one line or several; in the results it becomes a quote block."
-      },
-      {
-        "title": "Divider",
-        "body": "Type --- on a line of its own. It turns into a rule that separates one thought from the next, and the cursor drops to the line below."
+        "title": "Quote and divider",
+        "body": "On a new line, type > and a space to quote, or --- for a divider."
       }
     ],
     "rankingTitle": "How Goa ranks",
@@ -2321,8 +2316,8 @@
       },
       "words": {
         "title": "In their words",
-        "headline": "{count, plural, one {One line worth keeping.} other {# lines worth keeping.}}",
-        "headlinePicked": "{shown} of the {count} lines worth keeping.",
+        "headline": "{count, plural, one {One comment.} other {All # comments.}}",
+        "headlinePicked": "{shown} of the {count} comments.",
         "titleSolo": "In your words"
       },
       "metrics": {

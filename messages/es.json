@@ -1047,7 +1047,6 @@
     "origin": "vía {text}",
     "groupSealed": "Puntuó · sellada",
     "bookProgress": "p. {page, number} de {total, number} · faltan {left, number}",
-    "bookDone": "Terminado",
     "searchItems": "Buscar ítems",
     "searchItemsNone": "Ningún ítem coincide.",
     "countProgress": "{page, number} de {total, number} · faltan {left, number}",
@@ -1493,12 +1492,8 @@
     "writingTitle": "Comentarios",
     "writing": [
       {
-        "title": "Cita",
-        "body": "Empieza y termina el fragmento con comillas simples, 'así'. Puede ocupar una línea o varias; en el resultado se convierte en un bloque de cita."
-      },
-      {
-        "title": "Separador",
-        "body": "Escribe --- en una línea sola. Se convierte en una raya que separa una idea de otra, y el cursor salta a la línea de abajo."
+        "title": "Cita y divisor",
+        "body": "En una línea nueva, escribe > y un espacio para citar, o --- para un divisor."
       }
     ],
     "rankingTitle": "Cómo ordena Goa",
@@ -2326,8 +2321,8 @@
       },
       "words": {
         "title": "En sus palabras",
-        "headline": "{count, plural, one {Una frase para guardar.} other {# frases para guardar.}}",
-        "headlinePicked": "{shown} de las {count} frases para guardar.",
+        "headline": "{count, plural, one {Un comentario.} other {Los # comentarios.}}",
+        "headlinePicked": "{shown} de los {count} comentarios.",
         "titleSolo": "En tus palabras"
       },
       "metrics": {
