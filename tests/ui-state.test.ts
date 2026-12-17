@@ -308,8 +308,8 @@ test("uma resposta já salva mantém os campos desabilitados e oculta Salvar at�
     onSave: async () => undefined,
     onDelete: async () => undefined,
   }));
-  assert.match(answered, /aria-label="Editar resposta"/, "um ícone de cadeado reabre a resposta para edição");
-  assert.match(answered, /aria-pressed="true" aria-label="Nota 4,5" disabled/, "o campo continua com o mesmo controle, só que desabilitado");
+  assert.match(answered, /aria-label="Editar resposta"/, "o ícone de ajustes reabre a resposta para edição");
+  assert.match(answered, /role="slider"[^>]*aria-valuenow="4.5"[^>]*aria-disabled="true"/, "a nota salva aparece como a régua do celular, só leitura");
   assert.doesNotMatch(answered, /type="submit"[^>]*>Salvar/, "Salvar fica oculto enquanto a resposta está bloqueada");
   assert.doesNotMatch(answered, />Cancelar</, "sem a resposta aberta, os botões salvar/cancelar não aparecem");
 });

@@ -2,8 +2,9 @@
 
 import { StateButton } from "./state-button";
 
+import { Dialog } from "./dialog";
 import { CloseIcon, cx, InModal, modalIconButtonClass } from "./ui";
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -132,4 +133,24 @@ export function BottomSheet({
     document.body,
   );
   /* eslint-enable jsx-a11y/no-static-element-interactions */
+}
+
+const PHONE = "(max-width: 639px)";
+function subscribePhone(onChange: () => void) {
+  const query = typeof window !== "undefined" ? window.matchMedia?.(PHONE) : undefined;
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+/** Whether the screen is phone-sized right now (false on the server and where it can't be asked). */
+export function useIsPhone(): boolean {
+  return useSyncExternalStore(subscribePhone, () => Boolean(window.matchMedia?.(PHONE).matches), () => false);
+}
+
+/** A phone gets the iPhone-style sheet from the bottom; a wider screen the site's usual centred modal. */
+export function AdaptiveSheet({ title, onClose, busy = false, children }: { title: string; onClose: () => void; busy?: boolean; children: ReactNode }) {
+  const phone = useIsPhone();
+  return phone
+    ? <BottomSheet title={title} onClose={() => { if (!busy) onClose(); }}>{children}</BottomSheet>
+    : <Dialog title={title} onClose={onClose} busy={busy}>{children}</Dialog>;
 }

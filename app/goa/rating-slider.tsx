@@ -19,6 +19,7 @@ export function RatingSlider({
   label,
   clearLabel,
   onPick,
+  readOnly = false,
 }: {
   /** Every value the scale allows, lowest first (0, 0.5 … 5). */
   choices: number[];
@@ -27,6 +28,8 @@ export function RatingSlider({
   label: string;
   clearLabel: string;
   onPick: (rating: number | null) => void;
+  /** A saved answer on the page: the score and its line, nothing to drag, no labels under it, at full strength. */
+  readOnly?: boolean;
 }) {
   const nf = useFormatter();
   const rail = useRef<HTMLDivElement>(null);
@@ -104,19 +107,19 @@ export function RatingSlider({
   const integers = choices.map((rating, position) => ({ rating, position })).filter(({ rating }) => Number.isInteger(rating));
   const ease = dragging ? "" : "transition-[left,width] duration-200 ease-out";
   return (
-    <div className={cx(disabled && "opacity-60")}>
+    <div className={cx(disabled && !readOnly && "opacity-60")}>
       <div className="flex items-end justify-between gap-3">
         <p className="tabular-nums" aria-hidden="true">
           <span className={cx("text-[40px] font-light leading-none tracking-[-0.05em]", value === null && "text-[var(--muted)]")}>{value === null ? "?" : fmt(value)}</span>
           <span className="ml-1.5 text-sm text-[var(--muted)]">/ {fmt(choices[last] ?? 5)}</span>
         </p>
-        {value !== null && !disabled ? (
+        {value !== null && !disabled && !readOnly ? (
           <StateButton type="button" onClick={() => onPick(null)} className="min-h-9 cursor-pointer px-1 text-xs text-[var(--muted)] underline-offset-2 hover:text-[var(--ink)] hover:underline">{clearLabel}</StateButton>
         ) : null}
       </div>
       <div
         role="slider"
-        tabIndex={disabled ? -1 : 0}
+        tabIndex={disabled || readOnly ? -1 : 0}
         aria-label={label}
         aria-valuemin={choices[0]}
         aria-valuemax={choices[last]}
@@ -130,7 +133,7 @@ export function RatingSlider({
         onKeyDown={onKeyDown}
         className={cx(
           "relative mt-2 h-12 touch-pan-y select-none rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25",
-          disabled ? "cursor-not-allowed" : "cursor-pointer",
+          readOnly ? "pointer-events-none h-8" : disabled ? "cursor-not-allowed" : "cursor-pointer",
         )}
       >
         {/* Inset by half a thumb so the ends of the scale sit inside the track, not past its edges. */}
@@ -164,7 +167,7 @@ export function RatingSlider({
           ) : null}
         </div>
       </div>
-      <div className="relative mx-3.5 h-4" aria-hidden="true">
+      <div className={cx("relative mx-3.5 h-4", readOnly && "hidden")} aria-hidden="true">
         {integers.map(({ rating, position }) => (
           <span
             key={rating}

@@ -5,6 +5,9 @@ import { useLayoutEffect, useRef } from "react";
 import { StateButton } from "./state-button";
 import { cx, inputClass } from "./ui";
 
+// The page's own hairline, not the stronger control border: a comment box shouldn't shout.
+const boxClass = inputClass.replace("border-[var(--control-line)]", "border-[var(--line)]");
+
 const chipClass = "inline-flex min-h-7 shrink-0 cursor-pointer items-center rounded-lg bg-[var(--wash)] px-2.5 text-[11px] font-medium text-[var(--muted)] disabled:cursor-not-allowed disabled:opacity-50";
 import { commentLineKinds } from "./utils";
 
@@ -45,7 +48,7 @@ export function CommentEditor({ id, value, maxLength, disabled, textareaRef, quo
   return (
     <div>
       <div className="relative">
-        <div aria-hidden="true" className={cx(inputClass, "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words border-transparent")}>
+        <div aria-hidden="true" className={cx(boxClass, "pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words border-transparent")}>
           {lines.map((line, index) => {
             const kind = kinds[index];
             const quoteStart = kind === "quote" && kinds[index - 1] !== "quote";
@@ -71,7 +74,7 @@ export function CommentEditor({ id, value, maxLength, disabled, textareaRef, quo
           ref={setRef}
           id={id}
           rows={3}
-          className={cx(inputClass, "relative block resize-none overflow-hidden whitespace-pre-wrap break-words text-transparent caret-[var(--ink)] selection:bg-[var(--main-soft)] selection:text-transparent")}
+          className={cx(boxClass, "relative block resize-none overflow-hidden whitespace-pre-wrap break-words text-transparent caret-[var(--ink)] selection:bg-[var(--main-soft)] selection:text-transparent")}
           value={value}
           maxLength={maxLength}
           disabled={disabled}
