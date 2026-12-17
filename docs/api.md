@@ -33,7 +33,6 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 | `/catalog[/:itemId]` · `/groups/:id/catalog[/:itemId]` | acervo pessoal · do grupo |
 | `/groups/:id` · `/groups/:id/trash` | grupo · lixeira do grupo |
 | `/challenges/new` · `/challenges/:id` · `/challenges/:id/manage` | criar · participar · gerenciar |
-| `/challenges/:id/export` | **servidor**, o documento imprimível (salvar como PDF) |
 | `/results/:token` | **servidor**, o fio público, anônimo por padrão |
 | `/admin` | console do `platform_admin` (`?s=people\|feedback\|usage\|system`); 404 no servidor para os demais |
 | `/nova-senha` | **servidor**, onde o link de nova senha cai (token no fragmento) |

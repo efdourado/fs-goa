@@ -3,7 +3,7 @@
 import { StateButton } from "../state-button";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, forwardRef, Fragment, type ReactNode, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type FormEvent, forwardRef, Fragment, type ReactNode, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "../api";
 import { counterField, logRange } from "../checkin-days";
@@ -17,7 +17,6 @@ import { ChallengeResults, useChallengeStory, usePreviewStory } from "../story/f
 import { StoryView } from "../story/view";
 import { ChallengeCopyDialog, ChallengeDeleteDialog, type CopyTarget } from "./challenge-actions";
 import { ChallengeDock } from "../bottom-dock";
-import dynamic from "next/dynamic";
 import { SharedGlyph } from "../shared-responses";
 import { SessionLog, type SessionPayload, type SessionSaveResult, sessionSpecOf } from "../session-log";
 import { challengeShowcaseBlocks, hasShowcaseContent, ShowcaseView } from "../showcase-view";
@@ -87,7 +86,6 @@ import {
 } from "../utils";
 
 // Loaded when first opened: it brings the PDF's own fonts and print sheet.
-const ExportModal = dynamic(() => import("../export/export-modal").then((module) => module.ExportModal), { ssr: false });
 
 function ratingChoices(config?: FieldConfig): number[] {
   const min = config?.min ?? 0;
@@ -1352,7 +1350,6 @@ export function ParticipantChallengeScreen({
   };
 }) {
   const t = useTranslations("participant");
-  const tExport = useTranslations("exportDoc");
   const tNav = useTranslations("nav");
   const trules = useTranslations("rules");
   const tStages = useTranslations("checkpointPlanner");
@@ -1364,10 +1361,7 @@ export function ParticipantChallengeScreen({
   // Adding and editing items from Today: only on a running list with its library, for whoever manages it.
   const canAddItems = Boolean(itemTools) && !preview && challenge.submissionMode === "item" && challenge.status !== "closed" && Boolean(challenge.libraries?.length);
   const [addingItems, setAddingItems] = useState(false);
-  // The PDF log, over the challenge.
-  const [exporting, setExporting] = useState(false);
   const [heroDialog, setHeroDialog] = useState<"copy" | "delete" | null>(null);
-  const closeExport = useCallback(() => setExporting(false), []);
   // The picked item's answer, in its own sheet over the list.
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
   // A daily check-in kept alone (no group): the day's answer opens in a modal over the page.
@@ -1803,7 +1797,6 @@ export function ParticipantChallengeScreen({
                     <span className="flex text-base font-normal leading-normal tracking-normal">
                     <Menu ariaLabel={t("challengeMenu")} className="group/menu relative grid h-4 w-9 cursor-pointer place-items-center rounded-l-full pr-1 text-white before:absolute before:-inset-3 before:content-[''] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25 sm:h-5 sm:w-11" style={{ background: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }} items={[
                       ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
-                      { label: tExport("button"), onSelect: () => setExporting(true) },
                       ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
                       ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
                     ]}>
@@ -1930,7 +1923,6 @@ export function ParticipantChallengeScreen({
           <div className={cx(closedToday && "goa-readonly")}>{answerCard(true)}</div>
         </AdaptiveSheet>
       ) : null}
-      {exporting ? <ExportModal challenge={challenge} entries={entries} userId={user?.id ?? ""} onClose={closeExport} /> : null}
       {addingItems && itemTools ? (
         <AddItemsDialog
           members={itemTools.members}

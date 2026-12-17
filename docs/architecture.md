@@ -30,7 +30,6 @@ app/
   goa/                  interface: api.ts (contrato), types.ts, ui.tsx (kit), telas e componentes
     screens/            uma tela por arquivo (início, grupo, desafio, gestão, acervo, modelos…)
     story/              o fio: model.ts (puro) → thread-*.tsx (desenho) + almanac.tsx (páginas)
-    export/             o documento imprimível de um desafio (PDF pelo navegador)
     score.ts            a pontuação Goa, matemática pura
   results/ nova-senha/  páginas renderizadas no servidor (as demais montam GoaApp)
 lib/
