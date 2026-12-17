@@ -2055,7 +2055,10 @@
       "perWeek": "a week",
       "favourite": "favourite day",
       "rhythm": "Days of the week"
-    }
+    },
+    "monthChoice": "{label}, most often: {value}",
+    "monthYes": "{label} yes on {count} of {total}",
+    "monthAverage": "On average:"
   },
   "reveal": {
     "sealedTitle": "Sealed ratings",

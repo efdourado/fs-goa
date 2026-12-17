@@ -2060,7 +2060,10 @@
       "perWeek": "por semana",
       "favourite": "día preferido",
       "rhythm": "Días de la semana"
-    }
+    },
+    "monthChoice": "{label}, más veces: {value}",
+    "monthYes": "{label} sí en {count} de {total}",
+    "monthAverage": "En promedio:"
   },
   "reveal": {
     "sealedTitle": "Notas selladas",

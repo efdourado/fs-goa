@@ -11,7 +11,7 @@ import type { ChallengeDetail, Entry, Id } from "../types";
 import { dateKeyInSaoPaulo, parseCommentBlocks } from "../utils";
 import {
   buildExportModel, coverLines, longestStreak, type DocChapter, type DocColor, type DocEntry, type DocItem,
-  type DocMark, type DocPerson, type DocStat, type ExportModel,
+  type DocFact, type DocMark, type DocMonthFact, type DocPerson, type DocStat, type ExportModel,
 } from "./model";
 
 type Section = "cover" | "rules" | "items" | "diary" | "records";
@@ -36,9 +36,12 @@ function useDoc() {
   const format = useFormatter();
   const locale = useLocale();
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
+  // A property's number (an altitude, a harvest year): grouped only from five digits, so 2025 never reads "2.025".
+  const plain = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: "min2" }), [locale]);
   return {
     t,
     n: (value: number) => number.format(value),
+    plain: (value: number) => plain.format(value),
     day: (day: string | null, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
       day ? format.dateTime(dayDate(day), options as never) : "—",
   };
@@ -75,6 +78,21 @@ function answerText(value: DocEntry["values"][number], doc: Doc): string {
   if (value.number !== null) return value.unit ? `${doc.n(value.number)} ${value.unit}` : doc.n(value.number);
   if (value.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(value.text)) return doc.day(value.text.slice(0, 10));
   return value.text;
+}
+
+/** An item's property in the reader's terms, like an answer. */
+function factText(fact: DocFact, doc: Doc): string {
+  if (fact.number !== null) return fact.unit ? `${doc.plain(fact.number)} ${fact.unit}` : doc.plain(fact.number);
+  if (fact.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(fact.text)) return doc.day(fact.text.slice(0, 10));
+  return fact.text;
+}
+
+/** A month's answers to one field: the average, the most common choice, how often it was yes. */
+function monthFactText(fact: DocMonthFact, doc: Doc): string {
+  // A big average (steps) in whole numbers; a small one (hours, a rating) keeps its decimal.
+  if (fact.kind === "average") return `${fact.label} ${doc.n(fact.value >= 100 ? Math.round(fact.value) : fact.value)}${fact.unit ? ` ${fact.unit}` : ""}`;
+  if (fact.kind === "choice") return doc.t("monthChoice", { label: fact.label, value: fact.text });
+  return doc.t("monthYes", { label: fact.label, count: fact.count, total: fact.of });
 }
 
 /** Dates are opt-in ("Dates" in the toolbar): an optional date field is left out unless they're asked for. */
@@ -229,7 +247,10 @@ function Cover({ challenge, model, doc, footer }: { challenge: ChallengeDetail; 
     : names.length === 1 ? doc.t("presentsOne", { name: names[0] })
       : names.length <= 4 ? doc.t("presents", { names: `${names.slice(0, -1).join(", ")} & ${names.at(-1)}` })
         : doc.t("presentsGroup", { count: names.length });
-  const range = model.firstDay
+  // The challenge's own period when it has one (a running one is still going); else the days something was logged.
+  const range = challenge.startsOn && challenge.endsOn
+    ? doc.t("range", { from: doc.day(challenge.startsOn.slice(0, 10)), to: doc.day(challenge.endsOn.slice(0, 10)) })
+    : model.firstDay
     ? model.firstDay === model.lastDay ? doc.day(model.firstDay) : doc.t("range", { from: doc.day(model.firstDay), to: doc.day(model.lastDay) })
     : null;
   return (
@@ -304,9 +325,11 @@ function byPerson(entries: DocEntry[], scoreShown = false): DocEntry[] {
   for (const entry of entries) rows.set(entry.personKey, [...(rows.get(entry.personKey) ?? []), entry]);
   return [...rows.values()].map((own) => {
     const ordered = [...own].sort((a, b) => Number(b.purpose === "expectation") - Number(a.purpose === "expectation"));
+    // The tile is the score: a score that comes from one field isn't said again in the row. When several fields make
+    // it up, the tile holds their average and each one still tells something.
     const values = ordered.flatMap((entry) => {
-      const ratings = entry.values.filter((value) => value.type === "rating");
-      return scoreShown && entry.rating !== null && ratings.length === 1 ? entry.values.filter((value) => value !== ratings[0]) : entry.values;
+      const scored = entry.values.filter((value) => value.score);
+      return scoreShown && entry.rating !== null && scored.length === 1 ? entry.values.filter((value) => value !== scored[0]) : entry.values;
     });
     return {
       ...ordered[0],
@@ -316,20 +339,27 @@ function byPerson(entries: DocEntry[], scoreShown = false): DocEntry[] {
   });
 }
 
-function ItemCard({ item, chapter, model, doc, people, showWhen }: {
+function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   item: DocItem; chapter: DocChapter; model: ExportModel; doc: Doc; people: Map<string, DocPerson>; showWhen: boolean;
+  /** The challenge is still going: an item nobody logged yet is simply still to come. */
+  running: boolean;
 }) {
   const multiPeople = model.people.length > 1;
   const number = <span className="xd-num">{String(item.number).padStart(2, "0")}</span>;
-  const meta = item.subtitle || item.meta.length ? <p>{[item.subtitle, ...item.meta].filter(Boolean).join(" · ")}</p> : null;
-  // Nothing logged yet: the title and, at the far side, the same quiet face as an empty updates panel (no empty tiles).
+  // The item's own properties (origin, roast…) join its year and author on the quiet line under the title: the
+  // value alone says enough, only a yes/no keeps its label.
+  const facts = item.facts.map((fact) => (fact.type === "boolean" ? `${fact.label} ${fact.text}` : factText(fact, doc)));
+  const parts = [item.subtitle, ...item.meta, ...facts].filter(Boolean);
+  const meta = parts.length ? <p>{parts.join(" · ")}</p> : null;
+  // Nothing logged: the title and its properties, no empty tiles. Still to come while the challenge runs; once it's
+  // over, the same quiet face as an empty updates panel.
   if (!item.entries.length && !item.progress.length) {
     return (
       <article className={`xd-card is-empty ${stageTone(chapter)}`}>
         <header className="xd-card-head">
           {number}
           <div className="xd-card-title"><h3>{item.title}</h3>{meta}</div>
-          <span className="xd-card-face" aria-hidden="true">ᴖ̈</span>
+          {running ? null : <span className="xd-card-face" aria-hidden="true">ᴖ̈</span>}
         </header>
       </article>
     );
@@ -389,7 +419,7 @@ function ItemCard({ item, chapter, model, doc, people, showWhen }: {
   );
 }
 
-function Items({ model, doc, people, showWhen }: { model: ExportModel; doc: Doc; people: Map<string, DocPerson>; showWhen: boolean }) {
+function Items({ model, doc, people, showWhen, running }: { model: ExportModel; doc: Doc; people: Map<string, DocPerson>; showWhen: boolean; running: boolean }) {
   const itemCount = model.chapters.reduce((sum, chapter) => sum + chapter.items.length, 0);
   // Only real stages get a heading; a long list's colour runs are just colour.
   const labelled = model.chapters.some((chapter) => chapter.staged);
@@ -405,7 +435,7 @@ function Items({ model, doc, people, showWhen }: { model: ExportModel; doc: Doc;
               {chapter.subtitle ? <p>{chapter.subtitle}</p> : null}
             </div>
           ) : index === 0 ? <div style={{ height: "4mm" }} /> : null}
-          {chapter.items.map((item) => <ItemCard key={item.id} item={item} chapter={chapter} model={model} doc={doc} people={people} showWhen={showWhen} />)}
+          {chapter.items.map((item) => <ItemCard key={item.id} item={item} chapter={chapter} model={model} doc={doc} people={people} showWhen={showWhen} running={running} />)}
         </div>
       ))}
     </section>
@@ -476,7 +506,11 @@ function Diary({ model, doc, people }: { model: ExportModel; doc: Doc; people: M
                             {multiPeople ? <span className="xd-who">{person?.name}</span> : null}
                           </td>
                           <td className="xd-times">{doc.n(line.times)}×</td>
-                          <td>{line.bests.map((best) => `${best.label} ${doc.n(best.value)}${best.unit ? ` ${best.unit}` : ""}`).join(" · ")}</td>
+                          <td>
+                            {/* The numbers are the month's averages, said once at the start. */}
+                            {line.facts.some((fact) => fact.kind === "average") ? <span className="xd-avg">{doc.t("monthAverage")} </span> : null}
+                            {line.facts.map((fact) => monthFactText(fact, doc)).join(" · ")}
+                          </td>
                         </tr>
                       );
                     })}
@@ -693,7 +727,7 @@ export function ExportDocument({ challenge, entries, userId, fontClassName = "",
         <article className="xd">
           {shown("cover") ? <Cover challenge={challenge} model={model} doc={doc} footer={onlyCover ? colophon : undefined} /> : null}
           {shown("rules") ? <HowItWorks challenge={challenge} doc={doc} /> : null}
-          {shown("items") ? <Items model={model} doc={doc} people={people} showWhen={showWhen} /> : null}
+          {shown("items") ? <Items model={model} doc={doc} people={people} showWhen={showWhen} running={challenge.status !== "closed"} /> : null}
           {shown("diary") ? (model.sessionMode ? <WorkoutOverview model={model} doc={doc} /> : <Diary model={model} doc={doc} people={people} />) : null}
           {shown("records") ? <Records model={model} doc={doc} showDates={showWhen} /> : null}
           {onlyCover ? null : colophon}

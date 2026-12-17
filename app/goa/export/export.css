@@ -403,6 +403,7 @@
 .xd-who { font-family: var(--xd-font-display), "Poppins", sans-serif; font-size: 7.5pt; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); }
 .xd-sets { margin-top: 1.5mm; width: 100%; border-collapse: collapse; font-size: 8.5pt; }
 .xd-sets td { border-top: 1px dashed var(--xd-line); padding: 1mm 2mm 1mm 0; vertical-align: top; }
+.xd-summary .xd-avg { color: var(--xd-muted); }
 .xd-sets td:first-child { width: 38%; font-weight: 700; }
 /* A month is one block: if it doesn't fit what's left of a page, it starts the next one whole. */
 .xd-month { break-inside: avoid; }
@@ -503,4 +504,8 @@
     -webkit-box-decoration-break: clone; box-decoration-break: clone;
   }
   .xd-page + .xd-page, .xd-cover + .xd-page { margin-top: 0; }
+  /* The closing line sits in the sheet's own bottom padding, under the last thing printed: it takes no room of its
+     own, so it can never end up alone on an extra page. */
+  .xd { position: relative; }
+  .xd-colophon { position: absolute; left: 16mm; right: 16mm; bottom: 9mm; margin: 0 !important; }
 }

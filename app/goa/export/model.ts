@@ -36,6 +36,8 @@ export interface DocValue {
   long: boolean;
   /** An optional date only prints when the reader asks for dates; a required one is part of the answer. */
   required: boolean;
+  /** One of the rating fields that make up the entry's score (the card's tile already shows it). */
+  score?: boolean;
 }
 
 export interface DocEntry {
@@ -61,6 +63,15 @@ export interface DocProgress {
   unit: string | null;
 }
 
+/** One property of an item: a number keeps its value and unit so the document writes it in the reader's terms. */
+export interface DocFact {
+  label: string;
+  text: string;
+  type: "text" | "number" | "minutes" | "date" | "boolean";
+  number: number | null;
+  unit: string | null;
+}
+
 export interface DocItem {
   id: Id;
   number: number;
@@ -68,6 +79,8 @@ export interface DocItem {
   subtitle: string | null;
   meta: string[];
   year: number | null;
+  /** The item's own properties in its library (origin, roast…), in the library's order. */
+  facts: DocFact[];
   note: string | null;
   chapter: number;
   entries: DocEntry[];
@@ -100,21 +113,37 @@ export interface DocMonthLine {
   name: string;
   personKey: string;
   times: number;
-  bests: Array<{ label: string; value: number; unit: string | null }>;
+  facts: DocMonthFact[];
 }
 
-/** Folds a month's entries into one line per thing done and person (a workout's sets by exercise, anything else by its kind), when it has numbers to tell. */
-export function summariseMonth(entries: DocEntry[]): DocMonthLine[] {
-  const lines = new Map<string, DocMonthLine & { order: number }>();
+/** What a month's answers to one field came to: the average of a number or rating, the most common choice, how often a yes/no was yes. */
+export type DocMonthFact =
+  | { kind: "average"; label: string; value: number; unit: string | null }
+  | { kind: "choice"; label: string; text: string }
+  | { kind: "yes"; label: string; count: number; of: number };
+
+/** Folds a month's entries into one line per thing done and person (a workout's sets by exercise, anything else by its kind), when it has answers to tell. */
+export function summariseMonth(entries: DocEntry[], words: { yes: string } = { yes: "" }): DocMonthLine[] {
+  type Tally = { label: string; kind: "average" | "choice" | "yes"; numbers: number[]; unit: string | null; texts: Map<string, number>; yes: number; of: number };
+  const lines = new Map<string, { name: string; personKey: string; times: number; order: number; tallies: Map<string, Tally> }>();
   const add = (name: string, doc: DocEntry) => {
     const key = `${name}\u0000${doc.personKey}`;
-    const line = lines.get(key) ?? { name, personKey: doc.personKey, times: 0, bests: [], order: lines.size };
+    const line = lines.get(key) ?? { name, personKey: doc.personKey, times: 0, order: lines.size, tallies: new Map() };
     line.times += 1;
     for (const value of doc.values) {
-      if (value.number === null) continue;
-      const best = line.bests.find((row) => row.label === value.label);
-      if (best) best.value = Math.max(best.value, value.number);
-      else line.bests.push({ label: value.label, value: value.number, unit: value.unit });
+      const kind = value.type === "number" || value.type === "rating" ? "average" : value.type === "select" ? "choice" : value.type === "boolean" ? "yes" : null;
+      if (!kind) continue;
+      const tally = line.tallies.get(value.label) ?? { label: value.label, kind, numbers: [], unit: value.unit, texts: new Map(), yes: 0, of: 0 };
+      if (kind === "average") {
+        const number = value.number ?? Number(value.text.replace(",", "."));
+        if (Number.isFinite(number)) tally.numbers.push(number);
+      } else if (kind === "choice") {
+        tally.texts.set(value.text, (tally.texts.get(value.text) ?? 0) + 1);
+      } else {
+        tally.of += 1;
+        if (value.text === words.yes) tally.yes += 1;
+      }
+      line.tallies.set(value.label, tally);
     }
     lines.set(key, line);
   };
@@ -122,8 +151,23 @@ export function summariseMonth(entries: DocEntry[]): DocMonthLine[] {
     if (entry.children.length) for (const child of entry.children) add(child.itemTitle ?? child.typeName, child);
     else add(entry.itemTitle ?? entry.typeName, entry);
   }
-  // A line with no numbers only repeats the calendar ("8 check-ins"), so it's left to the calendar.
-  return [...lines.values()].filter((line) => line.bests.length).sort((a, b) => b.times - a.times || a.order - b.order).map((line) => ({ name: line.name, personKey: line.personKey, times: line.times, bests: line.bests }));
+  return [...lines.values()]
+    .map((line) => ({
+      ...line,
+      facts: [...line.tallies.values()].flatMap((tally): DocMonthFact[] => {
+        if (tally.kind === "average") return tally.numbers.length ? [{ kind: "average", label: tally.label, value: mean(tally.numbers)!, unit: tally.unit }] : [];
+        if (tally.kind === "choice") {
+          // The most common answer; a tie goes to the one given first.
+          const [top] = [...tally.texts].sort((a, b) => b[1] - a[1]);
+          return top ? [{ kind: "choice", label: tally.label, text: top[0] }] : [];
+        }
+        return tally.of ? [{ kind: "yes", label: tally.label, count: tally.yes, of: tally.of }] : [];
+      }),
+    }))
+    // A line with nothing to tell only repeats the calendar ("8 check-ins"), so it's left to the calendar.
+    .filter((line) => line.facts.length)
+    .sort((a, b) => b.times - a.times || a.order - b.order)
+    .map((line) => ({ name: line.name, personKey: line.personKey, times: line.times, facts: line.facts }));
 }
 
 export interface DocMark { label: string; value: number; unit: string | null }
@@ -225,6 +269,9 @@ export function buildExportModel(input: {
     entryTypes: challenge.entryTypes.map((type) => (type.purpose === "completion" ? { ...type, purpose: "rating" as const } : type)),
   });
   const sessionMode = challenge.entryTypes.some((type) => type.parentTypeId);
+  // The fields the score is read from (the same choice entryRatingReader makes).
+  const named = challenge.ratingFieldIds?.length ? new Set(challenge.ratingFieldIds) : null;
+  const isScoreField = (field: ChallengeField) => field.type === "rating" && Boolean(field.id) && (named ? named.has(field.id!) : field.config?.inRanking === true);
 
   const personKeyOf = (entry: Entry) => (entry.answerScope === "shared" || !entry.userId ? SHARED_PERSON : entry.userId);
   const visible = input.onlyMine
@@ -272,6 +319,7 @@ export function buildExportModel(input: {
         label: field.label, text, type: field.type, number: numeric, unit: field.config?.unit ?? null,
         long: field.type === "text" && (Boolean(field.config?.multiline) || text.length > 48),
         required: Boolean(field.required),
+        ...(isScoreField(field) ? { score: true } : {}),
       });
     }
     const children = (childrenOf.get(entry.id) ?? [])
@@ -372,6 +420,15 @@ export function buildExportModel(input: {
         catalog?.mainGenre ?? null,
       ].filter((part): part is string => Boolean(part)),
       year: catalog?.year ?? null,
+      facts: (catalog?.attributes ?? []).flatMap((attribute) => {
+        const value = attribute.value;
+        if (value === null || value === undefined || value === "") return [];
+        const text = attribute.type === "boolean" ? (value === true || value === "true" ? words.yes : words.no)
+          : attribute.type === "minutes" ? formatRuntime(Number(value)) ?? String(value)
+            : String(value);
+        const number = attribute.type === "number" && Number.isFinite(Number(value)) ? Number(value) : null;
+        return text.trim() ? [{ label: attribute.label, text, type: attribute.type, number, unit: attribute.unit ?? null }] : [];
+      }),
       note: null,
       chapter: chapterOf.get(item.id) ?? 0,
       entries: rows,
@@ -415,7 +472,7 @@ export function buildExportModel(input: {
     months.set(month, bucket);
   }
   const diary = [...months.values()].sort((a, b) => a.month.localeCompare(b.month))
-    .map((month) => ({ ...month, summary: summariseMonth(month.entries) }));
+    .map((month) => ({ ...month, summary: summariseMonth(month.entries, words) }));
 
   // Workouts: each item's best of every number field, across every visible record.
   const records: DocRecord[] = [];

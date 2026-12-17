@@ -134,23 +134,47 @@ test("sem pedir datas, o PDF não mostra data: nem coluna no placar, nem campo d
   assert.doesNotMatch(html, /<th>Data<\/th>/, "o placar não tem coluna de data");
 });
 
-test("o diário resume o mês: uma linha por exercício e pessoa, com quantas vezes e o melhor de cada número", () => {
-  const set = (id: string, title: string, weight: number, reps: number): DocEntry => ({
-    id, personKey: "me", typeName: "Série", purpose: "checkin", day: "2026-01-01", rating: null, itemTitle: title, children: [],
+test("o diário resume o mês pela média dos números e notas, a escolha mais comum e quantas vezes foi sim", () => {
+  const day = (id: string, hours: number, mood: string, trained: boolean): DocEntry => ({
+    id, personKey: "me", typeName: "Registro", purpose: "checkin", day: "2026-01-01", rating: null, itemTitle: null, children: [],
     values: [
-      { label: "Peso", text: String(weight), type: "number", number: weight, unit: "kg", long: false, required: true },
-      { label: "Reps", text: String(reps), type: "number", number: reps, unit: null, long: false, required: true },
+      { label: "Sono", text: `${hours} h`, type: "number", number: hours, unit: "h", long: false, required: true },
+      { label: "Energia", text: String(hours - 4).replace(".", ","), type: "rating", number: null, unit: null, long: false, required: false },
+      { label: "Humor", text: mood, type: "select", number: null, unit: null, long: false, required: false },
+      { label: "Treinou?", text: trained ? "Sim" : "Não", type: "boolean", number: null, unit: null, long: false, required: false },
+      { label: "Nota do dia", text: "Um dia longo e cheio de coisas para contar.", type: "text", number: null, unit: null, long: true, required: false },
     ],
   });
-  const day = (id: string, children: DocEntry[]): DocEntry => ({ id, personKey: "me", typeName: "Treino", purpose: "checkin", day: "2026-01-01", rating: null, itemTitle: null, children, values: [] });
-  const lines = summariseMonth([
-    day("a", [set("a1", "Supino", 70, 6), set("a2", "Agachamento", 80, 6)]),
-    day("b", [set("b1", "Supino", 75, 8)]),
-  ]);
-  assert.deepEqual(lines, [
-    { name: "Supino", personKey: "me", times: 2, bests: [{ label: "Peso", value: 75, unit: "kg" }, { label: "Reps", value: 8, unit: null }] },
-    { name: "Agachamento", personKey: "me", times: 1, bests: [{ label: "Peso", value: 80, unit: "kg" }, { label: "Reps", value: 6, unit: null }] },
-  ]);
+  const lines = summariseMonth([day("a", 6, "Bom", true), day("b", 8.5, "Ok", false), day("c", 7, "Bom", true)], words);
+  assert.deepEqual(lines, [{
+    name: "Registro", personKey: "me", times: 3, facts: [
+      { kind: "average", label: "Sono", value: 7.166666666666667, unit: "h" },
+      { kind: "average", label: "Energia", value: 3.1666666666666665, unit: null },
+      { kind: "choice", label: "Humor", text: "Bom" },
+      { kind: "yes", label: "Treinou?", count: 2, of: 3 },
+    ],
+  }]);
+});
+
+test("o cartão traz as propriedades do item; sem registro, num desafio em andamento, não ganha carinha", () => {
+  const withFacts = {
+    ...challenge, startsOn: "2026-08-01", endsOn: "2027-01-31",
+    items: challenge.items.map((item, index) => index ? item : {
+      ...item, catalogItem: { ...item.catalogItem, attributes: [
+        { key: "origem", label: "Origem", type: "text", value: "Etiópia" },
+        { key: "altitude", label: "Altitude", type: "number", value: 2050, unit: "m" },
+        { key: "safra", label: "Safra", type: "number", value: 2025 },
+      ] },
+    }),
+  } as unknown as ChallengeDetail;
+  const model = buildExportModel({ challenge: withFacts, entries: [], userId: "vivi", words });
+  assert.deepEqual(model.chapters[0].items[0].facts.map((fact) => fact.label), ["Origem", "Altitude", "Safra"]);
+  const html = renderWithIntl(createElement(ExportDocument, { challenge: withFacts, entries: entries.slice(0, 1), userId: "vivi" }));
+  assert.ok(html.includes("Etiópia · 2050 m · 2025"), "as propriedades entram na linha sob o título");
+  assert.ok(!html.includes("xd-card-face"), "em andamento, o item sem registro não ganha carinha");
+  assert.ok(/1 de ago\.? de 2026/.test(html), "a capa mostra o período do desafio, não o dia do registro");
+  const closed = renderWithIntl(createElement(ExportDocument, { challenge: { ...withFacts, status: "closed" }, entries: entries.slice(0, 1), userId: "vivi" }));
+  assert.ok(closed.includes("xd-card-face"), "encerrado, o item sem registro mantém a carinha");
 });
 
 test("na capa, uma coluna com muitas notas iguais para em três pontos e um ⋮, sem crescer", () => {
