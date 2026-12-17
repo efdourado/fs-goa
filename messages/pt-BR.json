@@ -1483,6 +1483,17 @@
         "body": "Grupos são privados. Um link público é anônimo, a menos que cada pessoa autorize."
       }
     ],
+    "writingTitle": "Escrevendo comentários",
+    "writing": [
+      {
+        "title": "Citação",
+        "body": "Comece e termine o trecho com aspas simples, 'assim'. Pode ocupar uma linha ou várias; no resultado, vira um bloco de citação."
+      },
+      {
+        "title": "Divisória",
+        "body": "Digite --- numa linha sozinha. A linha vira um traço que separa uma ideia da outra, e o cursor já pula para a linha de baixo."
+      }
+    ],
     "rankingTitle": "Como o Goa ranqueia",
     "ranking": [
       "Só a ordem usa a pontuação Goa: ela desempata pelo histórico de cada pessoa, um 5 de quem quase nunca dá 5 pesa um pouco mais.",

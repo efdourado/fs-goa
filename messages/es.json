@@ -1488,6 +1488,17 @@
         "body": "Los grupos son privados. Un enlace público es anónimo salvo que cada persona lo autorice."
       }
     ],
+    "writingTitle": "Escribir comentarios",
+    "writing": [
+      {
+        "title": "Cita",
+        "body": "Empieza y termina el fragmento con comillas simples, 'así'. Puede ocupar una línea o varias; en el resultado se convierte en un bloque de cita."
+      },
+      {
+        "title": "Separador",
+        "body": "Escribe --- en una línea sola. Se convierte en una raya que separa una idea de otra, y el cursor salta a la línea de abajo."
+      }
+    ],
     "rankingTitle": "Cómo ordena Goa",
     "ranking": [
       "Solo el orden usa la puntuación Goa: desempata con el historial de cada persona, un 5 de quien casi nunca da 5 pesa un poco más.",

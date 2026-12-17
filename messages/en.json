@@ -1483,6 +1483,17 @@
         "body": "Groups are private. A public link is anonymous unless each person agrees."
       }
     ],
+    "writingTitle": "Writing comments",
+    "writing": [
+      {
+        "title": "Quote",
+        "body": "Start and end the passage with single quotes, 'like this'. It can span one line or several; in the results it becomes a quote block."
+      },
+      {
+        "title": "Divider",
+        "body": "Type --- on a line of its own. It turns into a rule that separates one thought from the next, and the cursor drops to the line below."
+      }
+    ],
     "rankingTitle": "How Goa ranks",
     "ranking": [
       "Only the order uses the Goa score: it breaks ties using each person's own history, a 5 from someone who rarely gives one counts a little more.",

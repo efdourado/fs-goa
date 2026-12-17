@@ -40,7 +40,8 @@ export function DotList({ items }: { items: { title?: string; body: string }[] }
 }
 
 /**
- * About Goa — scannable, not an essay: how it works, what's inside and the ranking, each a short dotted list.
+ * About Goa — scannable, not an essay: how it works, what's inside, how to write a comment and the ranking, each a
+ * short dotted list.
  */
 const noSubscribe = () => () => {};
 
@@ -57,6 +58,7 @@ export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLab
   }
   const steps = t.raw("steps") as Point[];
   const features = t.raw("features") as Point[];
+  const writing = t.raw("writing") as Point[];
   const ranking = t.raw("ranking") as string[];
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 pb-24 sm:px-6 sm:py-12">
@@ -69,6 +71,10 @@ export function AboutScreen({ onBack, backLabel }: { onBack: () => void; backLab
 
       <Section title={t("featuresTitle")}>
         <DotList items={features} />
+      </Section>
+
+      <Section title={t("writingTitle")}>
+        <DotList items={writing} />
       </Section>
 
       <Section title={t("rankingTitle")}>
