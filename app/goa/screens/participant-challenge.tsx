@@ -272,6 +272,18 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   const hasFilledOverflow = overflowOptional.some((field) => field.id && !isBlank(values[field.id]));
   const [showOptional, setShowOptional] = useState(hasFilledOverflow || !canEdit);
   const hiddenOptionalIds = new Set(overflowOptional.map((field) => field.id));
+  // The extra fields open in their own places, above the button, so the first one that opened is brought into view
+  // (rather than leaving you halfway down them, looking at the button that now says "Show less").
+  function toggleOptional(button: HTMLElement) {
+    const opening = !showOptional;
+    setShowOptional(opening);
+    const first = overflowOptional[0]?.id;
+    if (!opening || !first) return;
+    requestAnimationFrame(() => {
+      const form = button.closest("form");
+      form?.querySelector<HTMLElement>(`[data-field-id="${first}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+  }
 
   function setValue(field: ChallengeField, value: unknown) {
     if (!field.id) return;
@@ -400,8 +412,8 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
       const id = `${live || !modal ? "entry-field" : "entry-saved"}-${field.id}`;
       const value = shown[field.id];
       return (
-        <div key={field.id}>
-          <label className={labelIsHeading ? "sr-only" : labelClass} htmlFor={field.type === "rating" || field.type === "boolean" ? undefined : id}>{field.label}{readOnlyInline ? <span className="ml-1 font-normal text-[var(--muted)]">{t("readOnlyInline")}</span> : null}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={t("required")}>*</span> : <small className="ml-2 font-light text-[var(--muted)]">{t("optional")}</small>}</label>
+        <div key={field.id} data-field-id={field.id}>
+          <label className={labelIsHeading ? "sr-only" : labelClass} htmlFor={field.type === "rating" || field.type === "boolean" ? undefined : id}>{field.label}{readOnlyInline ? <span className="ml-1 font-normal text-[var(--muted)]">{t("readOnlyInline")}</span> : null}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={t("required")}>*</span> : <small className="ml-1.5 font-light text-[var(--muted)]"><span aria-hidden="true">· </span>{t("optional")}</small>}</label>
           {field.type === "text" && field.config?.multiline ? (
             live ? (
               <CommentEditor
@@ -421,7 +433,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
           {field.type === "number" ? <input id={id} className={inputClass} type="number" inputMode="decimal" min={field.config?.min} max={field.config?.max} step={field.config?.step ?? "any"} value={typeof value === "number" || typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value === "" ? "" : Number(event.target.value))} /> : null}
           {field.type === "date" ? <input id={id} className={inputClass} type="date" value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value)} /> : null}
           {field.type === "select" ? <Select id={id} value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(next) => setValue(field, next)} options={[{ value: "", label: t("select") }, ...(field.config?.options ?? []).filter((option) => !option.archived || (option.id ?? option.value ?? option.label) === value).map((option) => ({ value: option.id ?? option.value ?? option.label, label: `${option.label}${option.archived ? ` ${t("optionArchived")}` : ""}` }))]} /> : null}
-          {field.type === "boolean" ? <div id={id} className="grid grid-cols-2 gap-2" tabIndex={-1}>{[{ label: tc("yes"), value: true }, { label: tc("no"), value: false }].map((option) => <StateButton className={cx("min-h-12 rounded-xl border text-sm font-light", value === option.value ? "border-[var(--main)] bg-[var(--main-soft)] text-[var(--main-strong)]" : "border-[var(--line)] bg-[var(--paper)]")} type="button" aria-pressed={value === option.value} disabled={!live || busy} onClick={() => setValue(field, option.value)} key={option.label}>{option.label}</StateButton>)}</div> : null}
+          {field.type === "boolean" ? <div id={id} className="grid grid-cols-2 gap-2" tabIndex={-1}>{[{ label: tc("yes"), value: true }, { label: tc("no"), value: false }].map((option) => <StateButton className={cx("min-h-12 rounded-full border text-sm text-[var(--ink)] transition-colors", value === option.value ? "border-[var(--main-line)] bg-[var(--main-soft)] font-normal" : "border-[var(--line)] bg-[var(--wash)] font-light")} type="button" aria-pressed={value === option.value} disabled={!live || busy} onClick={() => setValue(field, option.value)} key={option.label}>{option.label}</StateButton>)}</div> : null}
           {field.type === "rating" ? <RatingField id={id} field={field} value={value} disabled={!live || busy} onPick={(rating) => setValue(field, rating)} readOnly={!live} /> : null}
         </div>
       );
@@ -431,7 +443,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
     fields.map((field) => renderField(field, live, shown));
 
   const optionalToggle = overflowOptional.length > 0 ? (
-    <StateButton type="button" className={cx(actionChipClass, ghostChipClass)} aria-expanded={showOptional} onClick={() => setShowOptional((open) => !open)}>
+    <StateButton type="button" className={cx(actionChipClass, ghostChipClass)} aria-expanded={showOptional} onClick={(event) => toggleOptional(event.currentTarget)}>
       <MoreFieldsGlyph />
       {showOptional ? t("showLess") : t("showMore", { count: overflowOptional.length })}
     </StateButton>

@@ -132,7 +132,7 @@ export function RatingSlider({
         onPointerCancel={onPointerCancel}
         onKeyDown={onKeyDown}
         className={cx(
-          "relative mt-2 h-12 touch-pan-y select-none rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25",
+          "relative mt-2 h-12 touch-pan-y select-none rounded-2xl outline-none focus-visible:ring-4 focus-visible:ring-[var(--check)]/25",
           readOnly ? "pointer-events-none h-8" : disabled ? "cursor-not-allowed" : "cursor-pointer",
         )}
       >
@@ -140,7 +140,7 @@ export function RatingSlider({
         <div ref={rail} className="absolute inset-x-3.5 inset-y-0">
           <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--wash-strong)]" />
           {value !== null ? (
-            <span aria-hidden="true" className={cx("absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--main)]", ease)} style={{ width: `${fraction * 100}%` }} />
+            <span aria-hidden="true" className={cx("absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--check)]", ease)} style={{ width: `${fraction * 100}%` }} />
           ) : null}
           {choices.map((rating, position) => (
             <span
@@ -158,7 +158,7 @@ export function RatingSlider({
             <span
               aria-hidden="true"
               className={cx(
-                "absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--paper)] shadow-[var(--elevate-card)] ring-[3px] ring-[var(--main)] transition-[scale] duration-150",
+                "absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--paper)] shadow-[var(--elevate-card)] ring-[3px] ring-[var(--check)] transition-[scale] duration-150",
                 dragging && "scale-125",
                 ease,
               )}
@@ -171,7 +171,7 @@ export function RatingSlider({
         {integers.map(({ rating, position }) => (
           <span
             key={rating}
-            className={cx("absolute top-0 -translate-x-1/2 text-[11px] tabular-nums", rating === value ? "font-medium text-[var(--main-strong)]" : "text-[var(--muted)]")}
+            className={cx("absolute top-0 -translate-x-1/2 text-[11px] tabular-nums", rating === value ? "font-medium text-[var(--ink)]" : "text-[var(--muted)]")}
             style={{ left: `${last ? (position / last) * 100 : 0}%` }}
           >
             {fmt(rating)}
