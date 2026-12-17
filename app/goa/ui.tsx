@@ -1594,14 +1594,14 @@ export function challengeStatusTone(status: ChallengeStatus, startsOn?: string |
   return CHALLENGE_STATUS_TONE[isChallengeScheduled(status, startsOn, submissionMode) ? "scheduled" : status];
 }
 
-export function ChallengeStatusBadge({ status, startsOn, submissionMode }: { status: ChallengeStatus; startsOn?: string | null; submissionMode?: SubmissionMode }) {
+export function ChallengeStatusBadge({ status, startsOn, submissionMode, className }: { status: ChallengeStatus; startsOn?: string | null; submissionMode?: SubmissionMode; className?: string }) {
   const t = useTranslations("challengeStatus");
   const f = useGoaFormat();
   const tone = challengeStatusTone(status, startsOn, submissionMode);
   const label = f.challengeStatusLabel(status, startsOn, submissionMode);
   return (
     <span
-      className={cx("inline-block h-2.5 w-2.5 flex-none rounded-full ring-1 ring-inset ring-[var(--edge)]", tone.dot)}
+      className={cx("inline-block h-2.5 w-2.5 flex-none rounded-full ring-1 ring-inset ring-[var(--edge)]", tone.dot, className)}
       role="img"
       aria-label={t("srLabel", { label })}
       title={label}

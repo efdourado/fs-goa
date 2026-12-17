@@ -54,6 +54,7 @@ import {
   Button,
   cardClass,
   ChallengeStatusBadge,
+  challengeStatusTone,
   CommentText,
   cx,
   CircleCheckIcon,
@@ -546,7 +547,7 @@ export function ResultView({
 function ChallengeCardActions({ onExport, extra, end }: { onExport: () => void; extra?: ReactNode; end?: ReactNode }) {
   const te = useTranslations("exportDoc");
   return (
-    <div className="mt-8 flex flex-wrap gap-2">
+    <div className="mt-5 flex flex-wrap gap-2 border-t border-white/15 pt-5">
       {/* Opens the PDF over the challenge (a modal), not a page of its own. */}
       <StateButton
         type="button"
@@ -1778,13 +1779,26 @@ export function ParticipantChallengeScreen({
       <section className="relative isolate min-w-0 overflow-hidden rounded-[28px] text-[var(--spotlight-ink)]" style={ruleSections.length ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : undefined}>
         <div className="relative overflow-hidden bg-[var(--spotlight)] p-6 sm:p-9">
           <div className="relative z-10">
-            <div className="flex items-center justify-between gap-3">
-              {livingList ? <span /> : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} />}
-              {livingList ? null : <span className="text-xs text-white/65">{f.dateRange(challenge.startsOn, challenge.endsOn)}</span>}
-            </div>
-            <h1 className="mt-10 max-w-3xl text-4xl font-medium leading-none tracking-[-0.055em] sm:text-6xl">{challenge.title}</h1>
-            {challenge.description ? <p className="mt-4 max-w-2xl text-sm leading-6 text-white/70">{challenge.description}</p> : null}
-            {!preview && !sessionSpec && sortedItems.length ? <div className="mt-8 max-w-2xl"><div className="mb-2 flex justify-between text-xs text-white/70"><span>{t.rich("entriesProgress", { done: doneCount, total: sortedItems.length, b: (chunks) => <strong className="text-white">{chunks}</strong> })}</span><span>{completion}%</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><span className="block h-full rounded-full bg-[var(--status-active)]" style={{ width: `${Math.min(100, completion)}%` }} /></div></div> : null}
+            {/* As on Home's cards: the status dot sits on the cover's left edge, level with the title's first line, and the
+                cover's overflow cuts it in half. A list that never ends wears the open-ended blue. */}
+            <h1 className="flex text-4xl font-medium leading-none tracking-[-0.055em] sm:text-6xl">
+              <span className="relative w-0 flex-none" aria-hidden={livingList || undefined}>
+                <span className="absolute top-[0.5em] -left-6 flex -translate-x-1/2 -translate-y-1/2 sm:-left-9">
+                  {livingList
+                    ? <span className="inline-block h-4 w-4 rounded-full bg-[var(--status-open)] sm:h-5 sm:w-5" />
+                    : <ChallengeStatusBadge status={challenge.status} startsOn={challenge.startsOn} submissionMode={challenge.submissionMode} className="!h-4 !w-4 ring-0 sm:!h-5 sm:!w-5" />}
+                </span>
+              </span>
+              <span className="min-w-0">{challenge.title}</span>
+            </h1>
+            {challenge.description ? <p className="mt-4 text-sm leading-6 text-white/70">{challenge.description}</p> : null}
+            {/* How far along, as on Home's cards: the percent large and light in the status colour, the count beside it. */}
+            {!preview && !sessionSpec && sortedItems.length ? (
+              <div className="mt-8 flex items-baseline justify-between gap-3 border-t border-white/15 pt-4">
+                <span className="text-[2.5rem] font-extralight leading-none tracking-[-0.03em] tabular-nums sm:text-5xl" style={{ color: livingList ? "var(--status-open)" : challengeStatusTone(challenge.status, challenge.startsOn, challenge.submissionMode).color }}>{completion}%</span>
+                <span className="truncate text-xs text-white/65">{t.rich("entriesProgress", { done: doneCount, total: sortedItems.length, b: (chunks) => <strong className="text-white">{chunks}</strong> })}</span>
+              </div>
+            ) : null}
             {!preview
               ? (
                 <ChallengeCardActions
@@ -1800,7 +1814,7 @@ export function ParticipantChallengeScreen({
                 />
               )
               : (
-                <div className="mt-8 flex flex-wrap gap-2">
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-white/15 pt-5">
                   {previewActions}
                   {previewStory ? <DownloadPagesButton compactOnMobile input={previewStory.input} story={previewStory.story} metrics={challenge.metrics ?? []} /> : null}
                   {previewEndActions}

@@ -138,29 +138,35 @@ export function RuleSectionsEditor({
 export function RuleSectionsView({ rules, bare = false, onCover = false }: { rules: ChallengeRule[]; bare?: boolean; onCover?: boolean }) {
   const t = useTranslations("rules");
   if (!rules.length) return null;
+  const padded = rules.length >= 10;
   return (
     <section className={bare ? undefined : "mt-5 overflow-hidden rounded-[24px]"} aria-labelledby={bare ? undefined : "challenge-rules-title"}>
       {bare ? null : <h2 className="mt-2 text-2xl font-light tracking-[-0.035em]" id="challenge-rules-title">{t("viewTitle")}</h2>}
-      <div className={cx("grid grid-cols-1 gap-3", !bare && "mt-5")}>
+      {/* No boxes: the rules are separated by a hairline. */}
+      <div className={cx("divide-y", onCover ? "divide-white/15" : "divide-[var(--line)]", !bare && "mt-5")}>
         {rules.map((rule, index) => (
-          <article className={cx("min-w-0 rounded-2xl border p-5 [overflow-wrap:anywhere]", onCover ? "border-white/[0.06] bg-white/[0.025]" : "border-[var(--line)] bg-[var(--paper)]")} key={`${rule.title}-${index}`}>
-            <div className="flex items-center gap-3">
-              <span className={cx("grid h-8 w-8 flex-none place-items-center rounded-full text-xs", onCover ? "bg-white/5 font-medium text-white/70" : "bg-[var(--ink)] font-black text-[var(--paper)]")} aria-hidden="true">{index + 1}</span>
-              <h3 className={cx("min-w-0 text-lg font-light tracking-[-0.02em]", onCover && "text-white/80")}>{rule.title}</h3>
-            </div>
-            <p className={cx("mt-2 whitespace-pre-wrap text-sm leading-6", onCover ? "text-white/65" : "text-[var(--muted)]")}>{rule.description}</p>
-            {rule.topics?.length ? (
-              <div className={cx("mt-4 space-y-3 rounded-l-md border-l-2 pl-4", onCover ? "border-white/10" : "border-[color-mix(in_srgb,var(--muted)_45%,var(--line))]")}>
-                {rule.topics.map((topic, topicIndex) => (
-                  <div key={`${topic.title}-${topicIndex}`}>
-                    <h4 className={cx("text-base font-light", onCover ? "text-white/80" : "text-[var(--ink)]")}>
-                      <span className={onCover ? "text-white/50" : "text-[var(--muted)]"}>{index + 1}.{topicIndex + 1}</span> {topic.title}
-                    </h4>
-                    <p className={cx("mt-1 whitespace-pre-wrap text-sm leading-6", onCover ? "text-white/65" : "text-[var(--muted)]")}>{topic.description}</p>
+          <article className="min-w-0 py-5 [overflow-wrap:anywhere] first:pt-0 last:pb-0" key={`${rule.title}-${index}`}>
+            {/* The number is light and the title's size, in its own column so the rule's text lines up beside it. A zero
+                in front only when there are ten or more rules. */}
+            <div className="flex items-baseline gap-3">
+              <span className={cx("flex-none text-lg font-extralight tabular-nums", padded ? "w-7" : "w-4", onCover ? "text-white/45" : "text-[var(--muted)]")} aria-hidden="true">{padded ? String(index + 1).padStart(2, "0") : index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <h3 className={cx("min-w-0 text-lg font-light tracking-[-0.02em]", onCover && "text-white/80")}>{rule.title}</h3>
+                <p className={cx("mt-2 whitespace-pre-wrap text-sm leading-6", onCover ? "text-white/65" : "text-[var(--muted)]")}>{rule.description}</p>
+                {rule.topics?.length ? (
+                  <div className={cx("mt-4 space-y-3 rounded-l-md border-l-2 pl-4", onCover ? "border-white/10" : "border-[color-mix(in_srgb,var(--muted)_45%,var(--line))]")}>
+                    {rule.topics.map((topic, topicIndex) => (
+                      <div key={`${topic.title}-${topicIndex}`}>
+                        <h4 className={cx("text-base font-light", onCover ? "text-white/80" : "text-[var(--ink)]")}>
+                          <span className={cx("font-extralight tabular-nums", onCover ? "text-white/45" : "text-[var(--muted)]")}>{index + 1}.{topicIndex + 1}</span> {topic.title}
+                        </h4>
+                        <p className={cx("mt-1 whitespace-pre-wrap text-sm leading-6", onCover ? "text-white/65" : "text-[var(--muted)]")}>{topic.description}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : null}
               </div>
-            ) : null}
+            </div>
           </article>
         ))}
       </div>
