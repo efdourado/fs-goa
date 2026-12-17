@@ -27,8 +27,8 @@ const groupAvatarClass = "size-7 place-items-center overflow-hidden rounded-full
 const groupAvatarOverlap = "-ml-3 sm:-ml-2";
 const groupAvatarCountClass = cx(groupAvatarClass, "grid bg-[var(--wash-strong)] text-[10px] font-black text-[var(--muted)]");
 const personRowClass = "flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left";
-const personRowButtonClass = cx(personRowClass, "cursor-pointer transition hover:bg-[var(--hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]");
-const memberRoleClass = "flex-none rounded-full bg-[var(--wash)] px-2.5 py-1 text-[11px] text-[var(--muted)]";
+const personRowButtonClass = cx(personRowClass, "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]");
+const memberRoleClass = "flex-none text-xs text-[var(--muted)]";
 
 type SelectedPerson = { kind: "member"; id: Id } | { kind: "invite"; request: PendingGroupRequest };
 type PersonAction = { label: string; confirmation?: { label: string; body: string }; danger?: boolean; run: () => Promise<void> };
@@ -376,7 +376,7 @@ export function GroupScreen({
                 const content = (
                   <>
                     <PersonRowIdentity name={member.name} detail={`@${member.username}`} />
-                    <span className={memberRoleClass}>{tr(member.role)}</span>
+                    {member.role !== "participant" ? <span className={memberRoleClass}>{tr(member.role)}</span> : null}
                   </>
                 );
                 return (
@@ -413,7 +413,7 @@ export function GroupScreen({
             <p className="min-w-0 flex-1 break-words text-sm text-[var(--muted)]">
               {selectedInvite ? t("pendingInviteMeta", { username: person.username, date: f.date(selectedInvite.createdAt) }) : `@${person.username}`}
             </p>
-            {selectedMember ? <span className={memberRoleClass}>{tr(selectedMember.role)}</span> : null}
+            {selectedMember && selectedMember.role !== "participant" ? <span className={memberRoleClass}>{tr(selectedMember.role)}</span> : null}
           </div>
           {personActions.length ? (
             <div className="mt-6 space-y-3 border-t border-[var(--line)] pt-4">

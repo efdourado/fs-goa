@@ -81,7 +81,7 @@
   },
   "roles": {
     "owner": "Responsável",
-    "admin": "Administrador",
+    "admin": "Admin",
     "participant": "Participante"
   },
   "notifications": {

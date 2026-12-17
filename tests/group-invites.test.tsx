@@ -159,7 +159,8 @@ test("role changes run directly while removals and cancellations confirm inside 
       backOnMembers();
     };
 
-    assert.match(findButton("@teste").textContent ?? "", /Participante/);
+    // A participant carries no role word; only admins and the owner do.
+    assert.doesNotMatch(findButton("@teste").textContent ?? "", /Participante/);
     await act(async () => findButton("@teste").click());
     const memberDialog = document.querySelector("dialog")!;
     const promote = findButton("Tornar admin", memberDialog);
