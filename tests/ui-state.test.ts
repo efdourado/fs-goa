@@ -314,7 +314,7 @@ test("uma resposta já salva mantém os campos desabilitados e oculta Salvar at�
   assert.doesNotMatch(answered, />Cancelar</, "sem a resposta aberta, os botões salvar/cancelar não aparecem");
 });
 
-test("comentário: editando mostra a dica de citação e o botão de inserir; já salvo, a citação vira bloco com borda e o resto vira parágrafo", () => {
+test("comentário: editando mostra só os botões de citação e divisória, sem dica; já salvo, a citação vira bloco com borda e o resto vira parágrafo", () => {
   const commentField = { id: "f1", key: "comentario", label: "Comentário", type: "text", required: true, config: { multiline: true, maxLength: 500 } } as ChallengeField;
 
   const editing = renderWithIntl(createElement(DynamicEntryForm, {
@@ -324,8 +324,9 @@ test("comentário: editando mostra a dica de citação e o botão de inserir; j�
     onSave: async () => undefined,
   }));
   assert.match(editing, /<textarea/, "ainda editando, o campo real continua sendo o textarea");
-  assert.match(editing, /aspas simples/, "a dica do atalho de citação aparece perto do campo");
+  assert.doesNotMatch(editing, /aspas simples/, "sem frase de dica: o próprio campo se veste enquanto se escreve");
   assert.match(editing, /Citação/, "o botão que envolve o trecho selecionado em aspas aparece");
+  assert.match(editing, /Divisória/, "o botão que insere uma divisória aparece");
 
   const answered = renderWithIntl(createElement(DynamicEntryForm, {
     fields: [commentField],

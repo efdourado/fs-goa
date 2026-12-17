@@ -1198,6 +1198,7 @@
     "showLess": "Mostrar menos",
     "logged": "Registrado.",
     "removeLog": "Quitar",
+    "removeAnswer": "Eliminar respuesta",
     "checkIn": "Hacer check-in",
     "saveCheckin": "Guardar check-in",
     "saveRating": "Guardar nota",
@@ -1216,7 +1217,6 @@
     "editAnswer": "Editar respuesta",
     "readOnly": "Este registro está disponible solo para lectura.",
     "dueAt": "Plazo: {date}",
-    "quoteHint": "Envuelve un pasaje entero entre comillas simples ('así') para convertirlo en cita, o usa --- para separar ideas",
     "insertQuote": "Cita",
     "insertDivider": "Separador",
     "unavailable": {

@@ -1193,6 +1193,7 @@
     "showLess": "Show less",
     "logged": "Logged.",
     "removeLog": "Remove",
+    "removeAnswer": "Remove answer",
     "checkIn": "Check in",
     "saveCheckin": "Save check-in",
     "saveRating": "Save rating",
@@ -1211,7 +1212,6 @@
     "editAnswer": "Edit answer",
     "readOnly": "This entry is read-only.",
     "dueAt": "Deadline: {date}",
-    "quoteHint": "Wrap a whole passage in single quotes ('like this') to make it a quote, or use --- to separate ideas",
     "insertQuote": "Quote",
     "insertDivider": "Divider",
     "unavailable": {

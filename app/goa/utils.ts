@@ -272,6 +272,34 @@ const CLOSES_QUOTE = /['’]$/;
  * just "---" (three or more dashes) is its own divider, read only outside a
  * quote — inside one it's just literal content.
  */
+/**
+ * What each typed line will print as, by the same rules as `parseCommentBlocks`: a `---` line is a divider, and the
+ * lines of a closed quote are quote. Drives the live styling under the comment box while someone writes.
+ */
+export function commentLineKinds(value: string): Array<"text" | "quote" | "divider"> {
+  const lines = value.split("\n");
+  const kinds: Array<"text" | "quote" | "divider"> = lines.map(() => "text");
+  let openedAt = -1;
+  lines.forEach((rawLine, index) => {
+    const line = rawLine.trim();
+    if (openedAt < 0) {
+      if (/^-{3,}$/.test(line)) { kinds[index] = "divider"; return; }
+      if (OPENS_QUOTE.test(line)) {
+        const rest = line.slice(1);
+        if (rest.length > 0 && CLOSES_QUOTE.test(rest)) { kinds[index] = "quote"; return; }
+        openedAt = index;
+      }
+      return;
+    }
+    if (CLOSES_QUOTE.test(line)) {
+      for (let at = openedAt; at <= index; at += 1) kinds[at] = "quote";
+      openedAt = -1;
+    }
+  });
+  // A quote never closed stays plain text, as it prints.
+  return kinds;
+}
+
 export function parseCommentBlocks(value: string): CommentBlock[] {
   const blocks: CommentBlock[] = [];
   let textLines: string[] = [];

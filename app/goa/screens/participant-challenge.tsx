@@ -23,7 +23,9 @@ import { SessionLog, type SessionPayload, type SessionSaveResult, sessionSpecOf 
 import { challengeShowcaseBlocks, hasShowcaseContent, ShowcaseView } from "../showcase-view";
 import { ChallengeCoverRules, visibleRuleSections } from "../rules";
 import { instantToDateKey } from "../schedule";
-import { ConfirmDialog, Dialog, ModalActions } from "../dialog";
+import { BottomSheet } from "../bottom-sheet";
+import { CommentEditor } from "../comment-editor";
+import { ConfirmDialog, ModalActions } from "../dialog";
 import type {
   CatalogAttributeValue,
   ChallengeDetail,
@@ -83,16 +85,6 @@ import {
 // Loaded when first opened: it brings the PDF's own fonts and print sheet.
 const ExportModal = dynamic(() => import("../export/export-modal").then((module) => module.ExportModal), { ssr: false });
 
-/** A saved answer is locked (closed padlock, tap to edit); while editing the padlock stands open (tap to lock it again). */
-function ResponseEditIcon({ editing }: { editing: boolean }) {
-  return (
-    <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-      {editing ? <path d="M5.5 7V5.2a2.5 2.5 0 0 1 4.9-.7" /> : <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />}
-    </svg>
-  );
-}
-
 function ratingChoices(config?: FieldConfig): number[] {
   const min = config?.min ?? 0;
   const max = config?.max ?? 5;
@@ -114,6 +106,7 @@ function RatingField({
   disabled,
   ariaLabel,
   onPick,
+  slider = false,
 }: {
   id: string;
   field: ChallengeField;
@@ -121,6 +114,8 @@ function RatingField({
   disabled: boolean;
   ariaLabel: (rating: string) => string;
   onPick: (rating: number | null) => void;
+  /** The phone's slider at every width (the edit sheet), instead of a row of eleven buttons on a wide screen. */
+  slider?: boolean;
 }) {
   const t = useTranslations("entryForm");
   const choices = ratingChoices(field.config);
@@ -128,10 +123,10 @@ function RatingField({
   const current = value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
   return (
     <div id={id} tabIndex={-1}>
-      <div className="sm:hidden">
+      <div className={slider ? undefined : "sm:hidden"}>
         <RatingSlider choices={choices} value={current} disabled={disabled} label={field.label} clearLabel={t("clearRating")} onPick={onPick} />
       </div>
-      <div className="hidden grid-cols-11 gap-1.5 sm:grid">
+      <div className={cx("hidden grid-cols-11 gap-1.5", !slider && "sm:grid")}>
         {choices.map((rating) => {
           const picked = current === rating;
           const text = String(rating).replace(".", ",");
@@ -147,7 +142,7 @@ function RatingField({
                 "h-11 rounded-xl border text-xs font-light tabular-nums",
                 picked
                   ? "border-[var(--main)] bg-[var(--main)] text-white"
-                  : "border-transparent bg-[var(--wash)] hover:border-[var(--main-line)]",
+                  : "border-transparent bg-[var(--wash)]",
               )}
             >
               {text}
@@ -172,25 +167,9 @@ const OPTIONAL_FIELD_PREVIEW = 6;
 /** A small bordered pill for a secondary action — deliberately more present than an underlined word. */
 const actionChipClass =
   "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50";
-const ghostChipClass = "border-transparent bg-[var(--wash)] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--ink)]";
+const ghostChipClass = "border-transparent bg-[var(--wash)] text-[var(--muted)]";
 
-/** Two hanging quote marks — the "insert a quote line" affordance under a comment field. */
-function QuoteGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden="true">
-      <path d="M3.5 5.5c-1.1 0-2 .9-2 2v3h3v-3H3.5c0-.55.45-1 1-1v-1zM10 5.5c-1.1 0-2 .9-2 2v3h3v-3H10c0-.55.45-1 1-1v-1z" />
-    </svg>
-  );
-}
 
-/** A short rule — the "insert a divider line" affordance under a comment field. */
-function DividerGlyph() {
-  return (
-    <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-      <path d="M2.5 8h11" />
-    </svg>
-  );
-}
 
 /** Imperative handle for a combined "save everything" button above several stacked sections. */
 interface DynamicEntryFormHandle {
@@ -254,6 +233,8 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   // A parent response panel can own editing and the bottom actions.
   editingOverride?: boolean;
   hideEditButton?: boolean;
+  /** Drawn inside the edit sheet: ratings take the phone's slider at every width. */
+  inSheet?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
   onReadyChange?: (ready: boolean) => void;
   // Reports every change of the open/collapsed state — the combined button
@@ -276,6 +257,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   hideOwnSaveButton = false,
   editingOverride,
   hideEditButton = false,
+  inSheet = false,
   onDirtyChange,
   onReadyChange,
   onEditingChange,
@@ -473,18 +455,19 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
     <span className="flex flex-none items-center gap-0.5">
       <StateButton
         type="button"
-        className="flex-none rounded-full p-1.5 text-[var(--muted)] transition hover:bg-[var(--wash)] hover:text-[var(--ink)]"
+        className="flex-none rounded-full p-1.5 text-[var(--muted)]"
         aria-label={t("editAnswer")}
+        title={t("editAnswer")}
         aria-haspopup="dialog"
         onClick={() => { setEditing(true); setReopened(true); }}
       >
-        <ResponseEditIcon editing={modal} />
+        <SlidersIcon className="size-4" />
       </StateButton>
     </span>
   ) : null;
 
   // The fields, live (being filled) or as the saved answer reads; the dialog and the page each draw their own.
-  const renderFields = (live: boolean, shown: Record<Id, unknown>) => fields.map((field) => {
+  const renderFields = (live: boolean, shown: Record<Id, unknown>, sheet = inSheet) => fields.map((field) => {
       if (!field.id) return null;
       if (live && !showOptional && hiddenOptionalIds.has(field.id)) return null;
       // A saved answer shows only what was written: an optional field left empty (no comment) isn't drawn at all.
@@ -498,31 +481,18 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
           <label className={labelIsHeading ? "sr-only" : labelClass} htmlFor={field.type === "rating" || field.type === "boolean" ? undefined : id}>{field.label}{readOnlyInline ? <span className="ml-1 font-normal text-[var(--muted)]">{t("readOnlyInline")}</span> : null}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={t("required")}>*</span> : <small className="ml-2 font-light text-[var(--muted)]">{t("optional")}</small>}</label>
           {field.type === "text" && field.config?.multiline ? (
             live ? (
-              <div>
-                <textarea
-                  ref={(el) => { textareaRefs.current[fieldId] = el; }}
-                  id={id}
-                  className={inputClass}
-                  rows={4}
-                  value={String(value ?? "")}
-                  maxLength={field.config.maxLength}
-                  disabled={busy}
-                  onChange={(event) => setValue(field, event.target.value)}
-                />
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <small className="text-[var(--muted)]">{t("quoteHint")}</small>
-                  <div className="flex flex-none gap-1.5">
-                    <StateButton type="button" className={cx(actionChipClass, ghostChipClass, "min-h-7 px-2.5 text-[11px]")} disabled={busy} onClick={() => insertQuoteWrap(field)}>
-                      <QuoteGlyph />
-                      {t("insertQuote")}
-                    </StateButton>
-                    <StateButton type="button" className={cx(actionChipClass, ghostChipClass, "min-h-7 px-2.5 text-[11px]")} disabled={busy} onClick={() => insertLineMarker(field, "---\n")}>
-                      <DividerGlyph />
-                      {t("insertDivider")}
-                    </StateButton>
-                  </div>
-                </div>
-              </div>
+              <CommentEditor
+                id={id}
+                value={String(value ?? "")}
+                maxLength={field.config.maxLength}
+                disabled={busy}
+                textareaRef={(el) => { textareaRefs.current[fieldId] = el; }}
+                quoteLabel={t("insertQuote")}
+                dividerLabel={t("insertDivider")}
+                onChange={(next) => setValue(field, next)}
+                onQuote={() => insertQuoteWrap(field)}
+                onDivider={() => insertLineMarker(field, "---\n")}
+              />
             ) : (
               <div id={id} className={cx(inputClass, "min-h-11 py-2.5")}>
                 <CommentText text={String(value ?? "")} />
@@ -534,7 +504,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
           {field.type === "date" ? <input id={id} className={inputClass} type="date" value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value)} /> : null}
           {field.type === "select" ? <Select id={id} value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(next) => setValue(field, next)} options={[{ value: "", label: t("select") }, ...(field.config?.options ?? []).filter((option) => !option.archived || (option.id ?? option.value ?? option.label) === value).map((option) => ({ value: option.id ?? option.value ?? option.label, label: `${option.label}${option.archived ? ` ${t("optionArchived")}` : ""}` }))]} /> : null}
           {field.type === "boolean" ? <div id={id} className="grid grid-cols-2 gap-2" tabIndex={-1}>{[{ label: tc("yes"), value: true }, { label: tc("no"), value: false }].map((option) => <StateButton className={cx("min-h-12 rounded-xl border text-sm font-light", value === option.value ? "border-[var(--main)] bg-[var(--main-soft)] text-[var(--main-strong)]" : "border-[var(--line)] bg-[var(--paper)]")} type="button" aria-pressed={value === option.value} disabled={!live || busy} onClick={() => setValue(field, option.value)} key={option.label}>{option.label}</StateButton>)}</div> : null}
-          {field.type === "rating" ? <RatingField id={id} field={field} value={value} disabled={!live || busy} ariaLabel={(rating) => t("ratingAria", { rating })} onPick={(rating) => setValue(field, rating)} /> : null}
+          {field.type === "rating" ? <RatingField id={id} field={field} value={value} disabled={!live || busy} ariaLabel={(rating) => t("ratingAria", { rating })} onPick={(rating) => setValue(field, rating)} slider={sheet} /> : null}
         </div>
       );
   });
@@ -579,17 +549,17 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
       </form>
       {modal ? (
         // Editing a saved answer: its fields in a dialog, Remove beside Save.
-        <Dialog title={heading ?? t("editAnswer")} onClose={reset} busy={busy || deleting}>
+        <BottomSheet title={heading ?? t("editAnswer")} onClose={() => { if (!busy && !deleting) reset(); }}>
           <form className="space-y-5" onSubmit={handleFormSubmit} noValidate>
-            {renderFields(true, values)}
+            {renderFields(true, values, true)}
             {optionalToggle}
             <StatusMessage error={error} success={success} />
             <ModalActions className="border-t border-[var(--line)] pt-4">
-              {canRemove ? <Button type="button" variant="danger" disabled={busy || deleting} onClick={() => setConfirmingRemove(true)}>{t("removeLog")}</Button> : null}
+              {canRemove ? <Button type="button" variant="danger" disabled={busy || deleting} onClick={() => setConfirmingRemove(true)}>{t("removeAnswer")}</Button> : null}
               <Button type="submit" disabled={busy || deleting || !dirty || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : t("saveChanges")}</Button>
             </ModalActions>
           </form>
-        </Dialog>
+        </BottomSheet>
       ) : null}
       {confirmingRemove ? <ConfirmDialog danger title={t(purpose === "checkin" ? "removeCheckinTitle" : "removeEntryTitle")} body={t(purpose === "checkin" ? "removeCheckinBody" : "removeEntryBody")} confirmLabel={t("removeLog")} busyLabel={tp("deletingEntry")} onConfirm={async () => { await removeLog(); setConfirmingRemove(false); }} onClose={() => setConfirmingRemove(false)} /> : null}
     </div>
@@ -941,7 +911,7 @@ function ItemEntryPanel({
   };
   const deleteType = (type: EntryTypeView, entry: Entry) => async () => { await onDeleteEntry!(entry.id); markSaved(type, {}); };
   // The stacked forms: live or locked; `withHandles` is the set Save reaches (the page's, or the dialog's while it is open).
-  const renderForms = (live: boolean, withHandles: boolean) => types.map((type) => {
+  const renderForms = (live: boolean, withHandles: boolean, sheet = false) => types.map((type) => {
         const perDay = type.cardinality === "once_per_item_day";
         const entry = entryForType(type);
         // Spell out who will see this answer before the first submit (V1 §8) — except
@@ -959,6 +929,7 @@ function ItemEntryPanel({
               hideOwnSaveButton
               hideEditButton
               editingOverride={live}
+              inSheet={sheet}
               onDirtyChange={withHandles ? (dirty) => markDirty(type.id, dirty) : undefined}
               onReadyChange={withHandles ? (ready) => markReady(type.id, ready) : undefined}
               note={note}
@@ -978,21 +949,21 @@ function ItemEntryPanel({
 
   return (
     <div className="space-y-6">
-      {types.length ? <div className="flex items-center justify-between gap-2"><h3 className={sectionLabelClass}>{types.some((type) => type.cardinality === "once_per_item_day" || type.cardinality === "once_per_day") ? (!occurredOn || occurredOn === today ? t("yourResponseToday") : occurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(occurredOn,{day:"numeric",month:"long"})})) : t("yourResponseTitle")}</h3><span className="ml-auto flex items-center gap-0.5">{canEdit && savedTypes.size > 0 ? <StateButton type="button" disabled={savingAll} aria-label={tEntry("editAnswer")} aria-haspopup="dialog" onClick={() => { setEditingAll(true); setModalOpen(true); }} className="rounded-full p-1.5 text-[var(--muted)] transition hover:bg-[var(--wash)] hover:text-[var(--ink)]"><ResponseEditIcon editing={modalOpen} /></StateButton> : null}</span></div> : null}
+      {types.length ? <div className="flex items-center justify-between gap-2"><h3 className={sectionLabelClass}>{types.some((type) => type.cardinality === "once_per_item_day" || type.cardinality === "once_per_day") ? (!occurredOn || occurredOn === today ? t("yourResponseToday") : occurredOn === shiftDateKey(today,{days:-1}) ? t("yourResponseYesterday") : t("yourResponseOnDate", {date:f.date(occurredOn,{day:"numeric",month:"long"})})) : t("yourResponseTitle")}</h3><span className="ml-auto flex items-center gap-0.5">{canEdit && savedTypes.size > 0 ? <StateButton type="button" disabled={savingAll} aria-label={tEntry("editAnswer")} aria-haspopup="dialog" onClick={() => { setEditingAll(true); setModalOpen(true); }} title={tEntry("editAnswer")} className="rounded-full p-1.5 text-[var(--muted)]"><SlidersIcon className="size-4" /></StateButton> : null}</span></div> : null}
       {modalOpen ? renderForms(false, false) : renderForms(editingAll, true)}
       {types.length && canEdit && editingAll && !modalOpen ? <div className="flex gap-2 [&>*]:flex-1">
         <Button disabled={!editingAll || savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id))} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
       </div> : null}
       {modalOpen ? (
-        <Dialog title={item.title} onClose={cancelAll} busy={savingAll || removingAll}>
+        <BottomSheet title={item.title} onClose={() => { if (!savingAll && !removingAll) cancelAll(); }}>
           <div className="space-y-6">
-            {renderForms(true, true)}
+            {renderForms(true, true, true)}
             <ModalActions className="border-t border-[var(--line)] pt-4">
-              {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeLog")}</Button> : null}
+              {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
               <Button disabled={savingAll || removingAll || dirtyTypeIds.size === 0 || [...dirtyTypeIds].some((id) => unreadyTypes.has(id))} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
             </ModalActions>
           </div>
-        </Dialog>
+        </BottomSheet>
       ) : null}
       {confirmingRemove ? <ConfirmDialog danger title={tEntry("removeItemTitle", { title: item.title })} body={tEntry("removeEntryBody")} confirmLabel={tEntry("removeLog")} busyLabel={t("deletingEntry")} onConfirm={removeAll} onClose={() => setConfirmingRemove(false)} /> : null}
       {sharedTypes.map((type) => (

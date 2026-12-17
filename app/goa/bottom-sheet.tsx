@@ -3,7 +3,7 @@
 import { StateButton } from "./state-button";
 
 import { CloseIcon, cx, InModal, modalIconButtonClass } from "./ui";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -35,12 +35,48 @@ export function BottomSheet({
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; }, [onClose]);
 
+  // On a phone it behaves like an iPhone sheet: it rises in, the handle (or the title row) drags it down, and a
+  // drag past a quarter of its height, or a quick flick, sends it away; anything less springs back.
+  const [dragY, setDragY] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ startY: number; startAt: number } | null>(null);
+  const matches = (query: string) => typeof window !== "undefined" && Boolean(window.matchMedia?.(query).matches);
+  const phone = () => matches("(max-width: 639px)");
+  const dismiss = () => {
+    if (!phone() || matches("(prefers-reduced-motion: reduce)")) { close.current(); return; }
+    setLeaving(true);
+    window.setTimeout(() => close.current(), 220);
+  };
+  const onDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!phone() || (event.target as HTMLElement).closest("button")) return;
+    drag.current = { startY: event.clientY, startAt: event.timeStamp };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current) setDragY(Math.max(0, event.clientY - drag.current.startY));
+  };
+  const onDragEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    const moved = Math.max(0, event.clientY - drag.current.startY);
+    const speed = moved / Math.max(1, event.timeStamp - drag.current.startAt);
+    drag.current = null;
+    setDragging(false);
+    const height = panelRef.current?.offsetHeight ?? 400;
+    if (moved > height / 4 || speed > 0.6) dismiss();
+    else setDragY(0);
+  };
+
+  const dismissRef = useRef(dismiss);
+  useEffect(() => { dismissRef.current = dismiss; });
+
   // Once, on open: focus moves in, Escape closes, the page behind stops scrolling.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     panelRef.current?.querySelector<HTMLElement>("button, [href], input, select, textarea")?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close.current();
+      if (event.key === "Escape") dismissRef.current();
     };
     document.addEventListener("keydown", onKey);
     const previousOverflow = document.body.style.overflow;
@@ -59,33 +95,36 @@ export function BottomSheet({
   /* eslint-disable jsx-a11y/no-static-element-interactions */
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex flex-col justify-end bg-[var(--scrim)] sm:items-center sm:justify-center sm:p-6"
-      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className={cx("goa-sheet-scrim fixed inset-0 z-[60] flex flex-col justify-end bg-[var(--scrim)] transition-opacity duration-200 sm:items-center sm:justify-center sm:p-6", leaving && "opacity-0")}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) dismiss(); }}
     >
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        style={dragY || leaving ? { transform: `translateY(${leaving ? "100%" : `${dragY}px`})`, transition: dragging ? "none" : "transform .22s cubic-bezier(.32,.72,0,1)" } : undefined}
         className={cx(
-          "safe-area-bottom overflow-y-auto rounded-t-[26px] border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-8 pt-2 shadow-[var(--elevate-2)]",
+          "goa-sheet safe-area-bottom overflow-y-auto rounded-t-[26px] border-t border-[var(--line)] bg-[var(--paper)] px-5 pb-8 pt-2 shadow-[var(--elevate-2)]",
           // From `sm:` up it's a card in the middle of the screen rather than a panel from the edge.
           "sm:w-full sm:rounded-[26px] sm:border",
           wide ? "sm:max-w-4xl" : "sm:max-w-2xl",
           tall ? "max-h-[92dvh] min-h-[70dvh] sm:min-h-0" : "max-h-[85dvh]",
         )}
       >
+        <div className="-mx-5 -mt-2 touch-none select-none px-5 pt-2 sm:touch-auto" onPointerDown={onDragStart} onPointerMove={onDragMove} onPointerUp={onDragEnd} onPointerCancel={onDragEnd}>
         <div className="mx-auto mb-3 mt-1.5 h-1.5 w-10 rounded-full bg-[var(--wash-strong)]" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between">
           <h2 id={titleId} className="text-lg font-medium tracking-[-0.02em]">{title}</h2>
           <StateButton
             type="button"
-            onClick={onClose}
+            onClick={dismiss}
             aria-label={title}
             className={cx("grid h-9 w-9 place-items-center", modalIconButtonClass)}
           >
             <CloseIcon className="size-5" />
           </StateButton>
+        </div>
         </div>
         <InModal.Provider value>{children}</InModal.Provider>
       </div>

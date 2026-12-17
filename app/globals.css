@@ -337,6 +337,14 @@ button:focus-visible, a:focus-visible {
   .copy-check, .copy-check * { animation: none !important; transition: none !important; }
 }
 
+/* A bottom sheet rises in on a phone, its backdrop fading in with it (bottom-sheet.tsx). */
+@keyframes goa-sheet-in { from { transform: translateY(100%); } }
+@keyframes goa-sheet-fade { from { opacity: 0; } }
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  .goa-sheet { animation: goa-sheet-in .32s cubic-bezier(.32, .72, 0, 1); }
+  .goa-sheet-scrim { animation: goa-sheet-fade .25s ease; }
+}
+
 /* A read-only screen (a closed challenge's Today) keeps its layout but trades every green for a grey. */
 .goa-readonly {
   --main: var(--control-line); --main-strong: var(--ink); --main-soft: var(--wash); --main-line: var(--line);

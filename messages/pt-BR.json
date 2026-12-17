@@ -1193,6 +1193,7 @@
     "showLess": "Mostrar menos",
     "logged": "Registrado.",
     "removeLog": "Remover",
+    "removeAnswer": "Remover resposta",
     "checkIn": "Fazer check-in",
     "saveCheckin": "Salvar check-in",
     "saveRating": "Salvar nota",
@@ -1211,7 +1212,6 @@
     "editAnswer": "Editar resposta",
     "readOnly": "Este registro está disponível somente para leitura.",
     "dueAt": "Prazo: {date}",
-    "quoteHint": "Coloque um trecho inteiro entre aspas simples ('assim') para virar citação, ou use --- para separar ideias",
     "insertQuote": "Citação",
     "insertDivider": "Divisória",
     "unavailable": {
