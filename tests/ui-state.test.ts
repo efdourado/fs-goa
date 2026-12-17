@@ -1002,7 +1002,7 @@ test("comentário: o texto guardado vira blocos no editor e volta igual, aspas e
 
 test("aba Grupo: quatro números e os registros recentes, quatro à vista e no máximo oito, sem notas nem comentários", () => {
   const items = ["a", "b", "c"].map((id) => ({ id, title: `Filme ${id.toUpperCase()}` })) as unknown as Parameters<typeof GroupActivity>[0]["items"];
-  const people = [{ userId: "u1", name: "Vivi", isSelf: true }, { userId: "u2", name: "Dudu", isSelf: false }];
+  const people = [{ userId: "u1", name: "Vivi" }, { userId: "u2", name: "Dudu" }];
   // Ten entries, the newest first once sorted; item C never logged; A done by both.
   const entries = Array.from({ length: 10 }, (_, index) => ({
     id: `e${index}`,
@@ -1024,5 +1024,7 @@ test("aba Grupo: quatro números e os registros recentes, quatro à vista e no m
   assert.equal((html.match(/<li /g) ?? []).length, 4, "quatro à vista");
   assert.match(text, /Mostrar mais \(\+4\)/, "o botão leva até oito, nunca aos dez");
   assert.match(text, /Dudu registrou Filme B/);
+  assert.match(text, /Vivi registrou Filme B/, "quem vê também aparece pelo nome, nunca como Você");
+  assert.doesNotMatch(text, /Você/);
   assert.doesNotMatch(text, /segredo/, "comentários ficam no Resultado");
 });

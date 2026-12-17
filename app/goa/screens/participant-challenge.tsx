@@ -1881,7 +1881,7 @@ export function ParticipantChallengeScreen({
             entries={entries}
             items={sortedItems}
             people={challenge.participants.flatMap((participant) => participant.userId
-              ? [{ userId: participant.userId, name: participant.name, isSelf: participant.userId === user?.id }]
+              ? [{ userId: participant.userId, name: participant.name }]
               : [])}
             doneBy={(userId, itemId) => doneForParticipant(userId, itemId)}
             today={today}

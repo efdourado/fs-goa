@@ -15,7 +15,6 @@ const RECENT_MAX = 8;
 export interface GroupActivityPerson {
   userId: Id;
   name: string;
-  isSelf: boolean;
 }
 
 /**
@@ -35,7 +34,7 @@ export function GroupActivity({ entries, items, people, doneBy, today }: {
   const t = useTranslations("participant");
   const f = useGoaFormat();
   const [expanded, setExpanded] = useState(false);
-  const nameOf = new Map(people.map((person) => [person.userId, person.isSelf ? t("youLabel") : person.name]));
+  const nameOf = new Map(people.map((person) => [person.userId, person.name]));
   const titleOf = new Map(items.map((item) => [item.id, item.title]));
 
   // Everyone's own entries, newest first (a shared answer has no single author to name).
@@ -73,9 +72,7 @@ export function GroupActivity({ entries, items, people, doneBy, today }: {
         {items.length ? figure(String(doneByAll), t("groupStatAllDone"), t("groupStatOf", { total: items.length })) : null}
         {items.length ? figure(String(untouched), t("groupStatUntouched", { count: untouched })) : null}
         {latest
-          ? figure(t("groupAgo", { days: daysAgo(latest.at) }), people.find((person) => person.userId === latest.entry.userId)?.isSelf
-            ? t("groupStatLastSelf")
-            : t("groupStatLast", { name: nameOf.get(latest.entry.userId!) ?? "" }))
+          ? figure(t("groupAgo", { days: daysAgo(latest.at) }), t("groupStatLast", { name: nameOf.get(latest.entry.userId!) ?? "" }))
           : figure("–", t("groupStatLastNone"))}
       </div>
 

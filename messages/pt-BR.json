@@ -1051,7 +1051,6 @@
     "groupStatOf": "de {total}",
     "groupStatUntouched": "{count, plural, one {ainda sem registro} other {ainda sem registro}}",
     "groupStatLast": "último registro, de {name}",
-    "groupStatLastSelf": "último registro, seu",
     "groupStatLastNone": "nenhum registro ainda",
     "groupAgo": "{days, plural, =0 {hoje} =1 {ontem} other {há # dias}}",
     "groupRecentTitle": "Recente",

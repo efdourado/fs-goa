@@ -1051,7 +1051,6 @@
     "groupStatOf": "of {total}",
     "groupStatUntouched": "{count, plural, one {not logged yet} other {not logged yet}}",
     "groupStatLast": "latest entry, by {name}",
-    "groupStatLastSelf": "latest entry, yours",
     "groupStatLastNone": "no entries yet",
     "groupAgo": "{days, plural, =0 {today} =1 {yesterday} other {# days ago}}",
     "groupRecentTitle": "Recent",
