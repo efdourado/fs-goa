@@ -2059,7 +2059,9 @@
     },
     "monthChoice": "{label}, most often: {value}",
     "monthYes": "{label} yes on {count} of {total}",
-    "monthAverage": "On average:"
+    "monthAverage": "On average:",
+    "monthChoiceLabel": "{label}, most often",
+    "monthYesCount": "{count} of {total}"
   },
   "reveal": {
     "sealedTitle": "Sealed ratings",

@@ -2064,7 +2064,9 @@
     },
     "monthChoice": "{label}, más veces: {value}",
     "monthYes": "{label} sí en {count} de {total}",
-    "monthAverage": "En promedio:"
+    "monthAverage": "En promedio:",
+    "monthChoiceLabel": "{label}, más veces",
+    "monthYesCount": "{count} de {total}"
   },
   "reveal": {
     "sealedTitle": "Notas selladas",

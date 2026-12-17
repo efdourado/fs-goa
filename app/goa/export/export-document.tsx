@@ -11,7 +11,7 @@ import type { ChallengeDetail, Entry, Id } from "../types";
 import { dateKeyInSaoPaulo, parseCommentBlocks } from "../utils";
 import {
   buildExportModel, coverLines, longestStreak, type DocChapter, type DocColor, type DocEntry, type DocItem,
-  type DocFact, type DocMark, type DocMonthFact, type DocPerson, type DocStat, type ExportModel,
+  type DocFact, type DocMark, type DocMonthFact, type DocMonthLine, type DocPerson, type DocStat, type ExportModel,
 } from "./model";
 
 type Section = "cover" | "rules" | "items" | "diary" | "records";
@@ -95,6 +95,43 @@ function monthFactText(fact: DocMonthFact, doc: Doc): string {
   return doc.t("monthYes", { label: fact.label, count: fact.count, total: fact.of });
 }
 
+/**
+ * A month of check-ins at a glance: each average or most common choice a big figure with its name under it, four to a row
+ * between hairlines; each yes/no a short bar filled by how often it was yes.
+ */
+function MonthGlance({ line, doc, head }: { line: DocMonthLine; doc: Doc; head: string | null }) {
+  const yes = line.facts.filter((fact) => fact.kind === "yes");
+  return (
+    <div className="xd-glance">
+      {head ? <p className="xd-glance-head">{head}</p> : null}
+      <div className="xd-figs">
+        {line.facts.map((fact, index) => fact.kind === "average" ? (
+          <div className="xd-fig" key={index}>
+            <b>{doc.n(fact.value >= 100 ? Math.round(fact.value) : fact.value)}{fact.unit ? <small>{fact.unit}</small> : null}</b>
+            <span>{fact.label}</span>
+          </div>
+        ) : fact.kind === "choice" ? (
+          <div className="xd-fig" key={index}>
+            <b>{fact.text}</b>
+            <span>{doc.t("monthChoiceLabel", { label: fact.label })}</span>
+          </div>
+        ) : null)}
+      </div>
+      {yes.length ? (
+        <div className="xd-yes">
+          {yes.map((fact) => fact.kind === "yes" ? (
+            <div key={fact.label}>
+              <span>{fact.label}</span>
+              <i><s style={{ width: `${fact.of ? Math.round((fact.count / fact.of) * 100) : 0}%` }} /></i>
+              <b>{doc.t("monthYesCount", { count: fact.count, total: fact.of })}</b>
+            </div>
+          ) : null)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Dates are opt-in ("Dates" in the toolbar): an optional date field is left out unless they're asked for. */
 function printed(value: DocEntry["values"][number], showDates: boolean): boolean {
   return showDates || value.type !== "date" || value.required;
@@ -107,29 +144,36 @@ function ratingNumber(value: DocEntry["values"][number]): number | null {
 }
 
 /**
- * One answer: the short values in a grid of four columns, each its small label over the value, the ratings first
- * and drawn as dots; a longer value takes two columns. The comments follow as paragraphs.
+ * One answer: the ratings first, up to three a row, each its small label over its dots; then every other short
+ * value as a ledger line in two columns (the label, a dotted lead, the answer), a hairline under each. The comments
+ * follow as paragraphs.
  */
 function EntryBody({ entry, doc, showDates }: { entry: DocEntry; doc: Doc; showDates: boolean }) {
   const short = entry.values.filter((value) => !value.long && printed(value, showDates));
-  const ordered = [...short.filter((value) => ratingNumber(value) !== null), ...short.filter((value) => ratingNumber(value) === null)];
+  const ratings = short.filter((value) => ratingNumber(value) !== null);
+  const rest = short.filter((value) => ratingNumber(value) === null);
   const long = entry.values.filter((value) => value.long);
   return (
     <>
-      {ordered.length ? (
-        <div className="xd-fields">
-          {ordered.map((value, index) => {
-            const rating = ratingNumber(value);
-            const text = answerText(value, doc);
-            return (
-              <div className={cx("xd-field", rating === null && text.length > 22 && "is-wide")} key={index}>
-                <span>{value.label}</span>
-                {rating !== null
-                  ? <b><Dots value={rating} max={value.scale ?? 5} /><small>{doc.n(rating)}</small></b>
-                  : <b>{text}</b>}
-              </div>
-            );
-          })}
+      {ratings.length ? (
+        <div className="xd-ratings">
+          {ratings.map((value, index) => (
+            <div className="xd-field" key={index}>
+              <span>{value.label}</span>
+              <b><Dots value={ratingNumber(value)!} max={value.scale ?? 5} /><small>{doc.n(ratingNumber(value)!)}</small></b>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {rest.length ? (
+        <div className="xd-ledger">
+          {rest.map((value, index) => (
+            <div key={index}>
+              <span>{value.label}</span>
+              <i aria-hidden="true" />
+              <b>{answerText(value, doc)}</b>
+            </div>
+          ))}
         </div>
       ) : null}
       {long.map((value, index) => (
@@ -395,8 +439,15 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   if (multiPeople) tiles.push({ label: doc.t("tiles.entries"), body: <>{doc.n(count)}</> });
   if (showWhen && item.lastDay) tiles.push({ label: doc.t("tiles.when"), body: <>{doc.day(item.lastDay)}</> });
   const long = item.entries.length > 5 || item.entries.some((entry) => entry.values.some((value) => value.long && value.text.length > 600));
-  // A lone score (one person, no date asked for) needs no row of its own: it sits beside the title.
-  const scoreInHead = tiles.length === 1 && model.hasRatings;
+  // One person and nothing but the score to tile: no tile row. A score that is one field (the Nota) is simply the
+  // first of the ratings below; one averaged from several fields has no field of its own, so it sits beside the title.
+  // Even so, with an odd number of ratings the one-field score goes beside the title too, so the rest fill their
+  // rows evenly (five: the Nota up top, four in a line).
+  const loneScore = tiles.length === 1 && model.hasRatings;
+  const ratingCount = new Set(item.entries.flatMap((entry) => entry.values.filter((value) => value.type === "rating").map((value) => value.label))).size;
+  const oneFieldScore = item.entries.some((entry) => entry.values.filter((value) => value.score).length === 1);
+  const scoreInRow = oneFieldScore && ratingCount % 2 === 0;
+  const scoreInHead = loneScore && !scoreInRow;
   return (
     <article className={`xd-card ${stageTone(chapter)}${long ? " is-long" : ""}`}>
       <header className="xd-card-head">
@@ -405,14 +456,14 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
         {scoreInHead ? <div className="xd-score"><span>{tiles[0].label}</span><b>{tiles[0].body}</b></div> : null}
       </header>
       {/* The tiles share the row: three in thirds, two in halves, one across the whole card. */}
-      {scoreInHead ? null : (
+      {loneScore ? null : (
         <div className="xd-tiles" style={{ "--xd-tiles": tiles.length } as CSSProperties}>
           {tiles.map((tile) => <div className="xd-tile" key={tile.label}><span>{tile.label}</span><b>{tile.body}</b></div>)}
         </div>
       )}
       {item.note ? <p className="xd-lead"><b>{doc.t("about")} </b>{item.note}</p> : null}
       <dl className="xd-rows">
-        {byPerson(item.entries, !multiPeople && model.hasRatings).map((entry) => {
+        {byPerson(item.entries, !multiPeople && model.hasRatings && !scoreInRow).map((entry) => {
           const person = people.get(entry.personKey);
           return (
             // Alone, the row needs no name: it's all yours.
@@ -514,7 +565,14 @@ function Diary({ model, doc, people }: { model: ExportModel; doc: Doc; people: M
                 </div>
               ) : <div />}
               {/* The days are on the calendar; beside it, the month in a few lines rather than every one of them. */}
-              {month.summary.length ? (
+              {month.summary.length && !model.sessionMode ? (
+                <div className="xd-glances">
+                  {month.summary.map((line) => (
+                    <MonthGlance key={`${line.name}-${line.personKey}`} line={line} doc={doc}
+                      head={month.summary.length > 1 || multiPeople ? `${line.name}${multiPeople ? ` · ${people.get(line.personKey)?.name ?? ""}` : ""} · ${doc.n(line.times)}×` : null} />
+                  ))}
+                </div>
+              ) : month.summary.length ? (
                 <table className="xd-sets xd-summary">
                   <tbody>
                     {month.summary.map((line) => {
@@ -642,7 +700,7 @@ function Records({ model, doc, showDates }: { model: ExportModel; doc: Doc; show
                   <td className="small">
                     {record.best ? <><b>{mark(record.best.lead, doc)}</b>{record.best.rest.length ? <span className="muted"> · {record.best.rest.map((row) => `${row.label} ${mark(row, doc)}`).join(" · ")}</span> : null}</> : null}
                   </td>
-                  <td className={cx("small", gain && gain > 0 ? "gain" : "muted")}>{gain ? `${gain > 0 ? "+" : "−"}${mark({ ...record.best!.lead, value: Math.abs(gain) }, doc)}` : "="}</td>
+                  <td className={cx("small", gain && gain > 0 ? "gain" : "muted")}>{gain ? `${gain > 0 ? "+" : "−"}${mark({ ...record.best!.lead, value: Math.abs(gain) }, doc)}` : ""}</td>
                   {showDates ? <td className="small muted">{record.lastDay ? doc.day(record.lastDay, { day: "2-digit", month: "2-digit", year: "2-digit" }) : null}</td> : null}
                 </tr>
               );

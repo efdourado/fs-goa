@@ -116,7 +116,10 @@ test("num cartão, cada pessoa aparece uma vez: as notas numa linha, os comentá
   assert.equal(card.match(/class="xd-row[ "]/g)?.length, 1, "uma linha só para a mesma pessoa");
   assert.doesNotMatch(card, /<dt>/, "sozinho, a linha não repete o nome (é tudo seu)");
   assert.ok(card.indexOf("Expectativa") < card.indexOf("A virada no meio."));
-  assert.doesNotMatch(card, /Nota/, "sozinho, a nota já está no quadro do cartão: a linha não a repete");
+  // Sozinho, a nota de um campo só é a primeira das notas da linha: nem quadro, nem ao lado do título.
+  const article = html.slice(html.lastIndexOf("<article", html.indexOf('class="xd-rows"')), html.indexOf("</article>", html.indexOf('class="xd-rows"')));
+  assert.equal(article.match(/<span>Nota<\/span>/g)?.length, 1, "a nota aparece uma vez, entre as notas da linha");
+  assert.doesNotMatch(article, /xd-tiles|xd-score/, "sem quadro e sem nota ao lado do título");
   assert.doesNotMatch(card, /Avaliação|set\./, "sem o nome do tipo e sem a data");
   assert.doesNotMatch(html, /<span>Registros<\/span>/, "sozinho, sem o quadro de registros");
 });
