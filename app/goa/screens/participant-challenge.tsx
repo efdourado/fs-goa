@@ -1773,7 +1773,7 @@ export function ParticipantChallengeScreen({
   return (
     <main className="mx-auto max-w-7xl overflow-x-clip px-4 py-6 pb-28 sm:px-6 sm:py-10">
       {/* Only a phone without the dock needs this row (a template preview); the dock's ‹ or a computer's header does the rest. */}
-      <div className={cx("mb-5 flex items-center sm:hidden", tabs.length > 1 && "hidden")}>
+      <div className={cx("mb-5 flex items-center sm:hidden", !preview && "hidden")}>
         <BackButton onClick={onBack} label={backLabel ?? t("back")} />
       </div>
       <section className="relative isolate min-w-0 overflow-hidden rounded-[28px] text-[var(--spotlight-ink)]" style={ruleSections.length ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 } : undefined}>
@@ -1913,7 +1913,8 @@ export function ParticipantChallengeScreen({
         ) : null}
       </div>
 
-      {tabs.length > 1 ? (
+      {/* Every challenge keeps the dock on a phone (its ‹ is the way out), even with a single tab; only a preview has none. */}
+      {!preview ? (
         <ChallengeDock
           tabs={tabs.map((item) => item.id)}
           active={activeTab}
