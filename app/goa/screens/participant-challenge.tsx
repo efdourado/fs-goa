@@ -1148,7 +1148,7 @@ function EntryPicker({
             className={cx(
               "grid h-7 w-7 flex-none place-items-center rounded-full text-xs font-medium tabular-nums",
               option.done
-                ? "bg-[var(--ok)] text-white"
+                ? "bg-[var(--check)] text-white"
                 : active
                   ? "bg-[var(--main)] text-white"
                   : "bg-[var(--wash)] text-[var(--muted)]",
