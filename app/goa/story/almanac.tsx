@@ -505,7 +505,8 @@ function ExpandableComment({ text }: { text: string }) {
           maxHeight: expanded ? contentHeight : COLLAPSED_COMMENT_HEIGHT,
         }}
       >
-        <div ref={contentRef}>
+        {/* flow-root: a quote's top margin stays inside, so the measured height is the height drawn. */}
+        <div ref={contentRef} className="flow-root">
           <CommentText text={text} className="text-lg font-light" />
         </div>
       </div>
