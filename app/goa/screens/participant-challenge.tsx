@@ -387,8 +387,12 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
   const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const labelIsHeading = Boolean(heading) && namedFields.length === 1 && sameName(heading ?? "", namedFields[0].label);
 
-  // A saved entry can be removed (a slip, the wrong day): from the edit dialog, beside Save, always asking first.
-  const canRemove = Boolean(entry && onDelete && canEdit && !hideEditButton);
+  // A saved entry can be removed (a slip, the wrong day): beside Save, in the edit dialog or in the sheet that holds this
+  // always-live form, always asking first. A form whose parent owns the actions leaves it to the parent.
+  const canRemove = Boolean(entry && onDelete && canEdit && !hideOwnSaveButton);
+  // Opened by its parent, with no edit lock of its own: the actions sit at the sheet's foot, like an item's.
+  const inSheet = alwaysEditable && hideEditButton;
+  const removeButton = canRemove ? <Button type="button" variant="danger" className="whitespace-nowrap !px-2" disabled={busy || deleting} onClick={() => setConfirmingRemove(true)}>{t("removeAnswer")}</Button> : null;
   const headerIcons = canReopen ? (
     <span className="flex flex-none items-center gap-0.5">
       <StateButton
@@ -477,9 +481,10 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
         {logged && (!interactive || modal) && !hasAnswer(baseline) ? <p className="flex items-center gap-2 text-sm text-[var(--muted)]"><CircleCheckIcon className="h-4 w-4 flex-none text-[var(--main)]" />{t("logged")}</p> : null}
         {modal ? null : <StatusMessage error={error} success={success} />}
         {showsButtons && !hideOwnSaveButton && !modal ? (
-          <div className="flex gap-2">
-            <Button type="submit" className="flex-1" disabled={!interactive || busy || deleting || (!dirty && !(markOnly && !entry)) || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : entry ? t("saveChanges") : t(saveLabelKey(purpose, markOnly))}<ArrowRightIcon /></Button>
-          </div>
+          <ModalActions className={inSheet ? "border-t border-[var(--line)] pt-4" : undefined} sticky={inSheet}>
+            {inSheet ? removeButton : null}
+            <Button type="submit" disabled={!interactive || busy || deleting || (!dirty && !(markOnly && !entry)) || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : entry ? t("saveChanges") : t(saveLabelKey(purpose, markOnly))}<ArrowRightIcon /></Button>
+          </ModalActions>
         ) : !canEdit && !readOnlyInline ? <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage ?? t("readOnly")}</p> : null}
         {item?.dueAt ? <p className="text-center text-xs text-[var(--muted)]">{t("dueAt", { date: timeZone ? f.itemDeadline(item, timeZone) ?? "" : f.dateTime(item.dueAt) })}</p> : null}
       </form>
@@ -491,7 +496,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
             {optionalToggle}
             <StatusMessage error={error} success={success} />
             <ModalActions className="border-t border-[var(--line)] pt-4" sticky>
-              {canRemove ? <Button type="button" variant="danger" disabled={busy || deleting} onClick={() => setConfirmingRemove(true)}>{t("removeAnswer")}</Button> : null}
+              {removeButton}
               <Button type="submit" className="!font-light" disabled={busy || deleting || !dirty || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : t("saveChanges")}</Button>
             </ModalActions>
           </form>
@@ -869,7 +874,7 @@ function ItemEntryPanel({
       {/* Pinned to the sheet's foot, so Remove and Save stay in reach however long the answer runs. */}
       {types.length && canEdit ? (
         <ModalActions className="border-t border-[var(--line)] pt-4" sticky>
-          {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
+          {savedEntries.length && onDeleteEntry ? <Button type="button" variant="danger" className="whitespace-nowrap !px-2" disabled={savingAll || removingAll} onClick={() => setConfirmingRemove(true)}>{tEntry("removeAnswer")}</Button> : null}
           <Button className="!font-light" disabled={saveDisabled} onClick={saveAll}>{savingAll ? tc("saving") : saveAllLabel}</Button>
         </ModalActions>
       ) : null}
@@ -1762,7 +1767,7 @@ export function ParticipantChallengeScreen({
         {useItemPanel && selectedItem ? (
           <ItemEntryPanel key={`${selectedItem.id}-${selectedSession?.id ?? "no-session"}`} challenge={challenge} item={selectedItem} entries={entries} ownEntries={ownEntries} timeZone={timeZone} onReload={onReload} occurredOn={occurredOn} today={today} unavailableMessage={unavailableMessage} canEdit={!unavailableMessage} checkpointId={selectedSession?.id ?? null} onSaveEntry={onSaveEntry!} onDeleteEntry={canDeleteEntry} onDone={() => setItemSheetOpen(false)} />
         ) : (
-          <DynamicEntryForm key={`${selectedItem?.id ?? "free"}-${undatedDaily ? effectiveOccurredOn : "fixed"}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={sheet ? undefined : t("yourResponseTitle")} alwaysEditable={sheet} hideEditButton={sheet} fields={challenge.fields} item={selectedItem ?? null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(selectedItem?.id ?? null, values, entry, undatedDaily ? effectiveOccurredOn : undefined)} onDelete={currentEntry && canDeleteEntry ? () => canDeleteEntry(currentEntry.id) : undefined} />
+          <DynamicEntryForm key={`${selectedItem?.id ?? "free"}-${undatedDaily ? effectiveOccurredOn : "fixed"}-${currentEntry?.id ?? "new"}`} purpose={primaryPurpose} timeZone={timeZone} heading={sheet ? undefined : t("yourResponseTitle")} alwaysEditable={sheet} hideEditButton={sheet} fields={challenge.fields} item={selectedItem ?? null} entry={currentEntry} canEdit={!unavailableMessage} unavailableMessage={unavailableMessage} onSave={(values, entry) => onSaveEntry!(selectedItem?.id ?? null, values, entry, undatedDaily ? effectiveOccurredOn : undefined)} onDelete={currentEntry && canDeleteEntry ? async () => { await canDeleteEntry(currentEntry.id); setItemSheetOpen(false); } : undefined} />
         )}
         </>}
       </section>

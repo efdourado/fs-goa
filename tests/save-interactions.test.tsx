@@ -255,3 +255,26 @@ test("clearing a saved answer and saving removes it; the sheet then opens empty"
     assert.equal(document.querySelector("dialog") === null, true, "the sheet closes");
   } finally {await ui.cleanup();}
 });
+
+test("a saved day of a daily challenge can be removed from its modal, after asking", async () => {
+  const ui = setup(); const deleted: string[] = [];
+  const today = dateKeyInSaoPaulo(new Date()), day = shiftDateKey(today, { days: -1 });
+  const fields = [{ id: "energy", label: "Energia", type: "rating", required: true, config: { min: 0, max: 5 } }];
+  const value = {
+    id: "diary", status: "active", isParticipant: true, startsOn: shiftDateKey(today, { days: -5 }), endsOn: null, submissionMode: "daily",
+    items: [], libraries: [], checkpoints: [], participants: [], fields, metrics: [], timeZone: "America/Sao_Paulo",
+    entryTypes: [{ id: "daily", name: "Dia", purpose: "checkin", answerScope: "individual", cardinality: "once_per_day", fields }],
+  } as unknown as ChallengeDetail;
+  const entry = { id: "day-entry", userId: "me", entryTypeId: "daily", occurredOn: day, values: { energy: 3 } } as unknown as Entry;
+  try {
+    await act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={value} entries={[entry]} user={{ id: "me" } as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async () => undefined} onDeleteEntry={async (id) => { deleted.push(id); }} />)));
+    const cell = [...document.querySelectorAll("button")].find((node) => node.textContent?.trim().startsWith(String(Number(day.slice(8)))) || node.getAttribute("data-day") === day);
+    assert.equal(Boolean(cell), true, "the day is on the strip");
+    await act(async () => cell!.click());
+    await act(async () => ui.button("Remover resposta").click());
+    assert.deepEqual(deleted, [], "it asks first");
+    await act(async () => ui.button("Remover").click());
+    assert.deepEqual(deleted, ["day-entry"]);
+    assert.equal(document.querySelector("dialog") === null, true, "the modal closes");
+  } finally { await ui.cleanup(); }
+});
