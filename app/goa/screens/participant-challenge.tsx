@@ -1785,7 +1785,7 @@ export function ParticipantChallengeScreen({
           <div className="relative z-10">
             {/* As on Home's cards: the status dot sits on the cover's left edge, level with the title's first line, and the
                 cover's overflow cuts it in half. A list that never ends wears the open-ended blue. */}
-            <h1 className="flex text-4xl font-medium leading-none tracking-[-0.055em] sm:text-6xl">
+            <h1 className="flex text-[1.75rem] font-medium leading-none tracking-[-0.045em] sm:text-5xl lg:text-6xl">
               <span className="relative w-0 flex-none" aria-hidden={livingList || undefined}>
                 <span className="absolute top-[0.5em] -left-6 flex -translate-x-1/2 -translate-y-1/2 sm:-left-9">
                   {livingList
