@@ -10031,3 +10031,34 @@ test("Google sign-in: one account per e-mail, a typed e-mail joins only with its
   delete process.env.GOOGLE_CLIENT_ID;
   delete process.env.GOOGLE_CLIENT_SECRET;
 });
+
+test("cartão de um desafio de uma pessoa só: quem administra vê o progresso dela; um membro comum, só o seu", async () => {
+  const owner = await register("Dona Solo", "dona_solo");
+  const runner = await register("Rita Solo", "rita_solo");
+  const member = await register("Membro Solo", "membro_solo");
+  const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Solo" } })).body as { id: string }).id;
+  for (const person of [runner, member]) {
+    await adminPool.query("INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'participant')", [gid, person.user.id]);
+  }
+  const created = await call("POST", `/api/groups/${gid}/challenges`, {
+    session: owner,
+    body: {
+      title: "Cafés", startsOn: "2026-09-01", endsOn: "2027-12-30", submissionMode: "item", participantIds: [runner.user.id],
+      items: [{ title: "Um" }, { title: "Dois" }], fields: [{ key: "nota", label: "Nota", type: "rating", required: true }],
+    },
+  });
+  const cid = (created.body as { id: string }).id;
+  assert.equal((await call("POST", `/api/challenges/${cid}/transition`, { session: owner, body: { status: "active" } })).response.status, 200);
+  const detail = (await call("GET", `/api/challenges/${cid}`, { session: runner })).body as { items: Array<{ id: string }> };
+  const saved = await call("POST", `/api/challenges/${cid}/entries`, { session: runner, body: { itemId: detail.items[0].id, participantId: runner.user.id, values: { nota: 4 } } });
+  assert.ok(saved.response.ok, JSON.stringify(saved.body));
+  const progress = async (session: typeof owner) => {
+    const card = ((await call("GET", "/api/bootstrap", { session })).body as { challenges: Array<{ id: string; completedCount: number; totalCount: number }> }).challenges.find((row) => row.id === cid)!;
+    return [card.completedCount, card.totalCount];
+  };
+  assert.deepEqual(await progress(runner), [1, 2]);
+  assert.deepEqual(await progress(owner), [1, 2], "quem administra e não participa vê o progresso de quem participa");
+  assert.deepEqual(await progress(member), [0, 2]);
+  await adminPool.query("INSERT INTO challenge_participants (challenge_id, group_id, user_id) VALUES ($1, $2, $3)", [cid, gid, member.user.id]);
+  assert.deepEqual(await progress(owner), [0, 2], "com mais gente, volta a ser só o seu");
+});

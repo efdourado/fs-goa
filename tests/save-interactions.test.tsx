@@ -278,3 +278,21 @@ test("a saved day of a daily challenge can be removed from its modal, after aski
     assert.equal(document.querySelector("dialog") === null, true, "the modal closes");
   } finally { await ui.cleanup(); }
 });
+
+test("an admin outside a one-person challenge reads that person's answers, and can't change them", async () => {
+  const ui = setup();
+  const value = { ...cinema, entryTypes: [cinema.entryTypes[1]], isParticipant: false, participants: [{ id: "ana", userId: "ana", name: "Ana" }] } as ChallengeDetail;
+  const entry = { id: "ana-rating", userId: "ana", itemId: "film", entryTypeId: "rating", values: { rating: 4 } } as unknown as Entry;
+  const render = (challenge: ChallengeDetail) => act(async () => ui.root.render(withIntl(<ParticipantChallengeScreen challenge={challenge} entries={[entry]} user={{ id: "me" } as never} tab="today" onTab={() => undefined} onBack={() => undefined} onSaveEntry={async () => undefined} onDeleteEntry={async () => undefined} />)));
+  try {
+    await render(value);
+    assert.match(document.body.textContent ?? "", /Respostas de Ana/);
+    assert.match(document.body.textContent ?? "", /1 feitos?/);
+    await openItem();
+    const buttons = [...document.querySelectorAll("button")].map((node) => node.textContent?.trim() ?? "");
+    assert.equal(ui.hasSave() || buttons.includes("Remover resposta"), false, "read only");
+    // With more people in it, the list stays the viewer's own.
+    await render({ ...value, participants: [...value.participants, { id: "bia", userId: "bia", name: "Bia" }] });
+    assert.doesNotMatch(document.body.textContent ?? "", /Respostas de Ana/);
+  } finally { await ui.cleanup(); }
+});

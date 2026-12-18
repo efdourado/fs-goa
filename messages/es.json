@@ -1033,6 +1033,7 @@
     "occurredOnHint": "Usa hoy o recupera un registro del pasado.",
     "occurredOn": "Ocurrió el {date}.",
     "checkpointsTitle": "Ítems",
+    "answersOf": "Respuestas de {name}",
     "sessionsTitle": "Sesiones",
     "checkpointSoonLabel": "pronto",
     "checkpointTally": "{done} hechos · {pending} restantes",
@@ -1108,6 +1109,7 @@
   },
   "checkinLog": {
     "title": "Tus registros",
+    "titleOf": "Registros de {name}",
     "totalSoFar": "total <b>{total}</b>",
     "stripAria": "Días del desafío",
     "stateDone": "Registrado",

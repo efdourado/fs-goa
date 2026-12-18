@@ -208,6 +208,7 @@ export function SessionLog({
   onDelete,
   onAddItem,
   dayOpensSheet = false,
+  personName,
 }: {
   challenge: ChallengeDetail;
   spec: SessionSpec;
@@ -221,6 +222,8 @@ export function SessionLog({
   onAddItem?: (title: string) => Promise<Id>;
   /** Tapping a day opens its workout in the sheet at once: no day section under the strip. */
   dayOpensSheet?: boolean;
+  /** Whose workouts these are, when they aren't the viewer's own. */
+  personName?: string;
 }) {
   const t = useTranslations("sessionLog");
   const tf = useTranslations("entryForm");
@@ -624,6 +627,7 @@ export function SessionLog({
     <div className="space-y-6">
       <section className={cx(cardClass, "min-w-0 p-5 sm:p-7")}>
         <CheckinLog
+          personName={personName}
           from={range.from}
           to={range.to}
           today={today}

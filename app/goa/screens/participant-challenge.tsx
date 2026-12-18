@@ -1378,7 +1378,11 @@ export function ParticipantChallengeScreen({
   // A daily check-in kept alone (no group): the day's answer opens in a modal over the page.
   const [checkinFormOpen, setCheckinFormOpen] = useState(false);
   // A shared answer has no author (`userId` is null), so it rides along with every person's own.
-  const ownEntries = entries.filter((entry) => !entry.userId || entry.userId === user?.id);
+  // A group admin opening someone's one-person challenge reads that person's answers (never theirs to edit): their own
+  // would be an empty page.
+  const soloPerson = !preview && challenge.isParticipant === false && challenge.participants.length === 1 ? challenge.participants[0] : null;
+  const viewedUserId = soloPerson?.userId ?? user?.id;
+  const ownEntries = entries.filter((entry) => !entry.userId || entry.userId === viewedUserId);
   const sharedTypes = challenge.entryTypes.filter((type) => type.answerScope === "shared");
   const hasShared = sharedTypes.length > 0;
   // Progress counts only the "done" signal — an expectation or a mid-round
@@ -1396,7 +1400,7 @@ export function ParticipantChallengeScreen({
   // The "done" tick tracks completion only — any other entry (an expectation, a
   // half-read progress note) leaves the item still pending. With shared answers
   // in play it also waits for the group's required ones (see `isItemDone`).
-  const doneItems = useDoneItems(challenge, entries, user?.id);
+  const doneItems = useDoneItems(challenge, entries, viewedUserId);
   const doneByItem: Set<Id | null> = hasShared
     ? doneItems.forViewer
     : new Set(doneEntries.map((entry) => itemIdForEntry(entry)));
@@ -1526,7 +1530,7 @@ export function ParticipantChallengeScreen({
   // A daily / per-day round needs a concrete date, so it gets a prominent picker.
   // A plain round instead offers the date among the entry form's optional fields.
   const dateRequired = undatedDaily || (useItemPanel && perDayItem);
-  const canDeleteEntry = challenge.status === "active" ? onDeleteEntry : undefined;
+  const canDeleteEntry = challenge.status === "active" && !soloPerson ? onDeleteEntry : undefined;
   const hasGroup = challenge.participants.length > 1;
   // The thread: drawn on the Results tab.
   const { input: storyInput, story } = useChallengeStory(challenge, entries);
@@ -1659,7 +1663,7 @@ export function ParticipantChallengeScreen({
     <EntryPicker
       onAdd={canAddItems ? () => setAddingItems(true) : undefined}
       opensSheet={listMode}
-      title={t("checkpointsTitle")}
+      title={soloPerson ? t("answersOf", { name: soloPerson.name }) : t("checkpointsTitle")}
       groups={stageGroups}
       tally={t("checkpointTally", { done: doneCount, pending: Math.max(0, sortedItems.length - doneCount) })}
       // A row opens its sheet; none stays lit behind it.
@@ -1687,7 +1691,8 @@ export function ParticipantChallengeScreen({
       challenge={challenge}
       spec={sessionSpec}
       entries={entries}
-      userId={user?.id}
+      userId={viewedUserId}
+      personName={soloPerson?.name}
       canEdit={Boolean(onSaveSession) && !sessionUnavailable}
       unavailableMessage={sessionUnavailable}
       onSave={(payload, entry) => onSaveSession!(payload, entry)}
@@ -1727,6 +1732,7 @@ export function ParticipantChallengeScreen({
         {showLog ? (
           <CheckinLog
             hideDayHeading
+            personName={soloPerson?.name}
             from={logBounds.from}
             to={logBounds.to}
             today={today}

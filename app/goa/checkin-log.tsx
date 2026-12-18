@@ -86,6 +86,7 @@ export function CheckinLog({
   formOpen,
   onFormOpen,
   drafts,
+  personName,
 }: {
   from: string;
   to: string;
@@ -118,6 +119,8 @@ export function CheckinLog({
   onFormOpen?: (open: boolean) => void;
   /** Days with something kept on this device and not saved yet, with how many things it holds: drawn in the draft yellow. */
   drafts?: ReadonlyMap<string, number>;
+  /** Whose check-ins these are, when they aren't the viewer's own. */
+  personName?: string;
 }) {
   const t = useTranslations("checkinLog");
   const [mode, setMode] = useState<EntryMode>(counter?.entry ?? "amount");
@@ -186,7 +189,7 @@ export function CheckinLog({
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="min-w-0">
-              <h3 className={sectionLabelClass}>{t("title")}</h3>
+              <h3 className={sectionLabelClass}>{personName ? t("titleOf", { name: personName }) : t("title")}</h3>
               <p className="text-xs text-[var(--muted)]">
                 {firstLogged === null && openEnded
                   ? t("loggedNone")
@@ -219,7 +222,7 @@ export function CheckinLog({
         </div>
       )}
       {onFormOpen && formOpen && !counter ? (
-        <Dialog wide title={registerLabel(selectedDay)} onClose={() => onFormOpen(false)}>{children}</Dialog>
+        <Dialog wide title={canEdit ? registerLabel(selectedDay) : formatDate.date(selectedDay, { weekday: "long", day: "numeric", month: "long" })} onClose={() => onFormOpen(false)}>{children}</Dialog>
       ) : null}
       {counter && correcting ? <Dialog wide title={counterFinished ? t("correct") : registerLabel(correctionDay)} busy={correctionBusy} onClose={() => {if (!correctionBusy) {setCorrecting(false); setDraft(null);}}}>
         <CounterEditor

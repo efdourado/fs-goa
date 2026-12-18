@@ -120,7 +120,7 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
               (SELECT count(*)::int FROM entries e
                 WHERE e.challenge_id = c.id AND e.deleted_at IS NULL
                   AND (ct.id IS NULL OR e.entry_type_id = ct.id)
-                  AND (e.participant_user_id = $1 OR (e.answer_scope = 'shared' AND ct.id IS NOT NULL))
+                  AND (e.participant_user_id = viewed.user_id OR (e.answer_scope = 'shared' AND ct.id IS NOT NULL))
                   AND (e.item_id IS NULL OR NOT EXISTS (
                     SELECT 1 FROM entry_types st
                      WHERE st.challenge_id = c.id AND st.archived_at IS NULL AND st.answer_scope = 'shared'
@@ -159,6 +159,17 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
                      et.is_primary DESC, et.created_at
             LIMIT 1
          ) ct ON true
+         -- Whose progress the card shows: the viewer's, or, for an admin outside a one-person challenge, that person's
+         -- (the same answers its page shows them).
+         CROSS JOIN LATERAL (
+           SELECT CASE
+             WHEN gm.role IN ('owner','admin') AND NOT EXISTS (SELECT 1 FROM challenge_participants cp
+                    WHERE cp.challenge_id = c.id AND cp.user_id = $1 AND cp.removed_at IS NULL)
+             THEN coalesce((SELECT min(cp.user_id) FROM challenge_participants cp
+                             WHERE cp.challenge_id = c.id AND cp.removed_at IS NULL HAVING count(*) = 1), $1)
+             ELSE $1
+           END AS user_id
+         ) viewed
         WHERE c.deleted_at IS NULL
           AND (g.kind = 'standard' OR (g.kind = 'personal' AND g.owner_user_id = $1))
           AND (c.status <> 'draft' OR gm.role IN ('owner','admin'))

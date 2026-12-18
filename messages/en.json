@@ -1028,6 +1028,7 @@
     "occurredOnHint": "Use today or backfill an entry from the past.",
     "occurredOn": "Happened on {date}.",
     "checkpointsTitle": "Items",
+    "answersOf": "{name}’s answers",
     "sessionsTitle": "Sessions",
     "checkpointSoonLabel": "soon",
     "checkpointTally": "{done} done · {pending} to go",
@@ -1103,6 +1104,7 @@
   },
   "checkinLog": {
     "title": "Your check-ins",
+    "titleOf": "{name}’s check-ins",
     "totalSoFar": "total <b>{total}</b>",
     "stripAria": "Days of the challenge",
     "stateDone": "Logged",
