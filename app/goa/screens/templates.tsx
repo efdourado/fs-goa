@@ -18,7 +18,7 @@ import type {
   LibraryPick,
   User,
 } from "../types";
-import { BackButton, Brand, Button, CircleMinusIcon, CirclePinIcon, PageHeading, SlidersIcon, StatusMessage } from "../ui";
+import { BackButton, Brand, Button, CircleMinusIcon, PageHeading, SlidersIcon, StatusMessage } from "../ui";
 import { ParticipantChallengeScreen } from "./participant-challenge";
 
 function UserPlusIcon() {
@@ -161,23 +161,14 @@ export function TemplateDetailScreen({
     onDuplicated(result);
   }
 
-  async function manage(action: "feature" | "unpublish") {
+  async function unpublish() {
     if (!canPublish || !detail || managementBusy) return;
     setManagementBusy(true);
     setManagementError(null);
     try {
-      if (action === "unpublish") {
-        await apiRequest(API_PATHS.challengeTemplate(challengeId), { method: "DELETE", csrfToken });
-        await (onUnpublished ?? onBack)();
-        setShowManage(false);
-      } else {
-        const { featured } = await apiRequest<{ featured: boolean }>(API_PATHS.challengeTemplateFeatured(challengeId), {
-          method: "POST",
-          body: { featured: !detail.templateFeatured },
-          csrfToken,
-        });
-        setDetail((current) => current && { ...current, templateFeatured: featured });
-      }
+      await apiRequest(API_PATHS.challengeTemplate(challengeId), { method: "DELETE", csrfToken });
+      await (onUnpublished ?? onBack)();
+      setShowManage(false);
     } catch (cause) {
       setManagementError(f.error(cause));
     } finally {
@@ -234,11 +225,7 @@ export function TemplateDetailScreen({
         <Dialog title={t("manageTitle")} onClose={() => setShowManage(false)} busy={managementBusy}>
           <p className="mb-4 text-sm leading-5 text-[var(--muted)]">{t("manageDescription")}</p>
           <ModalActions>
-            <Button variant="secondary" disabled={managementBusy} onClick={() => void manage("feature")} className="whitespace-nowrap max-[374px]:px-2">
-              <CirclePinIcon filled={Boolean(detail.templateFeatured)} className="hidden size-4 flex-none min-[375px]:block" />
-              {detail.templateFeatured ? t("unfeature") : t("feature")}
-            </Button>
-            <Button variant="danger" disabled={managementBusy} onClick={() => void manage("unpublish")} className="whitespace-nowrap max-[374px]:px-2">
+            <Button variant="danger" disabled={managementBusy} onClick={() => void unpublish()} className="whitespace-nowrap max-[374px]:px-2">
               <CircleMinusIcon className="hidden size-4 flex-none min-[375px]:block" />
               {t("unpublish")}
             </Button>

@@ -8580,65 +8580,6 @@ test("o Início não guarda mais uma visualização: o endpoint sumiu e o bootst
   assert.equal(gone.response.status, 404);
 });
 
-test("capa dos modelos: só a administração da plataforma destaca, o destaque aparece na lista e no detalhe, e despublicar tira da capa", async () => {
-  const admin = await register("Editora", "editora_capa");
-  await adminPool.query("UPDATE users SET platform_admin = true WHERE id = $1", [admin.user.id]);
-  const adminSession = await login("editora_capa");
-  const stranger = await register("Leitor", "leitor_capa");
-
-  const groupId = ((await call("POST", "/api/groups", { session: adminSession, body: { name: "Redação" } })).body as { id: string }).id;
-  const created = await call("POST", `/api/groups/${groupId}/challenges`, {
-    session: adminSession,
-    body: {
-      title: "Cine de capa", startsOn: "2026-09-01", endsOn: "2026-09-30", submissionMode: "item",
-      participantIds: [admin.user.id], items: [{ title: "Filme 1" }],
-      fields: [{ key: "nota", label: "Nota", type: "rating", required: true }],
-    },
-  });
-  const challengeId = (created.body as { id: string }).id;
-
-  const notPublished = await call("POST", `/api/challenges/${challengeId}/template/featured`, { session: adminSession, body: { featured: true } });
-  assert.equal(notPublished.response.status, 404, "só um modelo publicado vai para a capa");
-
-  await call("POST", `/api/challenges/${challengeId}/template`, { session: adminSession, body: {} });
-  const refused = await call("POST", `/api/challenges/${challengeId}/template/featured`, { session: stranger, body: { featured: true } });
-  assert.equal(refused.response.status, 403);
-  const invalid = await call("POST", `/api/challenges/${challengeId}/template/featured`, { session: adminSession, body: { featured: "sim" } });
-  assert.equal(invalid.response.status, 400);
-
-  const featured = await call("POST", `/api/challenges/${challengeId}/template/featured`, { session: adminSession, body: { featured: true } });
-  assert.equal(featured.response.status, 200, JSON.stringify(featured.body));
-  const listed = ((await call("GET", "/api/templates")).body as { templates: Array<{ id: string; featuredAt: string | null }> }).templates;
-  assert.ok(listed.find((template) => template.id === challengeId)?.featuredAt, "a lista traz quando foi destacado");
-  assert.equal(((await call("GET", `/api/templates/${challengeId}`)).body as { templateFeatured: boolean }).templateFeatured, true);
-
-  await call("DELETE", `/api/challenges/${challengeId}/template`, { session: adminSession });
-  await call("POST", `/api/challenges/${challengeId}/template`, { session: adminSession, body: {} });
-  const republished = ((await call("GET", "/api/templates")).body as { templates: Array<{ id: string; featuredAt: string | null }> }).templates;
-  assert.equal(republished.find((template) => template.id === challengeId)?.featuredAt, null, "despublicar tira da capa; republicar não recoloca");
-
-  // The front page holds two: featuring a third takes the mark off the oldest, so its page stops offering to remove it.
-  const template = async (title: string) => {
-    const id = ((await call("POST", `/api/groups/${groupId}/challenges`, {
-      session: adminSession,
-      body: { title, startsOn: "2026-09-01", endsOn: "2026-09-30", submissionMode: "item", participantIds: [admin.user.id], items: [{ title: "Filme" }], fields: [{ key: "nota", label: "Nota", type: "rating", required: true }] },
-    })).body as { id: string }).id;
-    await call("POST", `/api/challenges/${id}/template`, { session: adminSession, body: {} });
-    return id;
-  };
-  const isFeatured = async (id: string) => ((await call("GET", `/api/templates/${id}`)).body as { templateFeatured: boolean }).templateFeatured;
-  await adminPool.query("UPDATE challenges SET template_featured_at = NULL");
-  const first = challengeId;
-  const second = await template("Capa dois");
-  const third = await template("Capa três");
-  for (const id of [first, second, third]) {
-    assert.equal((await call("POST", `/api/challenges/${id}/template/featured`, { session: adminSession, body: { featured: true } })).response.status, 200);
-  }
-  assert.equal(await isFeatured(first), false, "the oldest fell off the front page, and so did its mark");
-  assert.equal(await isFeatured(second), true);
-  assert.equal(await isFeatured(third), true);
-});
-
 test("métricas de treino: unidade no campo, contar check-ins ou dias e o recorde de um item só", async () => {
   const owner = await register("Leo Treino", "leo_treino_metricas");
   const gid = ((await call("POST", "/api/groups", { session: owner, body: { name: "Força" } })).body as { id: string }).id;

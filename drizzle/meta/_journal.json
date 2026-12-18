@@ -645,6 +645,13 @@
       "when": 1797004800000,
       "tag": "0091_jit_off",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797091200000,
+      "tag": "0092_drop_template_featured",
+      "breakpoints": true
     }
   ]
 }

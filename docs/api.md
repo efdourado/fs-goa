@@ -24,7 +24,7 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 
 | Rota | O que abre |
 | --- | --- |
-| `/` | Início (deslogado: a capa com os modelos em destaque) |
+| `/` | Início (deslogado: a capa com os modelos) |
 | `/start` | criação guiada por toques (`?personal=1`, `?group=:id`) |
 | `/sobre` | Sobre; o formulário de sugestões abre num modal (`/feedback` redireciona para `/sobre#feedback`) |
 | `/invites/:token` | convite de grupo ou desafio |
@@ -112,7 +112,7 @@ Sem "esqueci a senha" público (`/api/auth/forgot` responde `404`): o link vem d
 | `PATCH …/results/blocks` | mutação (owner/admin) | ordem e visibilidade dos blocos |
 | `POST …/results/publish` · `DELETE …/results` | mutação (owner/admin) | ligar (ou `rotateLink`) · desligar o link |
 | `GET /api/results/:token` | público | o fio público: nomes mascarados, sem comentários |
-| `POST` · `DELETE …/template` · `POST …/template/featured` | mutação (`platform_admin`) | publicar como modelo · destacar na capa |
+| `POST` · `DELETE …/template` | mutação (`platform_admin`) | publicar como modelo · despublicar |
 | `GET /api/templates` · `/api/templates/:id` | público | galeria · prévia (com o fio, se encerrado) |
 | `POST /api/templates/:id/duplicate` | mutação | copia a estrutura para um grupo seu |
 

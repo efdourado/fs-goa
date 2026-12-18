@@ -168,15 +168,6 @@ export function CloseIcon({ className }: { className?: string }) {
 /** A modal's corner icon buttons (close, remove): no fill on hover, the icon just darkens. */
 export const modalIconButtonClass = "cursor-pointer text-[var(--muted)] opacity-80 transition hover:text-[var(--ink)] hover:opacity-100 disabled:cursor-default disabled:opacity-40";
 
-/** Pin state as a circle — filled disc when pinned, plain ring when not. No pushpin. */
-export function CirclePinIcon({ className, filled = false }: { className?: string; filled?: boolean }) {
-  return (
-    <svg viewBox="0 0 20 20" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-      <circle cx="10" cy="10" r="6" fill={filled ? "currentColor" : "none"} />
-    </svg>
-  );
-}
-
 /** Circled chevron for "move up" / "move down". */
 export function CircleChevronIcon({ className, dir }: { className?: string; dir: "up" | "down" }) {
   return (
