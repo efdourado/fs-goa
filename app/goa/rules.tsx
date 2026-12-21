@@ -154,7 +154,7 @@ export function RuleSectionsView({ rules, bare = false, onCover = false }: { rul
                 <h3 className={cx("min-w-0 text-lg font-light tracking-[-0.02em]", onCover && "text-white/80")}>{rule.title}</h3>
                 <p className={cx("mt-2 whitespace-pre-wrap text-sm leading-6", onCover ? "text-white/65" : "text-[var(--muted)]")}>{rule.description}</p>
                 {rule.topics?.length ? (
-                  <div className={cx("mt-4 space-y-3 rounded-l-md border-l-2 pl-4", onCover ? "border-white/10" : "border-[color-mix(in_srgb,var(--muted)_45%,var(--line))]")}>
+                  <div className="mt-8 space-y-6">
                     {rule.topics.map((topic, topicIndex) => (
                       <div key={`${topic.title}-${topicIndex}`}>
                         <h4 className={cx("text-base font-light", onCover ? "text-white/80" : "text-[var(--ink)]")}>
