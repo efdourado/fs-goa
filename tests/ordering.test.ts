@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   applyOrder,
+  moveKey,
   seededShuffle,
   stageSizes,
   type OrderableItem,
@@ -87,4 +88,14 @@ test("distribute with a seed still fills every checkpoint evenly", () => {
     return acc;
   }, {});
   assert.deepEqual(counts, { a: 3, b: 3 });
+});
+
+test("moveKey takes one key to its new place and keeps the others in order", () => {
+  const order = ["a", "b", "c", "d"];
+  assert.deepEqual(moveKey(order, "a", 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveKey(order, "d", 0), ["d", "a", "b", "c"]);
+  assert.deepEqual(moveKey(order, "b", 1), order);
+  assert.deepEqual(moveKey(order, "a", 99), ["b", "c", "d", "a"]);
+  assert.deepEqual(moveKey(order, "x", 0), order);
+  assert.deepEqual(order, ["a", "b", "c", "d"]);
 });

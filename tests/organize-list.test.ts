@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { organiseList, suggestedTraits, type OrganiseItem, type Trait } from "../app/goa/organize-list";
+import { describeKeys, organiseList, type OrganiseItem, type Trait } from "../app/goa/organize-list";
 
 const RUNTIME: Trait = { key: "runtime", label: "Runtime", kind: "number" };
 const GENRE: Trait = { key: "genre", label: "Genre", kind: "category" };
@@ -74,13 +74,13 @@ test("another attempt gives a different valid order when there is one", () => {
   assert.notDeepEqual(one, two);
 });
 
-test("suggested properties: filled on half the items, year left off", () => {
-  const items: OrganiseItem[] = [
-    { key: "1", values: { runtime: 100, genre: "Drama", year: 1999, author: "X" } },
-    { key: "2", values: { runtime: 180, genre: "Comedy", year: 2005 } },
-    { key: "3", values: { runtime: 90, year: 2010 } },
-    { key: "4", values: { runtime: 120, year: 2020 } },
-  ];
-  const traits: Trait[] = [RUNTIME, GENRE, { key: "year", label: "Year", kind: "number" }, { key: "author", label: "Author", kind: "category" }];
-  assert.deepEqual(suggestedTraits(items, traits), ["runtime", "genre"]);
+test("an order made by hand is described like a suggested one", () => {
+  const items: OrganiseItem[] = ["a1", "a2", "b1", "b2"].map((key) => ({ key, values: { picker: key[0] } }));
+  const together = describeKeys(items, [PICKER], ["a1", "a2", "b1", "b2"]);
+  assert.equal(together.changed, false);
+  assert.equal(together.report[0].clashes, 2);
+  const apart = describeKeys(items, [PICKER], ["a1", "b1", "a2", "b2"]);
+  assert.deepEqual(apart.order, ["a1", "b1", "a2", "b2"]);
+  assert.equal(apart.changed, true);
+  assert.equal(apart.report[0].clashes, 0);
 });

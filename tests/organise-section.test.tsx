@@ -39,8 +39,6 @@ test("a prévia alinha os números pelo total de itens", () => {
   for (const [count, first] of [[9, "1"], [10, "01"], [100, "001"], [1000, "0001"]] as const) {
     const items = challenge(Array.from({ length: count }, (_, index) => book(`item-${index}`, 2000 + index, `autor-${index % 3}`))).items;
     const input = organiseFromItems(items, bookProperties, new Set(), ({ key }) => key);
-    // Only preview formatting is under test here. Keeping the rows pinned skips the search.
-    input.items.forEach((item) => { item.pinned = true; });
     const html = renderWithIntl(createElement(OrganiseDialog, { input, onApply: noop, onClose: noop }));
     const positions = [...html.matchAll(/tabular-nums[^>]*>(\d+)<\/span>/g)].map((match) => match[1]);
     assert.equal(positions[0], first);
@@ -48,13 +46,30 @@ test("a prévia alinha os números pelo total de itens", () => {
   }
 });
 
-test("Organizar usa um check circular e uma seta sem texto para tentar outra ordem", () => {
+test("Organizar abre com a lista como está, pronta para arrastar, sem nada escolhido", () => {
   const items = challenge([book("a", 2001, "X"), book("b", 2010, "Y"), book("c", 2020, "X")]).items;
   const input = organiseFromItems(items, bookProperties, new Set(), ({ key }) => key);
   const html = renderWithIntl(createElement(OrganiseDialog, { input, onApply: noop, onClose: noop }));
-  assert.match(html, /aria-pressed="true"[^>]*><svg[^>]*><circle/);
-  assert.match(html, /aria-label="Tentar outra"[^>]*text-\[var\(--ink\)\][^>]*><svg[^>]*><path[^>]*><\/path><\/svg><\/button><button[^>]*type="submit"[^>]*>Aplicar ordem/);
-  assert.doesNotMatch(html, /Nova ordem/);
+  assert.deepEqual([...html.matchAll(/data-grip="([^"]+)"/g)].map((match) => match[1]), ["a", "b", "c"]);
+  assert.match(html, /aria-label="Mover a \(setas para cima e para baixo\)"/);
+  assert.match(html, /aria-pressed="false"/);
+  assert.doesNotMatch(html, /aria-pressed="true"/);
+  assert.doesNotMatch(html, /Tentar outra/, "só faz sentido com uma propriedade escolhida");
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""[^>]*>Aplicar ordem/, "nada mudou ainda");
+});
+
+test("Organizar aparece mesmo sem propriedade para espalhar, e some com um item só ou no desafio encerrado", () => {
+  const plain = (id: string) => ({ id, title: id, position: 0 }) as never;
+  const planner = (value: ChallengeDetail) => renderWithIntl(createElement(CheckpointPlanner, { ...plannerActions, challenge: value, entries: [] }));
+  assert.match(planner(challenge([plain("a"), plain("b")])), />Organizar<\/button>/);
+  assert.doesNotMatch(planner(challenge([plain("a")])), />Organizar<\/button>/);
+  assert.doesNotMatch(planner(challenge([plain("a"), plain("b")], "closed")), />Organizar<\/button>/);
+});
+
+test("cada item diz a sua etapa na janela de Organizar", () => {
+  const input = { items: [{ key: "a", values: {} }, { key: "b", values: {} }], traits: [], titles: { a: "A", b: "B" }, notes: { a: "Semana 1" } };
+  const html = renderWithIntl(createElement(OrganiseDialog, { input, onApply: noop, onClose: noop }));
+  assert.equal([...html.matchAll(/Semana 1/g)].length, 1);
 });
 
 test("Organizar usa nomes, tipos e chaves de armazenamento da biblioteca", () => {

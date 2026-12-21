@@ -2408,7 +2408,7 @@
   "organise": {
     "button": "Organizar",
     "title": "Organizar elementos",
-    "intro": "Reparte los elementos parecidos a lo largo de la lista.",
+    "intro": "Arrastra los elementos al orden que quieras.",
     "spreadBy": "Repartir por",
     "apply": "Aplicar orden",
     "alreadyGood": "La lista ya está en un buen orden para esto.",
@@ -2418,9 +2418,10 @@
     "categoryClashes": "{label}: {value} se repite {count, plural, one {una vez} other {# veces}}",
     "categorySpread": "{label}: nunca el mismo dos veces seguidas",
     "another": "Probar otro",
-    "stays": "ya registrado, se queda",
-    "pickOne": "Elige al menos una propiedad para repartir.",
-    "applied": "Orden guardado."
+    "applied": "Orden guardado.",
+    "introSpread": "Arrastra los elementos al orden que quieras, o elige una propiedad para repartir los parecidos.",
+    "move": "Mover {title} (flechas arriba y abajo)",
+    "moved": "{title}, posición {position} de {total}."
   },
   "you": {
     "stats": "{challenges, plural, one {# desafío} other {# desafíos}} · {groups, plural, one {# grupo} other {# grupos}}"

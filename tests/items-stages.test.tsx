@@ -45,6 +45,11 @@ test("retry previews stop after the last distinct order and reset when propertie
  const saved: string[][] = [];
  try {
   await ui.render(<OrganiseDialog input={{items, titles, traits: [{key: "author", label: "Autor", kind: "category"}, {key: "year", label: "Ano", kind: "number"}]}} onApply={(order) => {saved.push(order);}} onClose={() => undefined} />);
+  // Nothing is suggested until a property is picked: the list opens as it stands.
+  const order = () => [...document.querySelectorAll("dialog ol li span:nth-child(2)")].map((title) => title.textContent);
+  assert.deepEqual(order(), keys);
+  await act(async () => ui.button("Autor").click());
+  assert.notDeepEqual(order(), keys);
   const retry = ui.button("Tentar outra");
   assert.equal(retry.disabled, false);
   const before = document.querySelector("dialog ol")?.textContent;
@@ -58,7 +63,7 @@ test("retry previews stop after the last distinct order and reset when propertie
 
   await act(async () => ui.button("Ano").click());
   assert.equal(retry.disabled, false);
-  const shown = [...document.querySelectorAll("dialog ol li span:nth-child(2)")].map((title) => title.textContent);
+  const shown = order();
   await act(async () => ui.button("Aplicar ordem").click());
   assert.deepEqual(saved, [shown]);
  } finally {await ui.cleanup();}

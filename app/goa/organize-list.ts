@@ -20,8 +20,6 @@ export interface Trait {
   kind: TraitKind;
   /** Spread so the same values do not cluster at the start or the end. */
   fair?: boolean;
-  /** Whether this property may be selected initially when enough items have it. */
-  suggest?: boolean;
 }
 
 export interface OrganiseItem {
@@ -246,6 +244,12 @@ export function organiseOptions(items: OrganiseItem[], traits: Trait[]): Organis
   return orders.map((order) => describeOrder(items, prepared, order, identity));
 }
 
+/** What an order made by hand does for the chosen properties, in the same terms as a suggested one. */
+export function describeKeys(items: OrganiseItem[], traits: Trait[], keys: string[]): Organised {
+  const at = new Map(items.map((item, index) => [item.key, index]));
+  return describeOrder(items, prepare(items, traits), keys.flatMap((key) => at.get(key) ?? []), items.map((_, index) => index));
+}
+
 function describeOrder(items: OrganiseItem[], prepared: Prepared[], order: number[], identity: number[]): Organised {
   const report = prepared.map((property): TraitReport => {
     const values = property.trait.kind === "category"
@@ -281,12 +285,4 @@ export function organiseList(items: OrganiseItem[], traits: Trait[], attempt = 0
 /** Properties worth offering: those filled in on at least two items with two different values. */
 export function usableTraits(items: OrganiseItem[], traits: Trait[]): Trait[] {
   return traits.filter((trait) => prepare(items, [trait]).length > 0);
-}
-
-/** Pre-ticked: filled in on at least half the items. Year is offered but left off — spreading years is rarely the point. */
-export function suggestedTraits(items: OrganiseItem[], traits: Trait[]): string[] {
-  return usableTraits(items, traits)
-    .filter((trait) => trait.suggest !== false && trait.key !== "year")
-    .filter((trait) => items.filter((item) => item.values[trait.key] !== null && item.values[trait.key] !== undefined && item.values[trait.key] !== "").length * 2 >= items.length)
-    .map((trait) => trait.key);
 }

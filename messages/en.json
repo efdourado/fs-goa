@@ -2403,7 +2403,7 @@
   "organise": {
     "button": "Organise",
     "title": "Organise items",
-    "intro": "Spread similar items throughout the list.",
+    "intro": "Drag the items into the order you want.",
     "spreadBy": "Spread out by",
     "apply": "Apply order",
     "alreadyGood": "The list is already in a good order for these.",
@@ -2413,9 +2413,10 @@
     "categoryClashes": "{label}: {value} repeats {count, plural, one {once} other {# times}}",
     "categorySpread": "{label}: never the same twice in a row",
     "another": "Try another",
-    "stays": "already logged, stays",
-    "pickOne": "Pick at least one property to spread out.",
-    "applied": "Order saved."
+    "applied": "Order saved.",
+    "introSpread": "Drag the items into the order you want, or pick a property to spread similar ones out.",
+    "move": "Move {title} (up and down arrows)",
+    "moved": "{title}, position {position} of {total}."
   },
   "you": {
     "stats": "{challenges, plural, one {# challenge} other {# challenges}} · {groups, plural, one {# group} other {# groups}}"

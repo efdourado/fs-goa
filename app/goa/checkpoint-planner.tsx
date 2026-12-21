@@ -71,13 +71,15 @@ export function CheckpointPlanner({ challenge, entries = [], itemTools, onSaveCh
   const propertyLibraries = !locked && (challenge.submissionMode === "item" || checkin) ? challenge.libraries ?? [] : [];
   const propertiesByKind = useLibrariesProperties(propertyLibraries);
   const showGrouping = checkin && !locked && Boolean(onSaveSettings) && items.length > 0 && Boolean(challenge.libraries?.length);
-  const organiseInput = propertiesByKind.size && challenge.submissionMode === "item" ? organiseFromItems(
-    items,
-    propertiesByKind,
+  const stageTitles = new Map(stages.map((stage) => [stage.id, stage.title]));
+  const organiseInput = !locked && challenge.submissionMode === "item" ? {
     // Every item takes part, logged or not: a new order never touches what was recorded for an item.
-    new Set(),
-    propertyName,
-  ) : null;
+    ...organiseFromItems(items, propertiesByKind, new Set(), propertyName),
+    notes: Object.fromEntries(items.flatMap((item) => {
+      const stage = item.checkpointId ? stageTitles.get(item.checkpointId) : undefined;
+      return stage ? [[item.id, stage]] : [];
+    })),
+  } : null;
   const showOrganise = organiseInput && canOrganise(organiseInput);
   const showAdd = !locked && itemTools && Boolean(challenge.libraries?.length);
 
