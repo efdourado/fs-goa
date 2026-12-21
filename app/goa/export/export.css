@@ -116,11 +116,6 @@
 .xd-page { break-before: page; padding-top: 2mm; }
 .xd-page + .xd-page, .xd-cover + .xd-page { margin-top: 18mm; }
 
-.xd-eyebrow {
-  font-family: var(--xd-font-display), "Poppins", sans-serif;
-  font-size: 10pt;
-  color: var(--xd-muted);
-}
 .xd-h2 { font-size: 26pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .xd-lede { margin-top: 6px !important; color: var(--xd-soft); font-size: 10.5pt; }
 
@@ -133,8 +128,23 @@
 }
 /* A cover with nothing after it (a challenge not started yet) ends the document: no blank page behind it. */
 .xd-cover:last-child { break-after: auto; }
+/* A header line across the top: the group on the left, when it ran on the right. */
+.xd-cover-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6mm;
+  border-bottom: 0.5mm solid var(--xd-ink);
+  padding-bottom: 3mm;
+  font-family: var(--xd-font-display), "Poppins", sans-serif;
+  font-size: 10.5pt;
+}
+.xd-cover-head p:first-child { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.xd-cover-head p + p { flex: none; color: var(--xd-soft); }
+.xd-cover-by { margin-top: 6mm !important; font-family: var(--xd-font-display), "Poppins", sans-serif; font-size: 11pt; color: var(--xd-soft); }
+.xd-cover-by b { font-weight: 600; color: var(--xd-ink); }
 .xd-cover-title {
-  margin-top: 14mm !important;
+  margin-top: 13mm !important;
   font-weight: 800;
   line-height: 1.08; /* room for a line's descenders (g, p) over the accents of the next */
   letter-spacing: -0.035em;

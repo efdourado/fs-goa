@@ -331,7 +331,7 @@ export async function buildChallengeDetail(
 export async function getChallengeDetail(session: SessionContext, challengeId: string) {
   return withClient(async (client) => {
     const access = await challengeAccess(session.user.id, challengeId, client);
-    return buildChallengeDetail(
+    const detail = await buildChallengeDetail(
       client,
       access.challenge as unknown as DetailChallengeRow,
       {
@@ -342,6 +342,8 @@ export async function getChallengeDetail(session: SessionContext, challengeId: s
       // A plain read, so its independent queries may go out together on the pool's other connections.
       { reader: getPool() as unknown as PoolClient },
     );
+    // Added here, not in the shared builder: a public preview must never name the group.
+    return { ...detail, groupName: access.challenge.group_kind === "personal" ? null : access.challenge.group_name };
   });
 }
 

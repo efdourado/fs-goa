@@ -1165,6 +1165,9 @@ test("modelos públicos: publica, lista, detalha sem sessão e duplica para um g
   // The preview is a read-only ChallengeDetail — never the origin group's members,
   // and the Results tab is empty until the origin publishes its showcase.
   assert.deepEqual(detailBody.participants, [], "o detalhe público nunca lista participantes");
+  assert.ok(!("groupName" in detailBody), "nem diz o nome do grupo de origem");
+  const own = await call("GET", `/api/challenges/${challengeId}`, { session: adminSession });
+  assert.equal((own.body as { groupName: string }).groupName, "Vitrine", "quem é do grupo vê o nome (a capa do PDF usa)");
   assert.equal(detailBody.result, null, "sem vitrine publicada, o Resultado vem vazio");
   assert.equal(detailBody.isParticipant, false);
 

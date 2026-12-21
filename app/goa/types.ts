@@ -539,6 +539,8 @@ export interface ChallengeLibraryRef {
 }
 
 export interface ChallengeDetail extends ChallengeSummary {
+  /** The group it belongs to, for its members only: never on a public page, and null in a personal space. */
+  groupName?: string | null;
   /** The fields "the rating" averages when a metric is named the challenge's rating; null → the first rating field. */
   ratingFieldIds?: Id[] | null;
   /** Per item: its Goa score on the rating scale and how many ratings it counts — rankings use it, not the plain average. */

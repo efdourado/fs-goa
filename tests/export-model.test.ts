@@ -44,14 +44,13 @@ const entries: Entry[] = [
   entry({ id: "e6", userId: "dudu", participantName: "Dudu", entryTypeId: "prog", itemId: "f2", occurredOn: "2026-09-06", values: { paginas: 45 } }),
 ];
 
-test("o placar sai das notas: média por item, campeão, maior decepção e média geral", () => {
+test("o placar sai das notas: média por item, campeão e maior decepção", () => {
   const model = buildExportModel({ challenge, entries, userId: "dudu", words });
   const [first, second] = model.chapters.flatMap((chapter) => chapter.items);
   assert.equal(first.score, 2.5);
   assert.equal(second.score, 4.75);
   assert.equal(model.champion?.title, "John Wick");
   assert.equal(model.disappointment?.title, "Gente Grande");
-  assert.equal(model.overallAvg, (3 + 2 + 5 + 4.5) / 4);
   assert.deepEqual(model.people.map((person) => person.name), ["Vivi", "Dudu"]);
   assert.ok(model.chapters.flatMap((chapter) => chapter.items).every((item) => !("recommender" in item)));
 });
@@ -92,8 +91,9 @@ test("a nota do título é a do ranking, com duas casas, e só quando conta as m
 });
 
 test("o documento mostra capa, regras, cartões e placar preenchido", () => {
-  const html = renderWithIntl(createElement(ExportDocument, { challenge, entries, userId: "dudu" }));
-  assert.match(html, /Vivi &amp; Dudu apresentam/);
+  const html = renderWithIntl(createElement(ExportDocument, { challenge: { ...challenge, groupName: "Clube de Quinta" }, entries, userId: "dudu" }));
+  assert.match(html, /class="xd-cover-head"><p>Clube de Quinta<\/p><p>set\. de 2026<\/p>/, "no alto, o grupo e quando foi");
+  assert.match(html, /Por <b>Vivi e Dudu<\/b>/);
   assert.match(html, /A ordem tem lógica\./);
   assert.match(html, /<blockquote>Sabe quando…<\/blockquote>/, "a citação do comentário vira citação");
   assert.match(html, /class="xd-plot".*>John Wick<\/text>.*a melhor · 4,8/, "a capa desenha todas as notas numa linha, com a melhor nomeada");
@@ -107,6 +107,8 @@ test("o documento mostra capa, regras, cartões e placar preenchido", () => {
   }));
   assert.match(solo, /<span>Nota<\/span>/, "uma pessoa só: a nota dela, no singular");
   assert.doesNotMatch(html, /Legenda/, "a legenda dos campos saiu do PDF");
+  assert.match(solo, /class="xd-cover-head"><p>Dudu<\/p>/, "sem grupo, o nome da pessoa vai no alto");
+  assert.doesNotMatch(solo, /xd-cover-by/, "e não se repete embaixo");
   assert.doesNotMatch(solo, /Como funciona/, "sem regras, a seção some — e o botão dela também");
 });
 
@@ -203,7 +205,7 @@ test("o cartão traz as propriedades do item; sem registro, num desafio em andam
   const html = renderWithIntl(createElement(ExportDocument, { challenge: withFacts, entries: entries.slice(0, 1), userId: "vivi" }));
   assert.ok(html.includes("Etiópia · 2050 m · 2025"), "as propriedades entram na linha sob o título");
   assert.ok(!html.includes("xd-card-face"), "em andamento, o item sem registro não ganha carinha");
-  assert.ok(/1 de ago\.? de 2026/.test(html), "a capa mostra o período do desafio, não o dia do registro");
+  assert.ok(/<p>ago\. de 2026/.test(html), "a capa mostra o período do desafio, não o dia do registro");
   const closed = renderWithIntl(createElement(ExportDocument, { challenge: { ...withFacts, status: "closed" }, entries: entries.slice(0, 1), userId: "vivi" }));
   assert.ok(closed.includes("xd-card-face"), "encerrado, o item sem registro mantém a carinha");
 });

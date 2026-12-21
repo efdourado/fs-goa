@@ -209,7 +209,6 @@ export interface ExportModel {
   hasRatings: boolean;
   champion: DocItem | null;
   disappointment: DocItem | null;
-  overallAvg: number | null;
   stats: DocStat[];
   firstDay: string | null;
   lastDay: string | null;
@@ -569,7 +568,6 @@ export function buildExportModel(input: {
     hasRatings: rated.length > 0,
     champion,
     disappointment,
-    overallAvg: mean(items.flatMap((item) => item.ratings.map((rating) => rating.value))),
     stats,
     firstDay: everyDay[0] ?? null,
     lastDay: everyDay.at(-1) ?? null,

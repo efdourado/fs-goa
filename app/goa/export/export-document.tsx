@@ -44,6 +44,7 @@ function useDoc() {
     /** The ranking score, to two decimals like everywhere else it ranks. */
     score: (value: number) => score.format(value),
     plain: (value: number) => plain.format(value),
+    list: (names: string[]) => format.list(names, { type: "conjunction" }),
     day: (day: string | null, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
       day ? format.dateTime(dayDate(day), options as never) : "—",
   };
@@ -193,19 +194,9 @@ function EntryBody({ entry, doc, showDates, ledgerOnly = false }: {
   );
 }
 
-/** A circle with a wavy edge (a little seal): the average's mark on the cover plot. */
-function wavyCircle(cx: number, cy: number, radius: number, waves = 10, depth = 0.32): string {
-  const points = Array.from({ length: 120 }, (_, index) => {
-    const angle = (index / 120) * Math.PI * 2;
-    const r = radius + depth * Math.sin(waves * angle);
-    return `${(cx + r * Math.cos(angle)).toFixed(2)} ${(cy + r * Math.sin(angle)).toFixed(2)}`;
-  });
-  return `M ${points.join(" L ")} Z`;
-}
-
 /**
  * The whole challenge on one line: every rated title is a dot on the rating scale, stacked when they tie. The best
- * and the letdown are named, and a wavy-edged seal marks the average. Drawn in mm (1 unit = 1 mm of the 178 mm page).
+ * and the letdown are named. Drawn in mm (1 unit = 1 mm of the 178 mm page).
  */
 function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   const rated = model.chapters.flatMap((chapter) => chapter.items).filter((item) => item.score !== null);
@@ -215,7 +206,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   const right = W - 8;
   const top = Math.max(model.ratingMax, ...rated.map((item) => item.score!));
   const low = Math.min(...rated.map((item) => item.score!));
-  // From half a point under the lowest average (on a half-point line) to the top of the scale.
+  // From half a point under the lowest score (on a half-point line) to the top of the scale.
   const halfFrom = Math.max(0, Math.floor((low - 0.5) * 2) / 2);
   const step = top - halfFrom > 3 ? 1 : 0.5;
   // Whole-point ticks start on a whole number.
@@ -239,7 +230,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   const gap = r * 2.25;
   const labels = 18;
   const axis = labels + 6 + tallest * gap;
-  const height = axis + 25;
+  const height = axis + 8;
   const positionOf = (item: DocItem) => {
     const key = Math.round(item.score! * 10) / 10;
     const column = columns.get(key)!;
@@ -252,23 +243,20 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   const anchor = (cx: number, side: "best" | "worst") => close ? (side === "best" ? "start" : "end") : cx < left + 22 ? "start" : cx > right - 22 ? "end" : "middle";
   const ticks: number[] = [];
   for (let value = from; value <= top + 1e-9; value += step) ticks.push(Math.round(value * 10) / 10);
-  const solo = model.people.filter((person) => person.key !== "shared").length <= 1;
   const named = (item: DocItem, side: "best" | "worst") => {
     const { cx, columnTop } = positionOf(item);
     const textAnchor = anchor(cx, side);
     const tx = textAnchor === "start" ? cx - 1 : textAnchor === "end" ? cx + 1 : cx;
     return (
       <g key={side}>
-        <line x1={cx} x2={cx} y1={labels - 5} y2={columnTop - 1.2} stroke="#1b1b1f" strokeWidth={0.35} strokeDasharray={side === "worst" ? "0.8 0.8" : undefined} />
+        <line x1={cx} x2={cx} y1={labels - 5} y2={columnTop - 1.2} stroke="#1b1b1f" strokeWidth={0.35} />
         <text x={tx} y={5} fontSize={4.2} fontWeight={600} textAnchor={textAnchor}>{item.title}</text>
         <text x={tx} y={10} fontSize={3.4} textAnchor={textAnchor} className="soft">{doc.t(side === "best" ? "plotBest" : "plotWorst", { value: item.ranked ? doc.score(item.score!) : doc.n(item.score!) })}</text>
       </g>
     );
   };
-  const average = model.overallAvg;
   return (
     <div className="xd-plot">
-      <p className="xd-plot-label">{doc.t("plotTitle", { count: rated.length })}</p>
       <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={doc.t("plotTitle", { count: rated.length })}>
         <line x1={left} x2={right} y1={axis} y2={axis} stroke="#1b1b1f" strokeWidth={0.5} />
         {ticks.map((value) => (
@@ -285,18 +273,12 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
           const { cx, cy } = positionOf(item);
           const column = columns.get(Math.round(item.score! * 10) / 10)!;
           if (column.indexOf(item) >= shownIn(column)) return null;
-          if (item === best) return <circle key={item.id} cx={cx} cy={cy} r={r + 0.6} fill="#1b1b1f" />;
+          if (item === best) return <circle key={item.id} cx={cx} cy={cy} r={r + 0.4} fill="#ff6a3d" />;
           if (item === worst) return <circle key={item.id} cx={cx} cy={cy} r={r} fill="#faf8f3" stroke="#1b1b1f" strokeWidth={0.6} />;
           return <circle key={item.id} cx={cx} cy={cy} r={r} fill="#98948a" />;
         })}
         {best ? named(best, "best") : null}
         {worst ? named(worst, "worst") : null}
-        {average !== null ? (
-          <g>
-            <path d={wavyCircle(x(average), axis + 13, 2.6)} fill="#1b1b1f" />
-            <text x={x(average)} y={axis + 21.5} fontSize={3.4} textAnchor="middle" className="soft">{doc.t(solo ? "plotAverageSolo" : "plotAverage", { value: doc.n(average) })}</text>
-          </g>
-        ) : null}
       </svg>
     </div>
   );
@@ -306,29 +288,36 @@ function Cover({ challenge, model, doc }: { challenge: ChallengeDetail; model: E
   // A zero says nothing on a cover (a challenge that hasn't started yet): only the numbers there are.
   const stats = model.stats.filter((stat) => !("value" in stat) || stat.value > 0);
   const lines = coverLines(challenge.title);
-  const longest = Math.max(...lines.map((line) => line.length), 1);
-  const size = Math.max(34, Math.min(92, Math.floor(610 / (longest * 0.68))));
+  // The widest line in ems (capitals and wide letters take more), so the title fills the page without breaking a word.
+  const widest = Math.max(1, ...lines.map((line) => [...line].reduce((sum, letter) => sum + (/[\p{Lu}mwMW]/u.test(letter) ? 0.78 : 0.59), 0)));
+  const size = Math.max(34, Math.min(92, Math.floor(650 / widest)));
   const names = model.people.filter((person) => person.key !== "shared").map((person) => person.name);
-  const eyebrow = names.length === 0 ? doc.t("eyebrowSolo")
-    : names.length === 1 ? doc.t("presentsOne", { name: names[0] })
-      : names.length <= 4 ? doc.t("presents", { names: `${names.slice(0, -1).join(", ")} & ${names.at(-1)}` })
-        : doc.t("presentsGroup", { count: names.length });
   // The challenge's own period when it has one (a running one is still going); else the days something was logged.
-  const range = challenge.startsOn && challenge.endsOn
-    ? doc.t("range", { from: doc.day(challenge.startsOn.slice(0, 10)), to: doc.day(challenge.endsOn.slice(0, 10)) })
-    : model.firstDay
-    ? model.firstDay === model.lastDay ? doc.day(model.firstDay) : doc.t("range", { from: doc.day(model.firstDay), to: doc.day(model.lastDay) })
-    : null;
+  // By the month: the days themselves are in the log.
+  const [first, last] = challenge.startsOn && challenge.endsOn
+    ? [challenge.startsOn.slice(0, 10), challenge.endsOn.slice(0, 10)] : [model.firstDay, model.lastDay];
+  const month = (day: string) => doc.day(day, { month: "short", year: "numeric" });
+  const period = !first || !last ? null
+    : first.slice(0, 7) === last.slice(0, 7) ? month(first) : doc.t("period", { from: month(first), to: month(last) });
+  // A personal challenge has no group: its one person heads the page, and needs no byline.
+  const heading = challenge.groupName ?? (names.length === 1 ? names[0] : null);
+  const byline = !names.length || heading === names[0] ? null
+    : names.length <= 4 ? doc.list(names) : doc.t("peopleCount", { count: names.length });
   return (
     <section className="xd-cover">
-      <p className="xd-eyebrow">{eyebrow}</p>
-      <h1 className="xd-cover-title" style={{ fontSize: `min(${size}px, calc((100vw - 40px) / ${(longest * 0.7).toFixed(2)}))` }}>
+      {heading || period ? (
+        <header className="xd-cover-head">
+          <p>{heading}</p>
+          {period ? <p>{period}</p> : null}
+        </header>
+      ) : null}
+      <h1 className="xd-cover-title" style={{ fontSize: `min(${size}px, calc((100vw - 40px) / ${widest.toFixed(2)}))` }}>
         {lines.map((line, index) => (
           <span key={index}>{line}</span>
         ))}
       </h1>
       <p className="xd-cover-lede">{challenge.description?.trim() || doc.t("coverLede", { title: challenge.title })}</p>
-      {range ? <p className="xd-eyebrow" style={{ marginTop: "6mm" }}>{range}</p> : null}
+      {byline ? <p className="xd-cover-by">{doc.t("by")} <b>{byline}</b></p> : null}
       {model.hasRatings ? <ScorePlot model={model} doc={doc} /> : null}
       {stats.length ? (
         <div className="xd-stats">
