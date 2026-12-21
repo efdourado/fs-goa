@@ -402,7 +402,7 @@
     "inviteUsernamePlaceholder": "Ou envie para um @usuário",
     "sendingInvite": "Enviando convite…",
     "sendInvite": "Enviar convite",
-    "destinationLabel": "Destino",
+    "destinationLabel": "Quem abrir o link entra em",
     "expiresLabel": "Expira",
     "expires1": "1 dia",
     "expires7": "7 dias",
@@ -448,7 +448,11 @@
     "removeMemberBody": "{name} sai do grupo e tudo o que registrou aqui é apagado. Dá para convidar de novo depois, começando do zero.",
     "leaveTitle": "Sair do grupo?",
     "usesOption": "{count, plural, one {# uso} other {# usos}}",
-    "newLink": "Novo link"
+    "newLink": "Novo link",
+    "destinationGroup": "{name} (só o grupo)",
+    "destinationChallenges": "Grupo e desafio",
+    "opensGroup": "entra no grupo",
+    "opensChallenge": "entra no grupo e no desafio"
   },
   "catalog": {
     "detailsTitle": "Sobre o item",
@@ -1059,7 +1063,9 @@
     "challengeMenu": "Opções do desafio",
     "editChallenge": "Editar desafio",
     "copyChallenge": "Copiar desafio",
-    "deleteChallenge": "Excluir desafio"
+    "deleteChallenge": "Excluir desafio",
+    "invitePeople": "Convidar pessoas",
+    "inviteTitle": "Convidar para o desafio"
   },
   "sessionLog": {
     "emptyAnswers": "Nenhuma resposta ainda",
@@ -1364,11 +1370,7 @@
     "revoked": "Este link foi desativado. Talvez um mais novo tenha tomado o lugar dele.",
     "exhausted": "Este link já foi usado todas as vezes que permitia.",
     "accepting": "Aceitando…",
-    "signInToAccept": "Entrar para aceitar",
-    "back": "Voltar",
-    "acceptedTitle": "Tudo certo.",
-    "acceptedBodyChallenge": "Você entrou no grupo <b>{groupName}</b> e agora participa do desafio <b>{challengeTitle}</b>.",
-    "acceptedBodyGroup": "Você agora participa do grupo <b>{groupName}</b>.",
+    "joined": "Você está dentro",
     "openChallenge": "Abrir desafio",
     "openGroup": "Abrir grupo",
     "expiredOn": "Este link expirou em {date}.",
@@ -1377,14 +1379,16 @@
     "fullHint": "Alguém precisa sair antes que outra pessoa possa entrar.",
     "askInviter": "Peça um link novo para <b>{invitedBy}</b>.",
     "askAnyone": "Peça um link novo para quem te enviou.",
-    "alreadyMember": "Você já está neste grupo.",
-    "alreadyParticipant": "Você já está neste desafio.",
     "notFoundTitle": "Este link não leva a lugar nenhum",
     "notFoundBody": "Talvez ele tenha sido copiado errado, ou parou de funcionar faz um tempo. Peça um novo para quem te enviou.",
     "goHome": "Ir para o início",
-    "alreadyTitle": "Você já estava aqui.",
-    "alreadyBodyGroup": "Você já faz parte do grupo <b>{groupName}</b>.",
-    "alreadyBodyChallenge": "Você já está no desafio <b>{challengeTitle}</b>, no grupo <b>{groupName}</b>."
+    "alreadyIn": "Você já está aqui",
+    "createToAccept": "Criar conta e entrar",
+    "haveAccount": "Já tenho conta",
+    "period": "{start} a {end}",
+    "items": "{count, plural, one {# item} other {# itens}}",
+    "people": "{count, plural, one {# pessoa} other {# pessoas}}",
+    "challenges": "{count, plural, one {# desafio aberto} other {# desafios abertos}}"
   },
   "account": {
     "profileSaved": "Perfil salvo.",

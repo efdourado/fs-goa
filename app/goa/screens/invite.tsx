@@ -6,29 +6,75 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { API_PATHS, ApiError, apiRequest } from "../api";
+import { EntryPage, entryButtonClass, entryQuietButtonClass } from "../entry-page";
 import { useGoaFormat } from "../format";
 import type { InviteAcceptance, InvitePreview, User } from "../types";
-import { BackButton, Brand, cx, StatusMessage } from "../ui";
+import { ArrowRightIcon, ChallengeStatusBadge, cx, StatusMessage } from "../ui";
 
 /** Says where the link stands: a quiet line under the name, not a toast that goes away. */
 function InviteNote({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mt-10 flex flex-col items-center gap-2" role="status">
+    <div className="mt-8 flex w-full flex-col items-center gap-2 text-center" role="status">
       <p className="text-base font-medium text-[var(--ink)]">{title}</p>
       {hint ? <p className="max-w-sm text-balance text-sm leading-6 text-[var(--muted)]">{hint}</p> : null}
-      {children ? <div className="mt-6">{children}</div> : null}
+      {children ? <div className="mt-5 w-full">{children}</div> : null}
     </div>
   );
 }
 
-/** The one thing to do on these pages: a green pill that lifts a little on hover. */
-const acceptButton = "inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-[var(--main)] px-10 text-[15px] font-medium text-white shadow-[0_10px_28px_-12px_var(--main)] transition hover:-translate-y-px hover:shadow-[0_14px_32px_-12px_var(--main)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--main)]/25 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0";
+/** Already inside: the button says so itself, and its arrow leads in. `opens` is the action, for a screen reader. */
+function InsideButton({ opens, onClick, children }: { opens: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <StateButton type="button" className={cx(entryButtonClass, "mt-6 gap-2.5")} onClick={onClick}>
+      {children}
+      <span className="sr-only">{opens}</span>
+      <ArrowRightIcon />
+    </StateButton>
+  );
+}
+
+/**
+ * What the link opens, on the same dark cover a challenge wears inside: its name, its own line and its few numbers. A link
+ * that no longer works keeps only the name, faded.
+ */
+function InviteCover({ invite, faded = false }: { invite: InvitePreview; faded?: boolean }) {
+  const t = useTranslations("invite");
+  const f = useGoaFormat();
+  const { about } = invite;
+  const day: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+  const facts = about ? [
+    about.startsOn && about.endsOn ? t("period", { start: f.date(about.startsOn, day), end: f.date(about.endsOn, day) }) : null,
+    about.items ? t("items", { count: about.items }) : null,
+    about.challenges ? t("challenges", { count: about.challenges }) : null,
+    about.people ? t("people", { count: about.people }) : null,
+  ].filter((fact) => fact !== null) : [];
+  return (
+    <section className={cx("relative isolate w-full overflow-hidden rounded-[28px] bg-[var(--spotlight)] p-6 text-left text-[var(--spotlight-ink)] sm:p-8", faded && "opacity-55 saturate-50")}>
+      <h1 className="flex text-[1.75rem] font-medium leading-[1.05] tracking-[-0.045em] sm:text-4xl">
+        {invite.challengeId && !faded ? (
+          <span className="relative w-0 flex-none">
+            <span className="absolute -left-6 top-[0.52em] flex -translate-x-1/2 -translate-y-1/2 sm:-left-8">
+              <ChallengeStatusBadge status="active" className="!h-4 !w-4 ring-0" />
+            </span>
+          </span>
+        ) : null}
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{invite.challengeTitle ?? invite.groupName}</span>
+      </h1>
+      {invite.challengeId ? <p className="mt-2.5 text-sm text-white/65">{t("inGroup", { groupName: invite.groupName })}</p> : null}
+      {about?.description ? <p className="mt-4 line-clamp-4 whitespace-pre-line text-sm leading-6 text-white/80">{about.description}</p> : null}
+      {facts.length ? (
+        <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-white/15 pt-4 text-[13px] tabular-nums text-white/75">
+          {facts.map((fact) => <li key={fact}>{fact}</li>)}
+        </ul>
+      ) : null}
+      <span className="pointer-events-none absolute -right-24 -top-32 -z-10 h-72 w-72 rounded-full border border-white/10" aria-hidden="true" />
+    </section>
+  );
+}
 
 export function InviteScreen({
   token,
   user,
-  onBack,
-  backLabel,
   onNeedAuth,
   onAccepted,
   onOpenGroup,
@@ -38,10 +84,7 @@ export function InviteScreen({
 }: {
   token: string;
   user: User | null;
-  onBack: () => void;
-  /** What the button says — the parent screen's name; falls back to plain "Back". */
-  backLabel?: string;
-  onNeedAuth: () => void;
+  onNeedAuth: (mode: "login" | "register") => void;
   onAccepted: (invitation: InviteAcceptance) => Promise<void>;
   onOpenGroup: (groupId: string) => void;
   onOpenChallenge: (challengeId: string) => void;
@@ -72,7 +115,6 @@ export function InviteScreen({
   }, [token]);
 
   async function accept() {
-    if (!user) { onNeedAuth(); return; }
     setBusy(true);
     setError(null);
     try {
@@ -96,18 +138,14 @@ export function InviteScreen({
       : t(preview.challengeId ? "leadChallenge" : "leadGroup")
     : null;
   const askForNew = preview?.invitedBy ? t.rich("askInviter", { invitedBy: preview.invitedBy, b: strong }) : t("askAnyone");
-  const openGroup = preview ? <StateButton type="button" className={acceptButton} onClick={() => onOpenGroup(preview.groupId)}>{t("openGroup")}</StateButton> : null;
+  const openGroup = preview ? <StateButton type="button" className={entryButtonClass} onClick={() => onOpenGroup(preview.groupId)}>{t("openGroup")}</StateButton> : null;
 
   function note(current: InvitePreview) {
     switch (current.status) {
       case "member":
-        return <InviteNote title={t("alreadyMember")}>{openGroup}</InviteNote>;
+        return <InsideButton opens={t("openGroup")} onClick={() => onOpenGroup(current.groupId)}>{t("alreadyIn")}</InsideButton>;
       case "participant":
-        return (
-          <InviteNote title={t("alreadyParticipant")}>
-            <StateButton type="button" className={acceptButton} onClick={() => onOpenChallenge(current.challengeId!)}>{t("openChallenge")}</StateButton>
-          </InviteNote>
-        );
+        return <InsideButton opens={t("openChallenge")} onClick={() => onOpenChallenge(current.challengeId!)}>{t("alreadyIn")}</InsideButton>;
       case "expired":
         return <InviteNote title={current.expiresAt ? t("expiredOn", { date: f.dateTime(current.expiresAt) }) : t("expired")} hint={askForNew} />;
       case "revoked":
@@ -125,36 +163,45 @@ export function InviteScreen({
     }
   }
 
-  // Minimal on purpose: no card, no icon. The logo, who invited you, the group's name in the middle, and Accept.
+  const live = !preview?.status || preview.status === "valid" || preview.status === "member" || preview.status === "participant";
+
+  // Who called, the thing itself as it looks inside, and one button.
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-76px)] max-w-xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6">
+    <EntryPage bare={!user} wide>
       {loading ? <p className="text-sm text-[var(--muted)]" role="status">{t("verifying")}</p> : missing ? (
-        <>
-          <Brand />
-          <h1 className="mt-10 text-balance text-3xl font-light leading-tight tracking-[-0.04em] text-[var(--ink)] sm:text-4xl">{t("notFoundTitle")}</h1>
-          <p className="mt-4 max-w-sm text-balance text-sm leading-6 text-[var(--muted)]">{t("notFoundBody")}</p>
-          <StateButton type="button" className={cx(acceptButton, "mt-10")} onClick={onHome}>{t("goHome")}</StateButton>
-        </>
+        <div className="flex max-w-sm flex-col items-center text-center">
+          <h1 className="text-balance text-3xl font-light leading-tight tracking-[-0.04em] text-[var(--ink)] sm:text-4xl">{t("notFoundTitle")}</h1>
+          <p className="mt-4 text-balance text-sm leading-6 text-[var(--muted)]">{t("notFoundBody")}</p>
+          <StateButton type="button" className={cx(entryButtonClass, "mt-10")} onClick={onHome}>{t("goHome")}</StateButton>
+        </div>
       ) : preview ? (
         <>
-          <Brand />
-          <p className="mt-10 text-base leading-7 text-[var(--muted)]">{lead}</p>
-          <h1 className="mt-3 text-balance text-4xl font-light leading-tight tracking-[-0.04em] text-[var(--ink)] sm:text-5xl">{preview.challengeTitle ?? preview.groupName}</h1>
-          {preview.challengeId ? <p className="mt-2 text-sm text-[var(--muted)]">{t("inGroup", { groupName: preview.groupName })}</p> : null}
+          <p className="mb-5 text-balance text-center text-base leading-7 text-[var(--muted)]">{lead}</p>
+          <InviteCover invite={preview} faded={!live} />
           {preview.status && preview.status !== "valid" ? note(preview) : (
-            <div className="mt-10 flex flex-col items-center gap-3">
-              <StateButton type="button" className={acceptButton} disabled={busy} onClick={() => void accept()}>
-                {busy ? t("accepting") : user ? t("accept") : t("signInToAccept")}
-              </StateButton>
-              {user ? <p className="text-xs text-[var(--muted)]">{t.rich("joiningAs", { name: user.name, b: strong })}</p> : null}
-              {preview.expiresAt ? <p className="text-xs text-[var(--muted)]">{t("validUntil", { date: f.dateTime(preview.expiresAt) })}</p> : null}
+            <div className="mt-6 flex w-full flex-col items-center gap-1.5">
+              {user ? (
+                <StateButton type="button" className={entryButtonClass} disabled={busy} onClick={() => void accept()}>
+                  {busy ? t("accepting") : t("accept")}
+                </StateButton>
+              ) : (
+                <>
+                  {/* Most people a link reaches are new here, so making the account comes first. */}
+                  <StateButton type="button" className={entryButtonClass} onClick={() => onNeedAuth("register")}>{t("createToAccept")}</StateButton>
+                  <StateButton type="button" className={entryQuietButtonClass} onClick={() => onNeedAuth("login")}>{t("haveAccount")}</StateButton>
+                </>
+              )}
+              <p className="mt-2 text-center text-xs leading-5 text-[var(--muted)]">
+                {user ? t.rich("joiningAs", { name: user.name, b: strong }) : null}
+                {user && preview.expiresAt ? <span className="mx-1.5 opacity-60" aria-hidden="true">·</span> : null}
+                {preview.expiresAt ? t("validUntil", { date: f.dateTime(preview.expiresAt) }) : null}
+              </p>
             </div>
           )}
         </>
       ) : null}
       <StatusMessage error={error} />
-      {missing ? null : <BackButton onClick={onBack} label={backLabel ?? t("back")} className="mt-8" />}
-    </main>
+    </EntryPage>
   );
 }
 
@@ -166,19 +213,11 @@ export function InviteAcceptedScreen({
   onContinue: () => void;
 }) {
   const t = useTranslations("invite");
-  const challenge = invitation.challengeId && invitation.challengeTitle;
-  // Signed in from the link while already a member: say so instead of "welcome in".
-  const already = Boolean(invitation.alreadyMember);
-  const b = (chunks: ReactNode) => <strong className="font-semibold text-[var(--ink)]">{chunks}</strong>;
   return (
-    <main className="mx-auto flex min-h-[calc(100vh-76px)] max-w-xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6">
-      <h1 className="text-sm font-medium text-[var(--muted)]">{already ? t("alreadyTitle") : t("acceptedTitle")}</h1>
-      <p className="mt-6 text-balance text-base leading-7 text-[var(--muted)]">
-        {challenge
-          ? t.rich(already ? "alreadyBodyChallenge" : "acceptedBodyChallenge", { groupName: invitation.groupName, challengeTitle: invitation.challengeTitle ?? "", b })
-          : t.rich(already ? "alreadyBodyGroup" : "acceptedBodyGroup", { groupName: invitation.groupName, b })}
-      </p>
-      <StateButton type="button" className={cx(acceptButton, "mt-10")} onClick={onContinue}>{challenge ? t("openChallenge") : t("openGroup")}</StateButton>
-    </main>
+    <EntryPage wide>
+      <InviteCover invite={invitation} />
+      {/* Signed in from the link while already a member: say so instead of "you're in". */}
+      <InsideButton opens={t(invitation.challengeId ? "openChallenge" : "openGroup")} onClick={onContinue}>{t(invitation.alreadyMember ? "alreadyIn" : "joined")}</InsideButton>
+    </EntryPage>
   );
 }

@@ -776,6 +776,9 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
   assert.equal(anonymousGroupPreview.response.status, 200, JSON.stringify(anonymousGroupPreview.body));
   assert.equal((anonymousGroupPreview.body as { accepted: boolean }).accepted, false);
   assert.equal((anonymousGroupPreview.body as { status: string }).status, "valid");
+  const groupAbout = (anonymousGroupPreview.body as { about: { people: number; challenges: number; items: number } }).about;
+  assert.equal(groupAbout.challenges, 1, "a prévia do grupo conta os desafios abertos");
+  assert.equal(groupAbout.people, 2, "a dona e quem aceitou o convite por username");
 
   const directedGroupInvite = await call("POST", `/api/groups/${groupId}/members`, {
     session: owner, body: { username: groupGuest.user.username },
@@ -851,7 +854,10 @@ test("convites distinguem grupo e desafio, e convite por username exige aceite",
     body: {},
   });
   assert.equal(acceptedChallenge.response.status, 200, JSON.stringify(acceptedChallenge.body));
-  assert.deepEqual(acceptedChallenge.body, {
+  const { about: joinedAbout, ...joined } = acceptedChallenge.body as { about: { startsOn: string; endsOn: string; people: number } };
+  assert.deepEqual([joinedAbout.startsOn, joinedAbout.endsOn], ["2026-09-01", "2026-09-30"]);
+  assert.ok(joinedAbout.people >= 1, "quem acabou de entrar já conta");
+  assert.deepEqual(joined, {
     kind: "challenge",
     groupId,
     groupName: "Grupo dos convites",
@@ -935,6 +941,7 @@ test("convites dizem onde a pessoa já está, substituem o link anterior e somem
   // "New link" replaces the one shown: the old link stops and says so.
   const second = (await call("POST", `/api/groups/${gid}/invites`, { session: owner, body: { expiresInDays: 7, maxUses: 1, replacesInviteId: first.id } })).body as { id: string; token: string };
   assert.equal(((await call("GET", `/api/invites/${first.token}`, { session: stranger })).body as { status: string }).status, "revoked");
+  assert.equal(((await call("GET", `/api/invites/${first.token}`, { session: stranger })).body as { about: unknown }).about, null, "um link morto não conta mais nada além do nome");
   assert.equal((await call("POST", `/api/invites/${first.token}`, { session: stranger, body: {} })).response.status, 410);
   assert.equal(((await call("GET", `/api/invites/${second.token}`, { session: friend })).body as { status: string }).status, "valid");
 

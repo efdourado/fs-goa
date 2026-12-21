@@ -727,7 +727,7 @@ function GoaAppContent() {
     const openAuth = (mode: "login" | "register") => setAuthDialog(mode);
     let page: ReactNode;
     if (screen.kind === "invite") {
-      page = <InviteScreen token={screen.token} user={null} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onNeedAuth={() => openAuth("login")} onAccepted={async () => undefined} onOpenGroup={() => undefined} onOpenChallenge={() => undefined} onHome={() => { setPendingInviteToken(null); setScreen({ kind: "templates" }); }} />;
+      page = <InviteScreen token={screen.token} user={null} csrfToken={bootstrap.csrfToken} onNeedAuth={openAuth} onAccepted={async () => undefined} onOpenGroup={() => undefined} onOpenChallenge={() => undefined} onHome={() => { setPendingInviteToken(null); setScreen({ kind: "templates" }); }} />;
     } else if (screen.kind === "template") {
       page = <TemplateDetailScreen user={null} challengeId={screen.challengeId} groups={[]} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onSignIn={() => goToAuthFrom(screen)} onRegister={() => openAuth("register")} onDuplicated={() => undefined} />;
     } else if (screen.kind === "about") {
@@ -777,7 +777,7 @@ function GoaAppContent() {
       </main>
     );
   } else if (screen.kind === "invite") {
-    content = <InviteScreen key={screen.token} token={screen.token} user={user} csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onNeedAuth={() => undefined} onAccepted={async (invitation) => { setPendingInviteToken(null); await refreshBootstrap(); setScreen({ kind: "invite-success", invitation }); }} onOpenGroup={(groupId) => { setPendingInviteToken(null); setScreen({ kind: "group", groupId }); }} onOpenChallenge={(challengeId) => { setPendingInviteToken(null); openParticipant(challengeId); }} onHome={() => { setPendingInviteToken(null); setScreen({ kind: "dashboard" }); }} />;
+    content = <InviteScreen key={screen.token} token={screen.token} user={user} csrfToken={bootstrap.csrfToken} onNeedAuth={() => undefined} onAccepted={async (invitation) => { setPendingInviteToken(null); await refreshBootstrap(); setScreen({ kind: "invite-success", invitation }); }} onOpenGroup={(groupId) => { setPendingInviteToken(null); setScreen({ kind: "group", groupId }); }} onOpenChallenge={(challengeId) => { setPendingInviteToken(null); openParticipant(challengeId); }} onHome={() => { setPendingInviteToken(null); setScreen({ kind: "dashboard" }); }} />;
   } else if (screen.kind === "invite-success") {
     const invitation = screen.invitation;
     content = <InviteAcceptedScreen invitation={invitation} onContinue={() => { if (invitation.challengeId) openParticipant(invitation.challengeId); else setScreen({ kind: "group", groupId: invitation.groupId }); }} />;
@@ -813,7 +813,10 @@ function GoaAppContent() {
       members: selectedGroup?.members ?? [],
       scope: selectedGroup ? { groupId: selectedGroup.id } : "personal",
       onAdd: (items) => mutateChallenge(API_PATHS.items(selectedChallenge.id), { items }),
-    } : undefined} tab={screen.tab} onTab={(tab) => setScreen({ ...screen, tab })} onBack={goUp} backLabel={backLabel} onAdmin={canManage(selectedRole) ? () => openAdmin(selectedChallenge.id) : undefined} duplicateTargets={canManage(selectedRole) ? copyTargets : undefined} onDuplicate={canManage(selectedRole) ? duplicateChallenge : undefined} onOpenCopy={(challengeId) => openAdmin(challengeId)} onDeleteChallenge={canManage(selectedRole) ? () => deleteChallenge(selectedChallenge.id, selectedGroup?.id) : undefined} onSaveEntry={saveEntry} onSaveSession={saveSession} onAddSessionItem={canManage(selectedRole) ? addSessionItem : undefined} onDeleteEntry={(entryId) => mutateChallenge(API_PATHS.entry(entryId), undefined, "DELETE")} onReload={reloadSelected} onRevealItem={(itemId) => mutateChallenge(API_PATHS.itemReveal(selectedChallenge.id, itemId), {})} onCreateChallengeInvite={canManage(selectedRole) && selectedChallenge.groupId ? async () => {
+    } : undefined} tab={screen.tab} onTab={(tab) => setScreen({ ...screen, tab })} onBack={goUp} backLabel={backLabel} onAdmin={canManage(selectedRole) ? () => openAdmin(selectedChallenge.id) : undefined} duplicateTargets={canManage(selectedRole) ? copyTargets : undefined} onDuplicate={canManage(selectedRole) ? duplicateChallenge : undefined} onOpenCopy={(challengeId) => openAdmin(challengeId)} onDeleteChallenge={canManage(selectedRole) ? () => deleteChallenge(selectedChallenge.id, selectedGroup?.id) : undefined} onSaveEntry={saveEntry} onSaveSession={saveSession} onAddSessionItem={canManage(selectedRole) ? addSessionItem : undefined} onDeleteEntry={(entryId) => mutateChallenge(API_PATHS.entry(entryId), undefined, "DELETE")} onReload={reloadSelected} onRevealItem={(itemId) => mutateChallenge(API_PATHS.itemReveal(selectedChallenge.id, itemId), {})} invite={canManage(selectedRole) && selectedGroup && selectedGroup.kind !== "personal" && selectedChallenge.status === "active" ? {
+      groupName: selectedGroup.name,
+      onCreate: (payload) => apiRequest<{ id?: string; token?: string; url?: string }>(API_PATHS.groupInvites(selectedGroup.id), { method: "POST", body: payload, csrfToken: bootstrap.csrfToken }),
+    } : undefined} onCreateChallengeInvite={canManage(selectedRole) && selectedChallenge.groupId ? async () => {
       const created = await apiRequest<{ token?: string; url?: string }>(API_PATHS.groupInvites(selectedChallenge.groupId!), { method: "POST", body: { expiresInDays: 7, maxUses: 20, challengeId: selectedChallenge.id }, csrfToken: bootstrap.csrfToken });
       return created.url ?? `${window.location.origin}/invites/${encodeURIComponent(created.token ?? "")}`;
     } : undefined} />;

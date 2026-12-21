@@ -5,19 +5,16 @@ import { StateButton } from "../state-button";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
-import { copyText } from "../clipboard";
 import { ConfirmDialog, Dialog, InlineConfirmation, ModalActions } from "../dialog";
 import { useGoaFormat } from "../format";
+import { type CreateInvite, InviteDialog, useInviteLink } from "../invite-dialog";
 import { CatalogShelfView } from "../catalog-shelf";
 import { TasteMap } from "../taste-map";
 import { useCatalogShelf } from "../libraries";
 import { NewChallengeButton } from "../welcome";
 import type { ChallengeSummary, GroupInviteResult, GroupSummary, Id, PendingGroupRequest } from "../types";
-import { AvatarMark, BackButton, Button, cx, FaceEmptyState, Field, InlineSubmit, inputClass, LinkPill, Menu, Select, SlidersIcon, StatusMessage } from "../ui";
+import { AvatarMark, BackButton, Button, cx, FaceEmptyState, Field, InlineSubmit, inputClass, Menu, SlidersIcon, StatusMessage } from "../ui";
 
-
-/** A word of the line under the invite link that opens its select. */
-const summaryPart = "max-w-[60vw] rounded-md text-[13px] text-[var(--muted)] underline-offset-4 transition hover:text-[var(--ink)] hover:underline focus-visible:text-[var(--ink)] focus-visible:underline aria-expanded:text-[var(--ink)]";
 import { canManage } from "../utils";
 import { ActiveChallengeCard, ChallengeShelf } from "./dashboard";
 
@@ -79,7 +76,7 @@ export function GroupScreen({
   onQuickCreate: () => void;
   onOpenChallenge: (id: Id) => void;
   onOpenCatalog: () => void;
-  onCreateInvite: (payload: { expiresInDays: number; maxUses: number; challengeId?: Id; replacesInviteId?: string }) => Promise<{ id?: string; token?: string; url?: string }>;
+  onCreateInvite: CreateInvite;
   onInviteByUsername: (username: string) => Promise<GroupInviteResult>;
   onCancelRequest: (id: Id) => Promise<void>;
   onUpdateGroup: (payload: { name: string; description: string }) => Promise<void>;
@@ -104,15 +101,7 @@ export function GroupScreen({
   const [deletingGroup, setDeletingGroup] = useState(false);
   const [groupName, setGroupName] = useState(group.name);
   const [groupDescription, setGroupDescription] = useState(group.description ?? "");
-  const [inviteUrl, setInviteUrl] = useState("");
-  // The link on screen, and whether it was copied (so may be out in the world already).
-  const shownInvite = useRef<{ id: string; copied: boolean } | null>(null);
-  const inviteInputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copyBusy, setCopyBusy] = useState(false);
-  const [copySuccess, setCopySuccess] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState<string | null>(null);
+  const inviteLink = useInviteLink(onCreateInvite);
   const memberActionRef = useRef(false);
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState<string | null>(null);
@@ -197,69 +186,9 @@ export function GroupScreen({
     }
   }
 
-
-  // The link's settings; a link can't be edited, only replaced ("New link").
-  const [linkDestination, setLinkDestination] = useState("");
-  const [linkDays, setLinkDays] = useState("7");
-  const [linkUses, setLinkUses] = useState("1");
-
-  // "New link" switches the shown link off; changing what it opens replaces it only while nobody could have it yet
-  // (not copied), so a link already sent keeps working.
-  async function createInvite(settings = { destination: linkDestination, days: linkDays, uses: linkUses }, replace: "always" | "unsent" | "never" = "never") {
-    setBusy(true);
-    setError(null);
-    const previous = shownInvite.current;
-    const replacesInviteId = previous && (replace === "always" || (replace === "unsent" && !previous.copied)) ? previous.id : undefined;
-    try {
-      const created = await onCreateInvite({
-        expiresInDays: Number(settings.days),
-        maxUses: Number(settings.uses),
-        challengeId: settings.destination || undefined,
-        ...(replacesInviteId ? { replacesInviteId } : {}),
-      });
-      shownInvite.current = created.id ? { id: created.id, copied: false } : null;
-      const token = created.token ?? "";
-      setInviteUrl(created.url ?? (token ? `${window.location.origin}/invites/${encodeURIComponent(token)}` : ""));
-      setCopySuccess(null);
-      setCopyError(null);
-    } catch (cause) {
-      setError(f.error(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Changing what the link opens makes a new one at once, so the line under the link always describes it.
-  function changeLink(patch: Partial<{ destination: string; days: string; uses: string }>) {
-    const next = { destination: linkDestination, days: linkDays, uses: linkUses, ...patch };
-    setLinkDestination(next.destination);
-    setLinkDays(next.days);
-    setLinkUses(next.uses);
-    void createInvite(next, "unsent");
-  }
-
-  // The ticket is ready when the dialog opens: its link is made the first time, then kept for this visit.
   function openInvite() {
     setShowInvite(true);
-    if (!inviteUrl && !busy) void createInvite();
-  }
-
-  async function copyInvite() {
-    if (copyBusy) return;
-    setCopyBusy(true);
-    setCopySuccess(null);
-    setCopyError(null);
-    try {
-      await copyText(inviteUrl, inviteInputRef.current);
-      if (shownInvite.current) shownInvite.current.copied = true;
-      setCopySuccess(t("linkCopied"));
-      // The check answers for a moment, then the icon is ready to copy again.
-      window.setTimeout(() => setCopySuccess(null), 1600);
-    } catch (cause) {
-      setCopyError(f.error(cause));
-    } finally {
-      setCopyBusy(false);
-    }
+    inviteLink.ensure();
   }
 
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
@@ -482,29 +411,15 @@ export function GroupScreen({
       ) : null}
 
       {showInvite ? (
-        <Dialog title={t("inviteTitle")} onClose={() => setShowInvite(false)} busy={busy || memberBusy}>
-          {/* The link, then what it opens: each part of the line its own select. */}
-          <LinkPill url={inviteUrl || null} placeholder={busy ? t("generating") : undefined} copied={Boolean(copySuccess)} busy={busy}
-            onCopy={() => void copyInvite()} onRenew={() => void createInvite(undefined, "always")} inputRef={inviteInputRef}
-            copyLabel={t("copy")} copiedLabel={t("copied")} renewLabel={t("newLink")} urlLabel={t("inviteUrlAria")} />
-          <div className="mt-2 flex min-w-0 flex-wrap items-center pl-3 text-[13px] text-[var(--muted)]">
-            <Select look="bare" chevron={false} className={summaryPart} value={linkDestination} disabled={busy} ariaLabel={t("destinationLabel")} onChange={(next) => changeLink({ destination: next })}
-              options={[{ value: "", label: group.name }, ...challenges.filter((challenge) => challenge.status === "active").map((challenge) => ({ value: challenge.id, label: challenge.title }))]} />
-            <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
-            <Select look="bare" chevron={false} className={summaryPart} value={linkDays} disabled={busy} ariaLabel={t("expiresLabel")} onChange={(next) => changeLink({ days: next })}
-              options={["1", "7", "30"].map((days) => ({ value: days, label: t(`expires${days}` as "expires7") }))} />
-            <span className="mx-1.5 opacity-60" aria-hidden="true">·</span>
-            <Select look="bare" chevron={false} className={summaryPart} value={linkUses} disabled={busy} ariaLabel={t("maxUsesLabel")} onChange={(next) => changeLink({ uses: next })}
-              options={[1, 5, 10, 25, 100].map((count) => ({ value: String(count), label: t("usesOption", { count }) }))} />
-          </div>
-          <StatusMessage error={error ?? copyError} />
+        <InviteDialog title={t("inviteTitle")} groupName={group.name} link={inviteLink} busy={memberBusy} onClose={() => setShowInvite(false)}
+          challenges={challenges.filter((challenge) => challenge.status === "active")}>
           <form onSubmit={inviteMember} className="mt-6">
             <div className="flex min-h-[46px] items-center gap-1 rounded-full border border-[var(--control-line)] py-1 pl-4 pr-1 transition duration-300 ease-[cubic-bezier(0.22,0.61,0.36,1)] focus-within:border-[var(--field-focus)] focus-within:shadow-[0_0_0_2px_var(--field-halo)]">
               <input className="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)]" name="username" placeholder={t("inviteUsernamePlaceholder")} aria-label={t("inviteUsernameLabel")} required maxLength={33} disabled={memberBusy} spellCheck={false} />
               <InlineSubmit label={t("sendInvite")} disabled={memberBusy} />
             </div>
           </form>
-        </Dialog>
+        </InviteDialog>
       ) : null}
 
       <div className="mt-8 space-y-12">

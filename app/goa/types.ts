@@ -597,6 +597,8 @@ export const DEFAULT_LIMITS: Limits = {
 };
 
 export interface InvitePreview {
+  /** What's behind the link; missing on one that no longer opens. */
+  about?: { description: string | null; people: number; startsOn: string | null; endsOn: string | null; items: number; challenges: number } | null;
   token?: string;
   kind?: "group" | "challenge";
   groupId: Id;

@@ -18,6 +18,8 @@ function setup() {
   });
   dom.window.HTMLDialogElement.prototype.showModal = () => undefined;
   dom.window.HTMLDialogElement.prototype.close = () => undefined;
+  // jsdom has no popovers; the selects and menus only need the calls to exist.
+  Object.assign(dom.window.HTMLElement.prototype, { showPopover: () => undefined, hidePopover: () => undefined });
   const root = createRoot(document.getElementById("root")!);
   return {
     dom,
@@ -66,6 +68,31 @@ test("the group header uses at most three member circles alongside the invite bu
     assert.equal(stack.children.length, 4);
     assert.equal(stack.querySelectorAll("span[title]").length, 2);
     assert.equal(invite.previousElementSibling?.textContent, "+2");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("the invite window names where its link leads: the group, or one of its running challenges", async () => {
+  const { root, cleanup } = setup();
+  const created: Array<{ challengeId?: string; replacesInviteId?: string }> = [];
+  const challenge = (id: string, title: string, status: "active" | "draft") => ({ id, title, status, groupId: "g" }) as unknown as ComponentProps<typeof GroupScreen>["challenges"][number];
+  const onCreateInvite: ComponentProps<typeof GroupScreen>["onCreateInvite"] = async (payload) => {
+    created.push({ challengeId: payload.challengeId, replacesInviteId: payload.replacesInviteId });
+    return { id: `link-${created.length}`, url: `http://localhost/invites/${created.length}` };
+  };
+  try {
+    await act(async () => root.render(withIntl(groupScreen({ onCreateInvite, challenges: [challenge("films", "Doze filmes", "active"), challenge("later", "Rascunho", "draft")] }))));
+    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Convidar pessoas"]')!.click());
+    const dialog = document.querySelector("dialog")!;
+    const options = () => [...dialog.querySelectorAll<HTMLButtonElement>('[aria-label="Quem abrir o link entra em"] [role="option"]')];
+    assert.deepEqual(options().map((option) => option.textContent), ["Grupo (só o grupo)", "Doze filmes"]);
+    assert.match(dialog.textContent ?? "", /entra no grupo(?! e)/);
+    await act(async () => options()[1].click());
+    // Nobody had the first link yet, so the one to the challenge takes its place.
+    assert.deepEqual(created, [{ challengeId: undefined, replacesInviteId: undefined }, { challengeId: "films", replacesInviteId: "link-1" }]);
+    assert.equal(dialog.querySelector<HTMLInputElement>("input[readonly]")?.value, "http://localhost/invites/2");
+    assert.match(dialog.textContent ?? "", /entra no grupo e no desafio/);
   } finally {
     await cleanup();
   }

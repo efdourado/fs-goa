@@ -219,6 +219,39 @@ function invitePayload(invite: InviteRow) {
   };
 }
 
+/** What's behind the link, said before anyone joins: the group's or challenge's own line and its few numbers. */
+export interface InviteAbout {
+  description: string | null;
+  people: number;
+  /** A challenge link's period and item count; a group link's running challenges. */
+  startsOn: string | null;
+  endsOn: string | null;
+  items: number;
+  challenges: number;
+}
+
+/** Only for a link that still opens (or someone already in): a dead link tells no more than its name. */
+async function inviteAbout(client: PoolClient, invite: InviteRow): Promise<InviteAbout | null> {
+  if (invite.challenge_id) {
+    return oneOrNull<InviteAbout>(
+      client,
+      `SELECT c.description, c.start_date::text AS "startsOn", c.end_date::text AS "endsOn", 0 AS challenges,
+              (SELECT count(*)::int FROM challenge_participants cp WHERE cp.challenge_id = c.id AND cp.removed_at IS NULL) AS people,
+              (SELECT count(*)::int FROM challenge_items ci WHERE ci.challenge_id = c.id AND ci.archived_at IS NULL) AS items
+         FROM challenges c WHERE c.id = $1 AND c.group_id = $2 AND c.deleted_at IS NULL`,
+      [invite.challenge_id, invite.group_id],
+    );
+  }
+  return oneOrNull<InviteAbout>(
+    client,
+    `SELECT g.description, NULL AS "startsOn", NULL AS "endsOn", 0 AS items,
+            (SELECT count(*)::int FROM group_members gm WHERE gm.group_id = g.id AND gm.removed_at IS NULL) AS people,
+            (SELECT count(*)::int FROM challenges c WHERE c.group_id = g.id AND c.status = 'active' AND c.deleted_at IS NULL) AS challenges
+       FROM groups g WHERE g.id = $1`,
+    [invite.group_id],
+  );
+}
+
 export async function previewInvite(token: string, session: SessionContext | null = null) {
   return withClient(async (client) => {
     const invite = await inviteByToken(token, client);
@@ -227,6 +260,7 @@ export async function previewInvite(token: string, session: SessionContext | nul
     const status = viewerStatus(invite, standing);
     return {
       ...invitePayload(invite),
+      about: status === "valid" || status === "member" || status === "participant" ? await inviteAbout(client, invite) : null,
       invitedBy: invite.invited_by,
       expiresAt: invite.expires_at.toISOString(),
       // The group to open from a dead challenge link, when they're in it.
@@ -246,12 +280,12 @@ export async function acceptInvite(session: SessionContext, token: string) {
       "SELECT invite_id FROM invite_redemptions WHERE invite_id = $1 AND user_id = $2",
       [invite.id, session.user.id],
     );
-    if (prior) return { ...invitePayload(invite), accepted: true, idempotent: true, alreadyMember: true };
+    if (prior) return { ...invitePayload(invite), about: await inviteAbout(client, invite), accepted: true, idempotent: true, alreadyMember: true };
     // Already where the link leads (an admin testing their own link, a member sent it twice): nothing to join,
     // and the link keeps its uses for the people it was meant for.
     const standing = await viewerStanding(client, invite, session.user.id);
     if (standing.member && (!invite.challenge_id || standing.participant)) {
-      return { ...invitePayload(invite), accepted: true, idempotent: true, alreadyMember: true };
+      return { ...invitePayload(invite), about: await inviteAbout(client, invite), accepted: true, idempotent: true, alreadyMember: true };
     }
 
     if (invite.challenge_id) {
@@ -328,6 +362,6 @@ export async function acceptInvite(session: SessionContext, token: string) {
       null,
       { kind: invite.challenge_id ? "challenge" : "group" },
     );
-    return { ...invitePayload(invite), accepted: true, idempotent: false, alreadyMember: false };
+    return { ...invitePayload(invite), about: await inviteAbout(client, invite), accepted: true, idempotent: false, alreadyMember: false };
   });
 }

@@ -402,7 +402,7 @@
     "inviteUsernamePlaceholder": "O envíalo a un @usuario",
     "sendingInvite": "Enviando invitación…",
     "sendInvite": "Enviar invitación",
-    "destinationLabel": "Destino",
+    "destinationLabel": "Quien abra el enlace entra en",
     "expiresLabel": "Caduca",
     "expires1": "1 día",
     "expires7": "7 días",
@@ -448,7 +448,11 @@
     "removeMemberBody": "{name} sale del grupo y se borra todo lo que registró aquí. Puedes volver a invitarle después, empezando de cero.",
     "leaveTitle": "¿Salir del grupo?",
     "usesOption": "{count, plural, one {# uso} other {# usos}}",
-    "newLink": "Nuevo enlace"
+    "newLink": "Nuevo enlace",
+    "destinationGroup": "{name} (solo el grupo)",
+    "destinationChallenges": "Grupo y desafío",
+    "opensGroup": "entra en el grupo",
+    "opensChallenge": "entra en el grupo y en el desafío"
   },
   "catalog": {
     "detailsTitle": "Sobre el ítem",
@@ -1064,7 +1068,9 @@
     "challengeMenu": "Opciones del desafío",
     "editChallenge": "Editar desafío",
     "copyChallenge": "Copiar desafío",
-    "deleteChallenge": "Eliminar desafío"
+    "deleteChallenge": "Eliminar desafío",
+    "invitePeople": "Invitar personas",
+    "inviteTitle": "Invitar al desafío"
   },
   "sessionLog": {
     "emptyAnswers": "Todavía no hay respuestas",
@@ -1369,11 +1375,7 @@
     "revoked": "Este enlace fue desactivado. Puede que uno más nuevo lo haya reemplazado.",
     "exhausted": "Este enlace ya se usó todas las veces que permitía.",
     "accepting": "Aceptando…",
-    "signInToAccept": "Entrar para aceptar",
-    "back": "Volver",
-    "acceptedTitle": "Todo listo.",
-    "acceptedBodyChallenge": "Entraste en el grupo <b>{groupName}</b> y ahora participas en el desafío <b>{challengeTitle}</b>.",
-    "acceptedBodyGroup": "Ahora participas en el grupo <b>{groupName}</b>.",
+    "joined": "Ya estás dentro",
     "openChallenge": "Abrir desafío",
     "openGroup": "Abrir grupo",
     "expiredOn": "Este enlace caducó el {date}.",
@@ -1382,14 +1384,16 @@
     "fullHint": "Alguien tiene que salir antes de que otra persona pueda entrar.",
     "askInviter": "Pide un enlace nuevo a <b>{invitedBy}</b>.",
     "askAnyone": "Pide un enlace nuevo a quien te lo envió.",
-    "alreadyMember": "Ya estás en este grupo.",
-    "alreadyParticipant": "Ya estás en este desafío.",
     "notFoundTitle": "Este enlace no lleva a ninguna parte",
     "notFoundBody": "Puede que se haya copiado mal, o que dejara de funcionar hace un tiempo. Pide uno nuevo a quien te lo envió.",
     "goHome": "Ir al inicio",
-    "alreadyTitle": "Ya estabas aquí.",
-    "alreadyBodyGroup": "Ya formas parte del grupo <b>{groupName}</b>.",
-    "alreadyBodyChallenge": "Ya estás en el desafío <b>{challengeTitle}</b>, en el grupo <b>{groupName}</b>."
+    "alreadyIn": "Ya estabas aquí",
+    "createToAccept": "Crear cuenta y entrar",
+    "haveAccount": "Ya tengo cuenta",
+    "period": "{start} a {end}",
+    "items": "{count, plural, one {# elemento} other {# elementos}}",
+    "people": "{count, plural, one {# persona} other {# personas}}",
+    "challenges": "{count, plural, one {# desafío abierto} other {# desafíos abiertos}}"
   },
   "account": {
     "profileSaved": "Perfil guardado.",

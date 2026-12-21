@@ -402,7 +402,7 @@
     "inviteUsernamePlaceholder": "Or send to an @username",
     "sendingInvite": "Sending invite…",
     "sendInvite": "Send invite",
-    "destinationLabel": "Destination",
+    "destinationLabel": "Whoever opens the link joins",
     "expiresLabel": "Expires",
     "expires1": "1 day",
     "expires7": "7 days",
@@ -448,7 +448,11 @@
     "removeMemberBody": "{name} leaves the group and their records here are deleted. You can invite them again later, starting from scratch.",
     "leaveTitle": "Leave the group?",
     "usesOption": "{count, plural, one {# use} other {# uses}}",
-    "newLink": "New link"
+    "newLink": "New link",
+    "destinationGroup": "{name} (just the group)",
+    "destinationChallenges": "Group and challenge",
+    "opensGroup": "joins the group",
+    "opensChallenge": "joins the group and the challenge"
   },
   "catalog": {
     "detailsTitle": "About the item",
@@ -1059,7 +1063,9 @@
     "challengeMenu": "Challenge options",
     "editChallenge": "Edit challenge",
     "copyChallenge": "Copy challenge",
-    "deleteChallenge": "Delete challenge"
+    "deleteChallenge": "Delete challenge",
+    "invitePeople": "Invite people",
+    "inviteTitle": "Invite to the challenge"
   },
   "sessionLog": {
     "emptyAnswers": "No answers yet",
@@ -1364,11 +1370,7 @@
     "revoked": "This link was switched off. A newer one may have replaced it.",
     "exhausted": "This link has been used as many times as it allows.",
     "accepting": "Accepting…",
-    "signInToAccept": "Sign in to accept",
-    "back": "Back",
-    "acceptedTitle": "All set.",
-    "acceptedBodyChallenge": "You joined the group <b>{groupName}</b> and now take part in the challenge <b>{challengeTitle}</b>.",
-    "acceptedBodyGroup": "You're now part of the group <b>{groupName}</b>.",
+    "joined": "You're in",
     "openChallenge": "Open challenge",
     "openGroup": "Open group",
     "expiredOn": "This link expired on {date}.",
@@ -1377,14 +1379,16 @@
     "fullHint": "Someone needs to leave before anyone else can join.",
     "askInviter": "Ask <b>{invitedBy}</b> for a new link.",
     "askAnyone": "Ask whoever sent it for a new link.",
-    "alreadyMember": "You're already in this group.",
-    "alreadyParticipant": "You're already in this challenge.",
     "notFoundTitle": "This link doesn't lead anywhere",
     "notFoundBody": "It may have been copied wrong, or it stopped working a while ago. Ask whoever sent it for a new one.",
     "goHome": "Go to Home",
-    "alreadyTitle": "You were already in.",
-    "alreadyBodyGroup": "You're already part of the group <b>{groupName}</b>.",
-    "alreadyBodyChallenge": "You're already in the challenge <b>{challengeTitle}</b>, in the group <b>{groupName}</b>."
+    "alreadyIn": "You're already in",
+    "createToAccept": "Create an account and join",
+    "haveAccount": "I already have an account",
+    "period": "{start} to {end}",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "people": "{count, plural, one {# person} other {# people}}",
+    "challenges": "{count, plural, one {# open challenge} other {# open challenges}}"
   },
   "account": {
     "profileSaved": "Profile saved.",

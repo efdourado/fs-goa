@@ -17,6 +17,7 @@ import { ChallengeResults, useChallengeStory, usePreviewStory } from "../story/f
 import { StoryView } from "../story/view";
 import { ChallengeCopyDialog, ChallengeDeleteDialog, type CopyTarget } from "./challenge-actions";
 import { ChallengeDock } from "../bottom-dock";
+import { type CreateInvite, InviteDialog, useInviteLink } from "../invite-dialog";
 import dynamic from "next/dynamic";
 import { SharedGlyph } from "../shared-responses";
 import { SessionLog, type SessionPayload, type SessionSaveResult, sessionSpecOf } from "../session-log";
@@ -88,6 +89,9 @@ import {
 
 // Loaded when first opened: it brings the PDF's own fonts and print sheet.
 const ExportModal = dynamic(() => import("../export/export-modal").then((module) => module.ExportModal), { ssr: false });
+
+/** Stands in where nobody may invite: the window never opens there. */
+const noInvite: CreateInvite = async () => ({});
 
 function ratingChoices(config?: FieldConfig): number[] {
   const min = config?.min ?? 0;
@@ -1310,6 +1314,7 @@ export function ParticipantChallengeScreen({
   onReload,
   onRevealItem,
   onCreateChallengeInvite,
+  invite,
   preview = false,
   previewActions,
   previewEndActions,
@@ -1342,6 +1347,8 @@ export function ParticipantChallengeScreen({
   onRevealItem?: (itemId: Id) => Promise<void>;
   /** Managers: makes a link that brings someone into the group and straight into this challenge. */
   onCreateChallengeInvite?: () => Promise<string>;
+  /** Managers of a group's running challenge: the menu's invite window, whose link also takes people into the challenge. */
+  invite?: { groupName: string; onCreate: CreateInvite };
   /** Read-only public view (a published template): drops the Today tab and every
    *  entry form, keeps the header + rules + schedule + the Results showcase. */
   preview?: boolean;
@@ -1371,11 +1378,13 @@ export function ParticipantChallengeScreen({
   const [addingItems, setAddingItems] = useState(false);
   // The PDF log, over the challenge.
   const [exporting, setExporting] = useState(false);
-  const [heroDialog, setHeroDialog] = useState<"copy" | "delete" | null>(null);
+  const [heroDialog, setHeroDialog] = useState<"invite" | "copy" | "delete" | null>(null);
+  const inviteLink = useInviteLink(invite?.onCreate ?? noInvite, challenge.id);
   const closeExport = useCallback(() => setExporting(false), []);
   // The hero's options: only what this person may do to the challenge (everyone in it may take its PDF).
   const heroMenu = [
     ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
+    ...(invite ? [{ label: t("invitePeople"), onSelect: () => { setHeroDialog("invite"); inviteLink.ensure(); } }] : []),
     ...(preview ? [] : [{ label: tExport("button"), onSelect: () => setExporting(true) }]),
     ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
     ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
@@ -1850,6 +1859,7 @@ export function ParticipantChallengeScreen({
         </div>
         <ChallengeCoverRules rules={ruleSections} />
       </section>
+      {heroDialog === "invite" && invite ? <InviteDialog title={t("inviteTitle")} groupName={invite.groupName} link={inviteLink} onClose={() => setHeroDialog(null)} /> : null}
       {heroDialog === "copy" && onDuplicate && onOpenCopy ? <ChallengeCopyDialog challenge={challenge} duplicateTargets={duplicateTargets ?? []} onDuplicate={onDuplicate} onOpenCopy={onOpenCopy} onClose={() => setHeroDialog(null)} /> : null}
       {heroDialog === "delete" && onDeleteChallenge ? <ChallengeDeleteDialog challenge={challenge} onDelete={onDeleteChallenge} onClose={() => setHeroDialog(null)} /> : null}
 
