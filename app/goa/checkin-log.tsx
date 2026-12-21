@@ -17,6 +17,7 @@ import {
   sumBefore,
   weekStreak,
 } from "./checkin-days";
+import { CommentEditor } from "./comment-editor";
 import { Dialog } from "./dialog";
 import { useGoaFormat } from "./format";
 import { Segmented } from "./Segmented";
@@ -713,14 +714,15 @@ function CounterEditor({
       {notes.map((note) => (
         <div key={note.id}>
           <label className={labelClass} htmlFor={`checkin-note-${note.id}`}>{note.label}<small className="ml-2 font-light text-[var(--muted)]">{t("optional")}</small></label>
-          <textarea
+          <CommentEditor
             id={`checkin-note-${note.id}`}
             className={inputClass}
             rows={note.config?.multiline ? 3 : 1}
             maxLength={note.config?.maxLength}
+            ariaLabel={note.label}
             value={noteValues[note.id as Id] ?? ""}
             disabled={disabled}
-            onChange={(event) => setNoteValues((current) => ({ ...current, [note.id as Id]: event.target.value }))}
+            onChange={(next) => setNoteValues((current) => ({ ...current, [note.id as Id]: next }))}
           />
         </div>
       ))}

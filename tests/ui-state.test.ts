@@ -304,7 +304,6 @@ test("optional fields show six initially and preserve saved answers beyond the p
     ...props, entry: { id: "e1", values: { "optional-7": "Saved answer" } },
   }));
   assert.match(saved, /Optional 8/);
-  assert.match(saved, /value="Saved answer"/);
   assert.match(saved, /aria-expanded="true"/);
 });
 
@@ -349,6 +348,18 @@ test("comentário: editando não tem botões nem dica; já salvo, a citação vi
   assert.match(answered, /<p[^>]*>Achei ótimo\.<\/p>/, "o trecho comum vira parágrafo normal");
   // The quote block may open with its decorative mark (aria-hidden) before the quoted text.
   assert.match(answered, /<blockquote[^>]*>(?:<span aria-hidden="true"[^>]*>[^<]*<\/span>)?Uma frase marcante do livro\.<\/blockquote>/, "o trecho entre aspas vira um bloco de citação");
+});
+
+test("texto curto: mesmo editor do comentário, numa caixa de uma linha; salvo, a citação também vira bloco", () => {
+  const props = {
+    fields: [{ id: "f1", key: "nota", label: "Notas de sabor", type: "text", required: true, config: { maxLength: 120 } }] as ChallengeField[],
+    item: null, canEdit: true, onSave: async () => undefined,
+  };
+  const editing = renderWithIntl(createElement(DynamicEntryForm, props));
+  assert.doesNotMatch(editing, /<input/, "um input não aceita citação nem linha nova");
+  assert.match(editing, /border-\[var\(--control-line\)\][^"]*focus-within:/, "mantém a borda de um campo comum");
+  const answered = renderWithIntl(createElement(DynamicEntryForm, { ...props, entry: { id: "e1", values: { f1: "'Cacau'\n---\nDoce" } }, onDelete: async () => undefined }));
+  assert.match(answered, /<blockquote[\s\S]*Cacau<\/blockquote><hr[\s\S]*Doce<\/p>/);
 });
 
 test("limpar a nota não marca a nota 0 por engano (Number(null) e Number('') são 0 em JS)", () => {

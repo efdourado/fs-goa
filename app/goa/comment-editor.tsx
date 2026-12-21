@@ -14,10 +14,10 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { cx, inputClass } from "./ui";
 
-// The page's own hairline, not the stronger control border: a comment box shouldn't shout. The editor isn't an
-// input, so the field's focus ring answers to focus anywhere inside it.
-const boxClass = inputClass
-  .replace("border-[var(--control-line)]", "border-[var(--line)]")
+// The page's own hairline, not the stronger control border: a comment box shouldn't shout.
+const commentClass = inputClass.replace("border-[var(--control-line)]", "border-[var(--line)]");
+/** The editor isn't an input, so the field's focus ring answers to focus anywhere inside it. */
+const boxOf = (className: string) => className
   .replace("focus:border-[var(--field-focus)] focus:shadow-[0_0_0_2px_var(--field-halo)]", "focus-within:border-[var(--field-focus)] focus-within:shadow-[0_0_0_2px_var(--field-halo)]");
 
 const OPENS_QUOTE = /^['‘]/;
@@ -77,6 +77,8 @@ export function docToComment(doc: PMNode): string {
 // A quote holds lines of text, never a rule or another quote.
 const Quote = Blockquote.extend({ content: "paragraph+" });
 
+const ROWS = { 1: "min-h-[1lh]", 2: "min-h-[2lh]", 3: "min-h-[3lh]" };
+
 /** Refuses any edit that would take the stored text past the field's limit (deleting is always allowed). */
 function lengthLimit(maxLength?: number) {
   return Extension.create({
@@ -89,6 +91,17 @@ function lengthLimit(maxLength?: number) {
           const length = docToComment(tr.doc).length;
           return length <= maxLength || length <= docToComment(state.doc).length;
         },
+        props: {
+          // Pasted text that doesn't fit goes in up to the limit, as in a plain input, instead of not at all.
+          handlePaste: (view, event) => {
+            const text = event.clipboardData?.getData("text/plain") ?? "";
+            const { from, to } = view.state.selection;
+            const room = maxLength - docToComment(view.state.doc).length + view.state.doc.textBetween(from, to, "\n").length;
+            if (text.length <= room) return false;
+            if (room > 0) view.pasteText(text.slice(0, room));
+            return true;
+          },
+        },
       })];
     },
   });
@@ -98,13 +111,17 @@ function lengthLimit(maxLength?: number) {
  * The comment box, written the way it prints: `---` and a rule appears, `>` and a space at the start of a line and
  * the line turns into a quote, big mark and all (Enter on an empty line inside it steps back out). What's
  * stored is the same plain text as ever, so a saved comment, the results and the story images read it unchanged.
+ *
+ * `className` and `rows` dress it as another field: a short text field is a one-line box that grows with its lines.
  */
-export function CommentEditor({ id, value, maxLength, disabled, ariaLabel, onChange }: {
+export function CommentEditor({ id, value, maxLength, disabled, ariaLabel, className, rows, onChange }: {
   id: string;
   value: string;
   maxLength?: number;
   disabled?: boolean;
   ariaLabel?: string;
+  className?: string;
+  rows?: 1 | 2 | 3;
   onChange: (value: string) => void;
 }) {
   // The text last handed up: a value coming back down that matches it is our own echo, not a reset.
@@ -123,7 +140,7 @@ export function CommentEditor({ id, value, maxLength, disabled, ariaLabel, onCha
         role: "textbox",
         "aria-multiline": "true",
         ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
-        class: "goa-comment-editor min-h-[4.5rem] whitespace-pre-wrap break-words leading-6 outline-none",
+        class: cx("goa-comment-editor whitespace-pre-wrap break-words outline-none", rows ? ROWS[rows] : "min-h-[4.5rem] leading-6"),
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -142,8 +159,19 @@ export function CommentEditor({ id, value, maxLength, disabled, ariaLabel, onCha
 
   useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
 
+  // A label only reaches inputs by itself: a click on this field's lands in the text too.
+  useEffect(() => {
+    if (!editor) return;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element;
+      if (target.closest?.("label")?.htmlFor === id && !editor.view.dom.parentElement?.contains(target)) editor.commands.focus("end");
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [editor, id]);
+
   return (
-    <div role="presentation" className={cx(boxClass, "cursor-text", disabled && "cursor-not-allowed text-[var(--muted)]")} onMouseDown={(event) => {
+    <div role="presentation" className={cx(boxOf(className ?? commentClass), "cursor-text", disabled && "cursor-not-allowed text-[var(--muted)]")} onMouseDown={(event) => {
       // A click in the box's padding still lands in the text, as in a textarea.
       if (editor && event.target === event.currentTarget) { event.preventDefault(); editor.commands.focus("end"); }
     }}>

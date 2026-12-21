@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { logRange } from "./checkin-days";
 import { checkinGroups, mainGroupOf, nextGroupKey } from "./checkin-groups";
 import { CheckinLog, type LogRecord } from "./checkin-log";
+import { CommentEditor } from "./comment-editor";
 
 import { BottomSheet } from "./bottom-sheet";
 import { useCatalogPropertyText } from "./catalog-views";
@@ -15,7 +16,7 @@ import { DeleteButton, DeleteConfirm } from "./dialog";
 import { useGoaFormat } from "./format";
 import { useLibraryName } from "./libraries";
 import type { CatalogItem, ChallengeDetail, ChallengeField, Entry, EntryTypeView, FieldConfig, Id } from "./types";
-import { Button, cardClass, CircleMinusIcon, cx, EmptyState, FaceEmptyState, inputClass, labelClass, Select, StatusMessage } from "./ui";
+import { Button, cardClass, CircleMinusIcon, CommentText, cx, EmptyState, FaceEmptyState, inputClass, labelClass, Select, StatusMessage } from "./ui";
 import { dateKeyInSaoPaulo, displayAnswer, findMissingRequiredField, valuesAsRecord } from "./utils";
 
 /** The check-in and the type of record it holds — a workout and its exercise records. */
@@ -119,10 +120,10 @@ function CellInput({ field, value, disabled, id, onChange, className }: {
   if (field.type === "date") {
     return <input id={id} className={cls} type="date" disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)} />;
   }
-  if (field.config?.multiline) {
-    return <textarea id={id} className={cls} rows={2} maxLength={field.config.maxLength} disabled={disabled} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} />;
-  }
-  return <input id={id} className={cls} maxLength={field.config?.maxLength} disabled={disabled} value={String(value ?? "")} onChange={(event) => onChange(event.target.value)} />;
+  return (
+    <CommentEditor id={id} className={cls} rows={field.config?.multiline ? 2 : 1} maxLength={field.config?.maxLength} disabled={disabled} ariaLabel={field.label}
+      value={String(value ?? "")} onChange={onChange} />
+  );
 }
 
 /** Numbers read best untouched; everything else reads the way the form showed it. */
@@ -680,7 +681,7 @@ export function SessionLog({
                             const value = number !== null ? `${nf.number(number, { maximumFractionDigits: 2 })}${field.config?.unit ? ` ${field.config.unit}` : ""}` : showValue(field, raw);
                             return <span key={field.id} className={cx("flex min-w-0 max-w-full flex-col gap-0.5 break-words", field.type === "text" ? "basis-full lg:min-w-32 lg:basis-40 lg:flex-1" : "min-w-16")}>
                               <span className="text-[11px] leading-4 text-[var(--muted)]">{field.label}</span>
-                              <span className={cx("text-[var(--ink)]", field.type === "text" ? "text-sm leading-relaxed" : "text-lg font-medium leading-6 tabular-nums")}>{value}</span>
+                              <span className={cx("text-[var(--ink)]", field.type === "text" ? "text-sm leading-relaxed" : "text-lg font-medium leading-6 tabular-nums")}>{field.type === "text" ? <CommentText text={value} /> : value}</span>
                             </span>;
                           })}
                         </span>
@@ -904,7 +905,7 @@ export function SessionLog({
             {visitFields.length ? (
               <div className="space-y-3">
                 {visitFields.map((field) => (
-                  <label className="block" key={field.id}>
+                  <label className="block" key={field.id} htmlFor={`visit-${field.id}`}>
                     <span className={labelClass}>{field.label}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={tf("required")}>*</span> : <small className="ml-2 font-light text-[var(--muted)]">{tf("optional")}</small>}</span>
                     <CellInput id={`visit-${field.id}`} field={field} disabled={disabled} value={visitValues[field.id as Id]} onChange={(value) => { setVisitValues((current) => ({ ...current, [field.id as Id]: value })); }} />
                   </label>

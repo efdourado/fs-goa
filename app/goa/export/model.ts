@@ -1,5 +1,5 @@
 import type { ChallengeDetail, ChallengeField, ChallengeItem, Entry, EntryPurpose, EntryTypeView, Id } from "../types";
-import { dateKeyInSaoPaulo, displayAnswer, entryRatingReader, formatRuntime, valuesAsRecord } from "../utils";
+import { dateKeyInSaoPaulo, displayAnswer, entryRatingReader, formatRuntime, parseCommentBlocks, valuesAsRecord } from "../utils";
 
 /**
  * The exported log of a challenge, shaped for the printable document: who took part, the items in
@@ -321,7 +321,7 @@ export function buildExportModel(input: {
       const numeric = field.type === "number" && Number.isFinite(Number(record[key])) ? Number(record[key]) : null;
       values.push({
         label: field.label, text, type: field.type, number: numeric, unit: field.config?.unit ?? null,
-        long: field.type === "text" && (Boolean(field.config?.multiline) || text.length > 48),
+        long: field.type === "text" && (Boolean(field.config?.multiline) || text.length > 48 || text.includes("\n") || parseCommentBlocks(text).some((block) => block.kind !== "text")),
         required: Boolean(field.required),
         ...(isScoreField(field) ? { score: true } : {}),
         ...(field.type === "rating" ? { scale: field.config?.max ?? 5 } : {}),

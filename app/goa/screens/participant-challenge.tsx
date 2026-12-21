@@ -426,23 +426,23 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
       return (
         <div key={field.id} data-field-id={field.id}>
           <label className={labelIsHeading ? "sr-only" : labelClass} htmlFor={field.type === "rating" || field.type === "boolean" ? undefined : id}>{field.label}{readOnlyInline ? <span className="ml-1 font-normal text-[var(--muted)]">{t("readOnlyInline")}</span> : null}{field.required ? <span className="ml-1 text-[var(--main-2)]" aria-label={t("required")}>*</span> : <small className="ml-1.5 font-light text-[var(--muted)]"><span aria-hidden="true">· </span>{t("optional")}</small>}</label>
-          {field.type === "text" && field.config?.multiline ? (
+          {field.type === "text" ? (
             live ? (
               <CommentEditor
                 id={id}
                 value={String(value ?? "")}
-                maxLength={field.config.maxLength}
+                maxLength={field.config?.maxLength}
                 disabled={busy}
                 ariaLabel={field.label}
+                {...(field.config?.multiline ? {} : { className: inputClass, rows: 1 as const })}
                 onChange={(next) => setValue(field, next)}
               />
             ) : (
-              <div id={id} className={cx(softInputClass, "min-h-11 py-2.5")}>
+              <div id={id} className={field.config?.multiline ? cx(softInputClass, "min-h-11 py-2.5") : cx(inputClass.replace("text-[var(--ink)]", "text-[var(--muted)]"), "break-words")}>
                 <CommentText text={String(value ?? "")} />
               </div>
             )
           ) : null}
-          {field.type === "text" && !field.config?.multiline ? <input id={id} className={inputClass} value={String(value ?? "")} maxLength={field.config?.maxLength} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value)} /> : null}
           {field.type === "number" ? <input id={id} className={inputClass} type="number" inputMode="decimal" min={field.config?.min} max={field.config?.max} step={field.config?.step ?? "any"} value={typeof value === "number" || typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value === "" ? "" : Number(event.target.value))} /> : null}
           {field.type === "date" ? <input id={id} className={inputClass} type="date" value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(event) => setValue(field, event.target.value)} /> : null}
           {field.type === "select" ? <Select id={id} value={typeof value === "string" ? value : ""} disabled={!live || busy} onChange={(next) => setValue(field, next)} options={[{ value: "", label: t("select") }, ...(field.config?.options ?? []).filter((option) => !option.archived || (option.id ?? option.value ?? option.label) === value).map((option) => ({ value: option.id ?? option.value ?? option.label, label: `${option.label}${option.archived ? ` ${t("optionArchived")}` : ""}` }))]} /> : null}
