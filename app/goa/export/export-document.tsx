@@ -3,19 +3,18 @@
 import { StateButton } from "../state-button";
 
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { type CSSProperties, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { monthCells } from "../checkin-days";
 import { CloseIcon, cx, modalIconButtonClass } from "../ui";
 import type { ChallengeDetail, Entry, Id } from "../types";
-import { dateKeyInSaoPaulo, parseCommentBlocks } from "../utils";
+import { parseCommentBlocks } from "../utils";
 import {
   buildExportModel, coverLines, longestStreak, type DocChapter, type DocColor, type DocEntry, type DocItem,
   type DocFact, type DocMark, type DocMonthFact, type DocMonthLine, type DocPerson, type DocStat, type ExportModel,
 } from "./model";
 
 type Section = "cover" | "rules" | "items" | "diary" | "records";
-const SECTIONS: Section[] = ["cover", "rules", "items", "diary", "records"];
 
 function tone(color: DocColor | undefined): string {
   return color ? `xd-c-${color}` : "";
@@ -36,11 +35,14 @@ function useDoc() {
   const format = useFormatter();
   const locale = useLocale();
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
+  const score = useMemo(() => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [locale]);
   // A property's number (an altitude, a harvest year): grouped only from five digits, so 2025 never reads "2.025".
   const plain = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: "min2" }), [locale]);
   return {
     t,
     n: (value: number) => number.format(value),
+    /** The ranking score, to two decimals like everywhere else it ranks. */
+    score: (value: number) => score.format(value),
     plain: (value: number) => plain.format(value),
     day: (day: string | null, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) =>
       day ? format.dateTime(dayDate(day), options as never) : "—",
@@ -61,12 +63,13 @@ function Dots({ value, max }: { value: number; max: number }) {
   );
 }
 
+/** A comment as on the app's words page: the quote mark is drawn, so marks typed around a passage are left out. */
 function CommentBlocks({ text }: { text: string }) {
   return (
     <>
       {parseCommentBlocks(text).map((block, index) =>
         block.kind === "divider" ? <hr key={index} />
-          : block.kind === "quote" ? <blockquote key={index}>{block.text}</blockquote>
+          : block.kind === "quote" ? <blockquote key={index}>{block.text.replace(/^["“”]\s*/, "").replace(/\s*["“”]$/, "")}</blockquote>
             : <p key={index}>{block.text}</p>,
       )}
     </>
@@ -148,10 +151,14 @@ function ratingNumber(value: DocEntry["values"][number]): number | null {
  * value as a ledger line in two columns (the label, a dotted lead, the answer), a hairline under each. The comments
  * follow as paragraphs.
  */
-function EntryBody({ entry, doc, showDates }: { entry: DocEntry; doc: Doc; showDates: boolean }) {
+function EntryBody({ entry, doc, showDates, ledgerOnly = false }: {
+  entry: DocEntry; doc: Doc; showDates: boolean;
+  /** In a narrow column, the ratings are ledger lines like every other short answer. */
+  ledgerOnly?: boolean;
+}) {
   const short = entry.values.filter((value) => !value.long && printed(value, showDates));
-  const ratings = short.filter((value) => ratingNumber(value) !== null);
-  const rest = short.filter((value) => ratingNumber(value) === null);
+  const ratings = ledgerOnly ? [] : short.filter((value) => ratingNumber(value) !== null);
+  const rest = short.filter((value) => !ratings.includes(value));
   const long = entry.values.filter((value) => value.long);
   return (
     <>
@@ -201,13 +208,13 @@ function wavyCircle(cx: number, cy: number, radius: number, waves = 10, depth = 
  * and the letdown are named, and a wavy-edged seal marks the average. Drawn in mm (1 unit = 1 mm of the 178 mm page).
  */
 function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
-  const rated = model.chapters.flatMap((chapter) => chapter.items).filter((item) => item.ratingAvg !== null);
+  const rated = model.chapters.flatMap((chapter) => chapter.items).filter((item) => item.score !== null);
   if (!rated.length) return null;
   const W = 178;
   const left = 8;
   const right = W - 8;
-  const top = Math.max(model.ratingMax, ...rated.map((item) => item.ratingAvg!));
-  const low = Math.min(...rated.map((item) => item.ratingAvg!));
+  const top = Math.max(model.ratingMax, ...rated.map((item) => item.score!));
+  const low = Math.min(...rated.map((item) => item.score!));
   // From half a point under the lowest average (on a half-point line) to the top of the scale.
   const halfFrom = Math.max(0, Math.floor((low - 0.5) * 2) / 2);
   const step = top - halfFrom > 3 ? 1 : 0.5;
@@ -217,7 +224,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   // Ties share a column; the columns are what's drawn.
   const columns = new Map<number, DocItem[]>();
   for (const item of rated) {
-    const key = Math.round(item.ratingAvg! * 10) / 10;
+    const key = Math.round(item.score! * 10) / 10;
     columns.set(key, [...(columns.get(key) ?? []), item]);
   }
   const best = model.champion;
@@ -234,14 +241,14 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   const axis = labels + 6 + tallest * gap;
   const height = axis + 25;
   const positionOf = (item: DocItem) => {
-    const key = Math.round(item.ratingAvg! * 10) / 10;
+    const key = Math.round(item.score! * 10) / 10;
     const column = columns.get(key)!;
     // An overflowing column's top slot is the "⋮"; the leader line stops above it.
     const slots = column.length > STACK ? STACK : column.length;
     return { cx: x(key), cy: axis - r - 1.2 - column.indexOf(item) * gap, columnTop: axis - r - 1.2 - (slots - 1) * gap - r };
   };
   // A label near an edge reads inwards; two close labels split left and right.
-  const close = best && worst ? Math.abs(x(best.ratingAvg!) - x(worst.ratingAvg!)) < 44 : false;
+  const close = best && worst ? Math.abs(x(best.score!) - x(worst.score!)) < 44 : false;
   const anchor = (cx: number, side: "best" | "worst") => close ? (side === "best" ? "start" : "end") : cx < left + 22 ? "start" : cx > right - 22 ? "end" : "middle";
   const ticks: number[] = [];
   for (let value = from; value <= top + 1e-9; value += step) ticks.push(Math.round(value * 10) / 10);
@@ -254,7 +261,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
       <g key={side}>
         <line x1={cx} x2={cx} y1={labels - 5} y2={columnTop - 1.2} stroke="#1b1b1f" strokeWidth={0.35} strokeDasharray={side === "worst" ? "0.8 0.8" : undefined} />
         <text x={tx} y={5} fontSize={4.2} fontWeight={600} textAnchor={textAnchor}>{item.title}</text>
-        <text x={tx} y={10} fontSize={3.4} textAnchor={textAnchor} className="soft">{doc.t(side === "best" ? "plotBest" : "plotWorst", { value: doc.n(item.ratingAvg!) })}</text>
+        <text x={tx} y={10} fontSize={3.4} textAnchor={textAnchor} className="soft">{doc.t(side === "best" ? "plotBest" : "plotWorst", { value: item.ranked ? doc.score(item.score!) : doc.n(item.score!) })}</text>
       </g>
     );
   };
@@ -276,7 +283,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
         })}
         {rated.map((item) => {
           const { cx, cy } = positionOf(item);
-          const column = columns.get(Math.round(item.ratingAvg! * 10) / 10)!;
+          const column = columns.get(Math.round(item.score! * 10) / 10)!;
           if (column.indexOf(item) >= shownIn(column)) return null;
           if (item === best) return <circle key={item.id} cx={cx} cy={cy} r={r + 0.6} fill="#1b1b1f" />;
           if (item === worst) return <circle key={item.id} cx={cx} cy={cy} r={r} fill="#faf8f3" stroke="#1b1b1f" strokeWidth={0.6} />;
@@ -295,7 +302,7 @@ function ScorePlot({ model, doc }: { model: ExportModel; doc: Doc }) {
   );
 }
 
-function Cover({ challenge, model, doc, footer }: { challenge: ChallengeDetail; model: ExportModel; doc: Doc; footer?: ReactNode }) {
+function Cover({ challenge, model, doc }: { challenge: ChallengeDetail; model: ExportModel; doc: Doc }) {
   // A zero says nothing on a cover (a challenge that hasn't started yet): only the numbers there are.
   const stats = model.stats.filter((stat) => !("value" in stat) || stat.value > 0);
   const lines = coverLines(challenge.title);
@@ -328,7 +335,6 @@ function Cover({ challenge, model, doc, footer }: { challenge: ChallengeDetail; 
           {stats.map((stat) => <StatBlock key={stat.kind} stat={stat} doc={doc} />)}
         </div>
       ) : <div className="xd-stats-none" />}
-      {footer}
     </section>
   );
 }
@@ -351,18 +357,25 @@ function HowItWorks({ challenge, doc }: { challenge: ChallengeDetail; doc: Doc }
   return (
     <section className="xd-page">
       <h2 className="xd-h2">{doc.t("rulesTitle")}</h2>
-      <p className="xd-lede">{doc.t("rulesLede")}</p>
-      <ol className="xd-rules">
+      {/* One card for all of them; it may run onto the next page, a rule never splits. */}
+      <ol className="xd-card is-long xd-rules">
         {rules.map((rule, index) => (
           <li key={index}>
-            <b>{rule.title}</b>{rule.description ? <span className="xd-rule-text">{rule.description}</span> : null}
-            {rule.topics?.length ? (
-              <ol>
-                {rule.topics.map((topic, topicIndex) => (
-                  <li key={topicIndex}><span>{index + 1}.{topicIndex + 1}</span><b>{topic.title}</b>{topic.description ? <span className="xd-rule-text">{topic.description}</span> : null}</li>
-                ))}
-              </ol>
-            ) : null}
+            <span className="xd-rule-number">{index + 1}</span>
+            <div>
+              <h3>{rule.title}</h3>
+              {rule.description ? <p className="xd-rule-text">{rule.description}</p> : null}
+              {rule.topics?.length ? (
+                <ol>
+                  {rule.topics.map((topic, topicIndex) => (
+                    <li key={topicIndex}>
+                      <h4><span>{index + 1}.{topicIndex + 1}</span>{topic.title}</h4>
+                      {topic.description ? <p className="xd-rule-text">{topic.description}</p> : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </div>
           </li>
         ))}
       </ol>
@@ -371,21 +384,16 @@ function HowItWorks({ challenge, doc }: { challenge: ChallengeDetail; doc: Doc }
 }
 
 /**
- * One row per person on an item card: their scores on one line (the expectation first, it came first) and
- * their comments under it. The entry types and days are left out: the field label already says "Nota",
- * and when it happened lives in the "When" tile and the diary.
- */
-/**
- * One row per person. `scoreShown`: the card's tile already is the score (one person), so a rating entry's single
- * rating isn't repeated in the row; several rating fields (criteria) stay, since the tile only holds their average.
+ * One row per person on an item card: their scores on one line (the expectation first, it came first) and their
+ * comments under it, without the entry types: the field label already says "Nota". `scoreShown`: the rating beside
+ * the title already is this one person's, so an entry's single rating isn't repeated in the row; several rating
+ * fields (criteria) stay, since the title only holds their average.
  */
 function byPerson(entries: DocEntry[], scoreShown = false): DocEntry[] {
   const rows = new Map<string, DocEntry[]>();
   for (const entry of entries) rows.set(entry.personKey, [...(rows.get(entry.personKey) ?? []), entry]);
   return [...rows.values()].map((own) => {
     const ordered = [...own].sort((a, b) => Number(b.purpose === "expectation") - Number(a.purpose === "expectation"));
-    // The tile is the score: a score that comes from one field isn't said again in the row. When several fields make
-    // it up, the tile holds their average and each one still tells something.
     const values = ordered.flatMap((entry) => {
       const scored = entry.values.filter((value) => value.score);
       return scoreShown && entry.rating !== null && scored.length === 1 ? entry.values.filter((value) => value !== scored[0]) : entry.values;
@@ -398,6 +406,104 @@ function byPerson(entries: DocEntry[], scoreShown = false): DocEntry[] {
   });
 }
 
+interface PersonBlock {
+  key: string;
+  /** Their one rating of the title, printed big beside the name. */
+  rating: { value: number; max: number } | null;
+  /** What they expected, the open dot on their line. */
+  expected: { value: number; max: number } | null;
+  /** Everything else they answered (criteria, other fields, comments). */
+  entry: DocEntry | null;
+  progress: DocItem["progress"];
+}
+
+/** An item's log as one block per person, in the challenge's order, with the rating and the expectation taken out for the line. */
+function personBlocks(item: DocItem, people: Map<string, DocPerson>, ratingMax: number): PersonBlock[] {
+  const order = [...people.keys()];
+  const place = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+  const keys = [...new Set([...item.entries.map((entry) => entry.personKey), ...item.progress.map((row) => row.personKey)])]
+    .sort((a, b) => place(a) - place(b));
+  return keys.map((key) => {
+    const own = item.entries.filter((entry) => entry.personKey === key);
+    const drawn = new Set<DocEntry["values"][number]>();
+    const expectations = own.filter((entry) => entry.purpose === "expectation").flatMap((entry) => entry.values.filter((value) => ratingNumber(value) !== null));
+    const expected = expectations.length === 1 ? expectations[0] : null;
+    if (expected) drawn.add(expected);
+    const typed = own.filter((entry) => entry.rating !== null).flatMap((entry) => {
+      const scored = entry.values.filter((value) => value.score);
+      return scored.length ? scored : entry.values.filter((value) => ratingNumber(value) !== null);
+    });
+    // A rating made of one field is said by the big number; criteria stay below it, which only holds their average.
+    if (typed.length === 1) drawn.add(typed[0]);
+    const value = item.ratings.find((rating) => rating.personKey === key)?.value ?? null;
+    return {
+      key,
+      rating: value !== null ? { value, max: typed[0]?.scale ?? ratingMax } : null,
+      expected: expected ? { value: ratingNumber(expected)!, max: expected.scale ?? ratingMax } : null,
+      entry: byPerson(own.map((entry) => ({ ...entry, values: entry.values.filter((row) => !drawn.has(row)) })))[0] ?? null,
+      progress: item.progress.filter((row) => row.personKey === key),
+    };
+  });
+}
+
+/** From what they expected (open dot, its small number under it) to the rating they gave (full dot), on one scale. */
+function RatingLine({ rating, expected, doc }: Pick<PersonBlock, "rating" | "expected"> & { doc: Doc }) {
+  if (!rating && !expected) return null;
+  const at = (point: { value: number; max: number }) => Math.max(0, Math.min(100, (point.value / point.max) * 100));
+  const to = rating ? at(rating) : null;
+  const from = expected ? at(expected) : null;
+  return (
+    <div className={cx("xd-line-track", from !== null && "has-expected")}>
+      <i className="rail" aria-hidden="true" />
+      {to !== null && from !== null ? <i className="move" aria-hidden="true" style={{ left: `${Math.min(to, from)}%`, width: `${Math.abs(to - from)}%` }} /> : null}
+      {/* Exactly as expected: the open dot becomes a ring around the full one. */}
+      {from !== null ? <i className={cx("open", from === to && "is-met")} aria-hidden="true" style={{ left: `${from}%` }} /> : null}
+      {to !== null ? <i className="full" aria-hidden="true" style={{ left: `${to}%` }} /> : null}
+      {from !== null ? <small style={{ left: `${from}%` }}>{doc.n(expected!.value)}</small> : null}
+    </div>
+  );
+}
+
+/** How many people sit side by side: two or four in pairs, otherwise three; pairs too when somebody wrote a lot. */
+function peopleColumns(blocks: PersonBlock[]): number {
+  const wordy = blocks.some((block) => block.entry?.values.some((value) => value.long && value.text.length > 320));
+  if (blocks.length <= 2) return Math.max(1, blocks.length);
+  return blocks.length === 4 || wordy ? 2 : 3;
+}
+
+/** The people of an item, side by side (a last row with fewer people shares the whole width): name and rating, the line from expectation to rating, then what they wrote. */
+function PeopleGrid({ blocks, people, doc, showDates }: { blocks: PersonBlock[]; people: Map<string, DocPerson>; doc: Doc; showDates: boolean }) {
+  const columns = peopleColumns(blocks);
+  const rows = Array.from({ length: Math.ceil(blocks.length / columns) }, (_, index) => blocks.slice(index * columns, (index + 1) * columns));
+  // One of them expected something: everyone's line keeps the room for that number, so the comments start level.
+  const expecting = blocks.some((block) => block.expected);
+  return (
+    <div className={cx("xd-people", expecting && "is-expecting")}>
+      {rows.map((row, index) => (
+        <div className="xd-people-row" key={index} style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+          {row.map((block) => (
+            <section className="xd-person" key={block.key}>
+              <header>
+                <h4>{people.get(block.key)?.name ?? "—"}</h4>
+                {/* No rating: the space keeps the name level with the others. */}
+                <b>{block.rating ? doc.n(block.rating.value) : "\u00a0"}</b>
+              </header>
+              <RatingLine rating={block.rating} expected={block.expected} doc={doc} />
+              {block.entry ? <EntryBody entry={block.entry} doc={doc} showDates={showDates} ledgerOnly /> : null}
+              {block.progress.map((line) => (
+                <div className="xd-person-progress" key={line.label ?? ""}>
+                  {line.label ? <span>{line.label}</span> : null}
+                  <ProgressSummary row={line} doc={doc} />
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   item: DocItem; chapter: DocChapter; model: ExportModel; doc: Doc; people: Map<string, DocPerson>; showWhen: boolean;
   /** The challenge is still going: an item nobody logged yet is simply still to come. */
@@ -408,7 +514,7 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
   // The item's own properties (origin, roast…) join its year and author on the quiet line under the title: the
   // value alone says enough, only a yes/no keeps its label.
   const facts = item.facts.map((fact) => (fact.type === "boolean" ? `${fact.label} ${fact.text}` : factText(fact, doc)));
-  const parts = [item.subtitle, ...item.meta, ...facts].filter(Boolean);
+  const parts = [item.subtitle, ...item.meta, ...facts, showWhen && item.lastDay ? doc.day(item.lastDay) : null].filter(Boolean);
   const meta = parts.length ? <p>{parts.join(" · ")}</p> : null;
   // Nothing logged: the title and its properties, no empty tiles. Still to come while the challenge runs; once it's
   // over, the same quiet face as an empty updates panel.
@@ -423,73 +529,49 @@ function ItemCard({ item, chapter, model, doc, people, showWhen, running }: {
       </article>
     );
   }
-  // Each person's own score lives in their row and on the scoreboard — a tile only ever holds one number:
-  // the score itself when it's one person's, the average when it's several.
-  const tiles: Array<{ label: string; body: ReactNode }> = [];
-  if (model.hasRatings) {
-    tiles.push({
-      label: doc.t(multiPeople ? "tiles.average" : "tiles.rating"),
-      body: item.ratingAvg !== null
-        ? <><Dots value={item.ratingAvg} max={model.ratingMax} /><small>{doc.n(item.ratingAvg)}/{model.ratingMax}</small></>
-        : <small>{doc.t("noRating")}</small>,
-    });
-  }
-  // A count of entries only tells something when several people logged: alone, it's your own rows below.
-  const count = item.entries.length + item.progress.reduce((sum, row) => sum + row.points.length, 0);
-  if (multiPeople) tiles.push({ label: doc.t("tiles.entries"), body: <>{doc.n(count)}</> });
-  if (showWhen && item.lastDay) tiles.push({ label: doc.t("tiles.when"), body: <>{doc.day(item.lastDay)}</> });
-  const long = item.entries.length > 5 || item.entries.some((entry) => entry.values.some((value) => value.long && value.text.length > 600));
-  // One person and nothing but the score to tile: no tile row. A score that is one field (the Nota) is simply the
-  // first of the ratings below; one averaged from several fields has no field of its own, so it sits beside the title.
-  // Even so, with an odd number of ratings the one-field score goes beside the title too, so the rest fill their
-  // rows evenly (five: the Nota up top, four in a line).
-  const loneScore = tiles.length === 1 && model.hasRatings;
+  const blocks = multiPeople ? personBlocks(item, people, model.ratingMax) : [];
+  const long = (multiPeople ? blocks.length > 6 : item.entries.length > 5) || item.entries.some((entry) => entry.values.some((value) => value.long && value.text.length > 600));
+  // The title's one general rating sits at the far right of its name. Alone, a score that is one field (the Nota) is
+  // simply the first of the ratings below when that fills their rows evenly, so it isn't said twice.
   const ratingCount = new Set(item.entries.flatMap((entry) => entry.values.filter((value) => value.type === "rating").map((value) => value.label))).size;
   const oneFieldScore = item.entries.some((entry) => entry.values.filter((value) => value.score).length === 1);
-  const scoreInRow = oneFieldScore && ratingCount % 2 === 0;
-  const scoreInHead = loneScore && !scoreInRow;
+  const scoreInRow = !multiPeople && oneFieldScore && ratingCount % 2 === 0;
   // Alone, a row left with nothing to print (its one answer is the score beside the title) is just a divider over
   // nothing, so it goes; a comment or any other answer keeps it.
-  const rows = byPerson(item.entries, !multiPeople && model.hasRatings && !scoreInRow)
-    .filter((entry) => multiPeople || entry.values.some((value) => value.long || printed(value, showWhen)));
+  const rows = multiPeople ? [] : byPerson(item.entries, model.hasRatings && !scoreInRow && !item.ranked)
+    .filter((entry) => entry.values.some((value) => value.long || printed(value, showWhen)));
   return (
     <article className={`xd-card ${stageTone(chapter)}${long ? " is-long" : ""}`}>
       <header className="xd-card-head">
         {number}
         <div className="xd-card-title"><h3>{item.title}</h3>{meta}</div>
-        {scoreInHead ? <div className="xd-score"><span>{tiles[0].label}</span><b>{tiles[0].body}</b></div> : null}
+        {model.hasRatings && !scoreInRow ? (
+          <div className="xd-score">
+            <span>{doc.t(item.ranked ? "goaScore" : "rating")}</span>
+            <b>{item.score !== null
+              ? <><Dots value={item.score} max={model.ratingMax} />{item.ranked ? doc.score(item.score) : doc.n(item.score)}</>
+              : <small>{doc.t("noRating")}</small>}</b>
+          </div>
+        ) : null}
       </header>
-      {/* The tiles share the row: three in thirds, two in halves, one across the whole card. */}
-      {loneScore ? null : (
-        <div className="xd-tiles" style={{ "--xd-tiles": tiles.length } as CSSProperties}>
-          {tiles.map((tile) => <div className="xd-tile" key={tile.label}><span>{tile.label}</span><b>{tile.body}</b></div>)}
-        </div>
-      )}
       {item.note ? <p className="xd-lead"><b>{doc.t("about")} </b>{item.note}</p> : null}
-      {rows.length || item.progress.length ? <dl className="xd-rows">
-        {rows.map((entry) => {
-          const person = people.get(entry.personKey);
-          return (
-            // Alone, the row needs no name: it's all yours.
-            <div className={cx("xd-row", !multiPeople && "is-solo")} key={entry.id}>
-              {multiPeople ? <dt>{person?.name ?? "—"}</dt> : null}
+      {multiPeople ? <PeopleGrid blocks={blocks} people={people} doc={doc} showDates={showWhen} /> : rows.length || item.progress.length ? (
+        // Alone, the rows need no name: it's all yours.
+        <dl className="xd-rows">
+          {rows.map((entry) => (
+            <div className="xd-row is-solo" key={entry.id}>
               <dd><EntryBody entry={entry} doc={doc} showDates={showWhen} /></dd>
             </div>
-          );
-        })}
-        {item.progress.map((row) => {
-          const person = people.get(row.personKey);
-          return (
+          ))}
+          {item.progress.map((row) => (
             <div className="xd-row" key={`progress-${row.personKey}`}>
-              <dt>{multiPeople ? person?.name ?? "—" : null}{row.label ? <small>{row.label}</small> : null}</dt>
-              <dd>
-                {/* Not every day (a book club logs dozens): how much, over how many days, from when to when. */}
-                <ProgressSummary row={row} doc={doc} />
-              </dd>
+              <dt>{row.label ? <small>{row.label}</small> : null}</dt>
+              {/* Not every day (a book club logs dozens): how much, over how many days, from when to when. */}
+              <dd><ProgressSummary row={row} doc={doc} /></dd>
             </div>
-          );
-        })}
-      </dl> : null}
+          ))}
+        </dl>
+      ) : null}
     </article>
   );
 }
@@ -498,10 +580,14 @@ function Items({ model, doc, people, showWhen, running }: { model: ExportModel; 
   const itemCount = model.chapters.reduce((sum, chapter) => sum + chapter.items.length, 0);
   // Only real stages get a heading; a long list's colour runs are just colour.
   const labelled = model.chapters.some((chapter) => chapter.staged);
+  // What the two dots of a person's line are, in the challenge's own words, said once at the top.
+  const everyEntry = model.people.length > 1 ? model.chapters.flatMap((chapter) => chapter.items.flatMap((item) => item.entries)) : [];
+  const expectedLabel = everyEntry.find((entry) => entry.purpose === "expectation")?.values.find((value) => value.type === "rating")?.label;
   return (
     <section className="xd-page">
       <h2 className="xd-h2">{doc.t("itemsTitle")}</h2>
       <p className="xd-lede">{doc.t("itemsLede", { items: itemCount, chapters: labelled ? model.chapters.length : 0 })}</p>
+      {expectedLabel ? <p className="xd-key"><i className="open" aria-hidden="true" />{expectedLabel}<i className="full" aria-hidden="true" />{doc.t("rating")}</p> : null}
       {model.chapters.map((chapter, index) => (
         <div key={chapter.index}>
           {labelled ? (
@@ -766,9 +852,6 @@ export function ExportDocument({ challenge, entries, userId, fontClassName = "",
   // Every section that has something goes in; the one choice left is whether entries show their dates.
   const shown = (section: Section) => available[section];
 
-  const colophon = <p className="xd-colophon">{doc.t("colophon", { date: doc.day(dateKeyInSaoPaulo(new Date())) })}</p>;
-  // With only the cover to print, the closing line sits on it rather than alone on a second, empty page.
-  const onlyCover = shown("cover") && !SECTIONS.some((section) => section !== "cover" && shown(section));
   return (
     <div className={`xd-screen ${fontClassName}`}>
       <style dangerouslySetInnerHTML={{ __html: PAGE_CSS }} />
@@ -807,12 +890,11 @@ export function ExportDocument({ challenge, entries, userId, fontClassName = "",
       </div>
       <div className="xd-stage">
         <article className="xd">
-          {shown("cover") ? <Cover challenge={challenge} model={model} doc={doc} footer={onlyCover ? colophon : undefined} /> : null}
+          {shown("cover") ? <Cover challenge={challenge} model={model} doc={doc} /> : null}
           {shown("rules") ? <HowItWorks challenge={challenge} doc={doc} /> : null}
           {shown("items") ? <Items model={model} doc={doc} people={people} showWhen={showWhen} running={challenge.status !== "closed"} /> : null}
           {shown("diary") ? (model.sessionMode ? <WorkoutOverview model={model} doc={doc} /> : <Diary model={model} doc={doc} people={people} />) : null}
           {shown("records") ? <Records model={model} doc={doc} showDates={showWhen} /> : null}
-          {onlyCover ? null : colophon}
         </article>
       </div>
     </div>

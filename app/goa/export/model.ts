@@ -36,7 +36,7 @@ export interface DocValue {
   long: boolean;
   /** An optional date only prints when the reader asks for dates; a required one is part of the answer. */
   required: boolean;
-  /** One of the rating fields that make up the entry's score (the card's tile already shows it). */
+  /** One of the rating fields that make up the entry's score (the title already shows it). */
   score?: boolean;
   /** A rating's top of the scale, so it can be drawn as dots. */
   scale?: number;
@@ -88,7 +88,10 @@ export interface DocItem {
   entries: DocEntry[];
   progress: DocProgress[];
   ratings: Array<{ personKey: string; value: number }>;
-  ratingAvg: number | null;
+  /** The title's one general rating: the group's ranking score (the Goa score), or the person's own rating when alone. */
+  score: number | null;
+  /** The score is the ranking one, not just what was typed. */
+  ranked: boolean;
   lastDay: string | null;
 }
 
@@ -411,6 +414,10 @@ export function buildExportModel(input: {
     const ratings = [...ratingByPerson].map(([personKey, { value }]) => ({ personKey, value }))
       .sort((a, b) => personIndex(a.personKey) - personIndex(b.personKey));
 
+    // The same number the rankings use, as long as it counts exactly the ratings on this page (like the story does).
+    const goa = challenge.itemScores?.[item.id];
+    const ranked = Boolean(goa && ratings.length && goa.count === ratings.length && people.size > 1);
+
     const catalog = item.catalogItem;
     return {
       id: item.id,
@@ -437,7 +444,8 @@ export function buildExportModel(input: {
       entries: rows,
       progress,
       ratings,
-      ratingAvg: mean(ratings.map((rating) => rating.value)),
+      score: ranked ? goa!.value : mean(ratings.map((rating) => rating.value)),
+      ranked,
       lastDay: latest(own.map((row) => row.doc.day)),
     };
   });
@@ -526,11 +534,11 @@ export function buildExportModel(input: {
   // Nobody who never wrote a thing (and no empty "group") crowds the cover.
   const activePeople = [...people.values()].filter((person) => person.entryCount > 0 || (person.key !== SHARED_PERSON && people.size <= 6));
 
-  const rated = items.filter((item) => item.ratingAvg !== null);
-  const byRating = rated.slice().sort((a, b) => (b.ratingAvg ?? 0) - (a.ratingAvg ?? 0) || a.number - b.number);
+  const rated = items.filter((item) => item.score !== null);
+  const byRating = rated.slice().sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.number - b.number);
   const champion = byRating[0] ?? null;
   const lowest = byRating.at(-1) ?? null;
-  const disappointment = rated.length > 1 && lowest && lowest.ratingAvg !== champion?.ratingAvg ? lowest : null;
+  const disappointment = rated.length > 1 && lowest && lowest.score !== champion?.score ? lowest : null;
 
   const ratingFields = challenge.entryTypes.flatMap((type) => type.fields).filter((field) => field.type === "rating");
   const ratingMax = Math.max(5, ...ratingFields.map((field) => field.config?.max ?? 5));

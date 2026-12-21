@@ -2019,17 +2019,12 @@
       "streak": "maior sequência"
     },
     "rulesTitle": "Como funciona",
-    "rulesLede": "As regras do desafio, do jeito que foram combinadas.",
     "itemsTitle": "O registro",
     "itemsLede": "{items, plural, one {# item} other {# itens}}{chapters, plural, =0 {} one {} other {, em # blocos}}. Cada cartão guarda tudo o que foi escrito sobre ele.",
     "chapter": "Bloco {n}",
     "about": "Sobre:",
-    "tiles": {
-      "rating": "Nota",
-      "entries": "Registros",
-      "when": "Quando",
-      "average": "Média"
-    },
+    "rating": "Nota",
+    "goaScore": "Pontuação Goa",
     "noRating": "sem nota",
     "diaryTitle": "Diário",
     "diaryTitleSessions": "Treinos",
@@ -2046,7 +2041,6 @@
     },
     "recordsTitle": "Evolução",
     "recordsLede": "Cada exercício uma vez: onde começou, a melhor série e quanto subiu.",
-    "colophon": "Gerado pelo Goa em {date}. Os dados são seus, este PDF é só uma forma bonita de guardá-los.",
     "streakValue": "{count, plural, one {# dia} other {# dias}}",
     "showWhen": "Datas",
     "progressDays": "{count, plural, one {em # dia} other {em # dias}}",

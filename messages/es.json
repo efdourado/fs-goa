@@ -2024,17 +2024,12 @@
       "streak": "racha más larga"
     },
     "rulesTitle": "Cómo funciona",
-    "rulesLede": "Las reglas del desafío, tal como se acordaron.",
     "itemsTitle": "El registro",
     "itemsLede": "{items, plural, one {# ítem} other {# ítems}}{chapters, plural, =0 {} one {} other {, en # bloques}}. Cada tarjeta guarda todo lo que se escribió sobre él.",
     "chapter": "Bloque {n}",
     "about": "Sobre:",
-    "tiles": {
-      "rating": "Nota",
-      "entries": "Registros",
-      "when": "Cuándo",
-      "average": "Media"
-    },
+    "rating": "Nota",
+    "goaScore": "Puntuación Goa",
     "noRating": "sin nota",
     "diaryTitle": "Diario",
     "diaryTitleSessions": "Entrenamientos",
@@ -2051,7 +2046,6 @@
     },
     "recordsTitle": "Progreso",
     "recordsLede": "Cada ejercicio una vez: dónde empezó, su mejor serie y cuánto subió.",
-    "colophon": "Generado con Goa el {date}. Los datos son tuyos, este PDF es solo una forma bonita de guardarlos.",
     "streakValue": "{count, plural, one {# día} other {# días}}",
     "showWhen": "Fechas",
     "progressDays": "{count, plural, one {en # día} other {en # días}}",

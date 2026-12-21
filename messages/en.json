@@ -2019,17 +2019,12 @@
       "streak": "longest streak"
     },
     "rulesTitle": "How it works",
-    "rulesLede": "The challenge's rules, as they were agreed.",
     "itemsTitle": "The log",
     "itemsLede": "{items, plural, one {# item} other {# items}}{chapters, plural, =0 {} one {} other {, in # parts}}. Each card keeps everything written about it.",
     "chapter": "Part {n}",
     "about": "About:",
-    "tiles": {
-      "rating": "Score",
-      "entries": "Entries",
-      "when": "When",
-      "average": "Average"
-    },
+    "rating": "Score",
+    "goaScore": "Goa score",
     "noRating": "no score",
     "diaryTitle": "Diary",
     "diaryTitleSessions": "Workouts",
@@ -2046,7 +2041,6 @@
     },
     "recordsTitle": "Progress",
     "recordsLede": "Each exercise once: where it started, its best set and how far it moved.",
-    "colophon": "Made with Goa on {date}. The data is yours, this PDF is just a nice way to keep it.",
     "streakValue": "{count, plural, one {# day} other {# days}}",
     "showWhen": "Dates",
     "progressDays": "{count, plural, one {in # day} other {in # days}}",

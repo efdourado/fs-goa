@@ -47,8 +47,8 @@ const entries: Entry[] = [
 test("o placar sai das notas: média por item, campeão, maior decepção e média geral", () => {
   const model = buildExportModel({ challenge, entries, userId: "dudu", words });
   const [first, second] = model.chapters.flatMap((chapter) => chapter.items);
-  assert.equal(first.ratingAvg, 2.5);
-  assert.equal(second.ratingAvg, 4.75);
+  assert.equal(first.score, 2.5);
+  assert.equal(second.score, 4.75);
   assert.equal(model.champion?.title, "John Wick");
   assert.equal(model.disappointment?.title, "Gente Grande");
   assert.equal(model.overallAvg, (3 + 2 + 5 + 4.5) / 4);
@@ -82,6 +82,15 @@ test("o título da capa quebra em até três linhas", () => {
   assert.equal(coverLines("Um ano inteiro de leituras lentas e boas").length, 3);
 });
 
+test("a nota do título é a do ranking, com duas casas, e só quando conta as mesmas notas da página", () => {
+  const scored = { ...challenge, itemScores: { f0: { value: 2.614, count: 2 }, f1: { value: 4.587, count: 3 } } } as ChallengeDetail;
+  const [first, second] = buildExportModel({ challenge: scored, entries, userId: "dudu", words }).chapters.flatMap((chapter) => chapter.items);
+  assert.deepEqual([first.score, first.ranked], [2.614, true]);
+  assert.deepEqual([second.score, second.ranked], [4.75, false], "conta uma nota que esta pessoa não vê: vale o que está na página");
+  const html = renderWithIntl(createElement(ExportDocument, { challenge: scored, entries, userId: "dudu" }));
+  assert.match(html, /<span>Pontuação Goa<\/span><b>.*?2,61<\/b>/);
+});
+
 test("o documento mostra capa, regras, cartões e placar preenchido", () => {
   const html = renderWithIntl(createElement(ExportDocument, { challenge, entries, userId: "dudu" }));
   assert.match(html, /Vivi &amp; Dudu apresentam/);
@@ -91,7 +100,8 @@ test("o documento mostra capa, regras, cartões e placar preenchido", () => {
   assert.match(html, /<b>75<\/b><span class="xd-soft">em 2 dias<\/span>/);
   assert.match(html, /Baixar PDF/);
   assert.doesNotMatch(html, /<span>Notas<\/span>/, "as notas de cada um ficam nas linhas e no placar, não num quadro apertado");
-  assert.match(html, /<span>Média<\/span>/, "com duas pessoas, o quadro mostra a média");
+  assert.match(html, /class="xd-score"><span>Nota<\/span>/, "a nota geral fica ao lado do título");
+  assert.doesNotMatch(html, /<span>(Média|Registros)<\/span>|xd-tiles/, "sem média e sem contagem de registros");
   const solo = renderWithIntl(createElement(ExportDocument, {
     challenge: { ...challenge, ruleSections: [], participants: [challenge.participants[1]] }, entries: entries.filter((row) => row.userId === "dudu"), userId: "dudu",
   }));
@@ -122,6 +132,24 @@ test("num cartão, cada pessoa aparece uma vez: as notas numa linha, os comentá
   assert.doesNotMatch(article, /xd-tiles|xd-score/, "sem quadro e sem nota ao lado do título");
   assert.doesNotMatch(card, /Avaliação|set\./, "sem o nome do tipo e sem a data");
   assert.doesNotMatch(html, /<span>Registros<\/span>/, "sozinho, sem o quadro de registros");
+});
+
+test("em grupo, cada pessoa é uma coluna: a nota grande, a linha da expectativa à nota e só depois o que escreveu", () => {
+  const expectation = {
+    id: "exp", name: "Expectativa", semanticKey: "expectativa", purpose: "expectation", answerScope: "individual", parentTypeId: null,
+    fields: [{ id: "expectativa", key: "expectativa", label: "Expectativa", type: "rating", required: true, config: { min: 0, max: 5 } }],
+  };
+  const html = renderWithIntl(createElement(ExportDocument, {
+    challenge: { ...challenge, ruleSections: [], entryTypes: [rating, expectation, progress] } as unknown as ChallengeDetail, userId: "dudu", entries: [
+      ...entries, entry({ id: "x", userId: "vivi", participantName: "Vivi", entryTypeId: "exp", itemId: "f0", occurredOn: "2026-09-01", values: { expectativa: 4 } }),
+    ],
+  }));
+  const card = html.slice(html.indexOf('class="xd-people'), html.indexOf("</article>", html.indexOf('class="xd-people')));
+  assert.equal(card.match(/class="xd-person"/g)?.length, 2);
+  assert.match(card, /<h4>Vivi<\/h4><b>3<\/b>.*?class="open"[^>]*left:80%.*?class="full"[^>]*left:60%.*?<small[^>]*>4<\/small>.*?Ri demais\..*?<h4>Dudu<\/h4><b>2<\/b>/);
+  assert.doesNotMatch(card, /<span>(Nota|Expectativa)<\/span>/, "as duas notas já estão na linha, não se repetem embaixo");
+  assert.match(html, /class="xd-key">.*?Expectativa.*?Nota<\/p>/, "a legenda diz uma vez o que é cada ponto");
+  assert.doesNotMatch(renderWithIntl(createElement(ExportDocument, { challenge, entries, userId: "dudu" })), /xd-key/, "sem expectativa, sem legenda");
 });
 
 test("sem pedir datas, o PDF não mostra data: nem coluna no placar, nem campo de data opcional", () => {
