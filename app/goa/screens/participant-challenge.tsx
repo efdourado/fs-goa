@@ -491,7 +491,7 @@ export const DynamicEntryForm = forwardRef<DynamicEntryFormHandle, {
             {inSheet ? removeButton : null}
             <Button type="submit" disabled={!interactive || busy || deleting || (!dirty && !(markOnly && !entry)) || !ready}>{deleting ? tp("deletingEntry") : busy ? tc("saving") : entry ? t("saveChanges") : t(saveLabelKey(purpose, markOnly))}<ArrowRightIcon /></Button>
           </ModalActions>
-        ) : !canEdit && !readOnlyInline ? <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage ?? t("readOnly")}</p> : null}
+        ) : !canEdit && !readOnlyInline && unavailableMessage ? <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage}</p> : null}
         {item?.dueAt ? <p className="text-center text-xs text-[var(--muted)]">{t("dueAt", { date: timeZone ? f.itemDeadline(item, timeZone) ?? "" : f.dateTime(item.dueAt) })}</p> : null}
       </form>
       {modal ? (

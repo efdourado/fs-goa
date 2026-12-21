@@ -727,7 +727,7 @@ function CounterEditor({
         </div>
       ))}
       {!canEdit ? (
-        <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage ?? t("readOnly")}</p>
+        unavailableMessage ? <p className="goa-unavailable rounded-xl border border-[var(--line)] bg-[var(--wash)] px-4 py-3 text-sm leading-6 text-[var(--muted)]">{unavailableMessage}</p> : null
       ) : confirming && record ? (
         <div className="flex flex-wrap items-center gap-2.5 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-[13px]">
           <span className="mr-auto">{t("removeConfirm", { date: f.date(day), value: shown(saved ?? 0) })}</span>

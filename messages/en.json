@@ -1171,7 +1171,6 @@
     "removeYes": "Remove",
     "removed": "Entry for {date} removed.",
     "optional": "optional",
-    "readOnly": "This entry can't be changed right now.",
     "loggedOf": "<b>{logged}</b> of {days} days logged",
     "loggedSince": "<b>{logged}</b> {logged, plural, one {day logged} other {days logged}} since {date}",
     "loggedNone": "Nothing logged yet",
@@ -1233,7 +1232,6 @@
     "removeCheckinBody": "This day goes back to not logged.",
     "saveEntry": "Save entry",
     "editAnswer": "Edit answer",
-    "readOnly": "This entry is read-only.",
     "dueAt": "Deadline: {date}",
     "unavailable": {
       "closed": "This challenge is closed. Logging is read-only.",

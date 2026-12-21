@@ -1171,7 +1171,6 @@
     "removeYes": "Remover",
     "removed": "Registro de {date} removido.",
     "optional": "opcional",
-    "readOnly": "Este registro não pode ser alterado agora.",
     "loggedOf": "<b>{logged}</b> de {days} dias com registro",
     "loggedSince": "<b>{logged}</b> {logged, plural, one {dia com registro} other {dias com registro}} desde {date}",
     "loggedNone": "Nenhum registro ainda",
@@ -1233,7 +1232,6 @@
     "removeCheckinBody": "Esse dia volta a ficar sem registro.",
     "saveEntry": "Salvar registro",
     "editAnswer": "Editar resposta",
-    "readOnly": "Este registro está disponível somente para leitura.",
     "dueAt": "Prazo: {date}",
     "unavailable": {
       "closed": "Este desafio foi encerrado. O registro está disponível somente para leitura.",
