@@ -153,11 +153,11 @@ function personState(person: Person): PersonState {
 
 /** Each state is a coloured dot in the list; its name rides along for screen readers and on hover. */
 const STATE_DOT: Record<PersonState, { label: string; tone: string }> = {
-  active: { label: "Ativa", tone: "border-[1.5px] border-[var(--main)]" },
-  idle: { label: "Parada há mais de 30 dias", tone: "border-[1.5px] border-[var(--muted)]" },
-  disabled: { label: "Desativada pela administração", tone: "border-[1.5px] border-[var(--danger)]" },
-  deactivated: { label: "Pausada pela própria pessoa", tone: "border-[1.5px] border-[var(--control-line)]" },
-  deleted: { label: "Excluída", tone: "border-[1.5px] border-[var(--line)]" },
+  active: { label: "Ativa", tone: "border-[2.5px] border-[var(--main)]" },
+  idle: { label: "Parada há mais de 30 dias", tone: "border-[2.5px] border-[var(--muted)]" },
+  disabled: { label: "Desativada pela administração", tone: "border-[2.5px] border-[var(--danger)]" },
+  deactivated: { label: "Pausada pela própria pessoa", tone: "border-[2.5px] border-[var(--control-line)]" },
+  deleted: { label: "Excluída", tone: "border-[2.5px] border-[var(--line)]" },
 };
 
 function StateDot({ state }: { state: PersonState }) {
@@ -203,6 +203,19 @@ const RECIPE_LABEL: Record<string, string> = {
 
 function Chip({ tone, children }: { tone: string; children: ReactNode }) {
   return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs", tone)}>{children}</span>;
+}
+
+/** Beside the name of whoever runs the platform: a checkmark made of two leaves, a mark of Goa's own. */
+function AdminMark({ className }: { className: string }) {
+  return (
+    <span title="Admin" className={cx("flex-none text-[var(--main)]", className)}>
+      <svg viewBox="0 0 24 24" className="h-full w-full" fill="currentColor" aria-hidden="true">
+        <path d="M9 20.9C4.7 19.7 2 16.6 1.5 11.9c4.5 1 7.2 4.1 7.5 9Z" />
+        <path d="M9.9 21.2C9 13.3 13.6 5.9 22.6 2.9c.2 9.5-5.1 16.7-12.7 18.3Z" />
+      </svg>
+      <span className="sr-only">Admin</span>
+    </span>
+  );
 }
 
 function Stat({ label, value, of, hint, hintTone, onClick }: {
@@ -485,24 +498,22 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
                       onClick={() => setSelected(person)}
                       title={person.resetLinkExpiresAt ? "Link de nova senha aberto" : undefined}
                       className={cx(
-                        "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 text-left transition hover:bg-[var(--hover)] sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-5",
+                        "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-4 py-3 text-left transition hover:bg-[var(--hover)] sm:grid-cols-[auto_minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] sm:px-5",
                         // An open reset link keeps the row lit, as if hovered.
                         person.resetLinkExpiresAt && "bg-[var(--hover)]",
                       )}
                     >
                       <StateDot state={personState(person)} />
                       <span className="min-w-0">
-                        <span className="flex items-center gap-2">
+                        <span className="flex h-5 items-center gap-1.5">
                           <span className="truncate text-sm">{person.name}</span>
-                          {person.platformAdmin ? <Chip tone="bg-[var(--wash)] text-[var(--muted)]">admin</Chip> : null}
+                          {person.platformAdmin ? <AdminMark className="size-4" /> : null}
+                          {person.resetLinkExpiresAt ? <span className="sr-only">link de nova senha aberto</span> : null}
                         </span>
                         <span className={cx("block truncate text-xs", muted)}>@{person.username}</span>
                       </span>
                       <span className={cx("hidden text-sm sm:block", muted)}>{signInLabel(person)}</span>
                       <span className={cx("hidden text-sm sm:block", muted)}>{formatWhen(person.lastSeenAt)}</span>
-                      <span className="justify-self-end">
-                        {person.resetLinkExpiresAt ? <span className="sr-only">link de nova senha aberto</span> : null}
-                      </span>
                     </StateButton>
                   </li>
                 ))}
@@ -516,7 +527,7 @@ function PeopleSection({ viewerId, csrfToken, onChanged }: { viewerId: string; c
         </>
       )}
       {current ? (
-        <Dialog title={<span className="flex items-center gap-1.5"><StateDot state={personState(current)} />{current.name}</span>} onClose={() => setSelected(null)}>
+        <Dialog title={<span className="flex items-center gap-1.5"><StateDot state={personState(current)} />{current.name}{current.platformAdmin ? <AdminMark className="size-[18px]" /> : null}</span>} onClose={() => setSelected(null)}>
           <PersonPanel key={current.id} person={current} viewerId={viewerId} csrfToken={csrfToken} onChanged={() => { reload(); onChanged(); }} />
         </Dialog>
       ) : null}
@@ -607,7 +618,7 @@ function PersonPanel({ person, viewerId, csrfToken, onChanged }: {
   return (
     <div className="space-y-6">
       <p className={cx("break-all text-sm", muted)}>
-        {STATE_DOT[state].label} · @{person.username} · {person.email ?? "sem e-mail"} · entra com {person.signIn.password && !person.signIn.google ? "senha" : signInLabel(person)}
+        {STATE_DOT[state].label}{person.platformAdmin ? " · Admin" : ""} · @{person.username} · {person.email ?? "sem e-mail"} · entra com {person.signIn.password && !person.signIn.google ? "senha" : signInLabel(person)}
       </p>
       {/* The three counts large, the dates on one line under them. */}
       <div>
