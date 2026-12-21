@@ -3,7 +3,7 @@
 import { StateButton } from "../state-button";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { type FormEvent, forwardRef, Fragment, type ReactNode, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type FormEvent, forwardRef, Fragment, type ReactNode, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
 import { ApiError } from "../api";
 import { counterField, logRange } from "../checkin-days";
@@ -17,6 +17,7 @@ import { ChallengeResults, useChallengeStory, usePreviewStory } from "../story/f
 import { StoryView } from "../story/view";
 import { ChallengeCopyDialog, ChallengeDeleteDialog, type CopyTarget } from "./challenge-actions";
 import { ChallengeDock } from "../bottom-dock";
+import dynamic from "next/dynamic";
 import { SharedGlyph } from "../shared-responses";
 import { SessionLog, type SessionPayload, type SessionSaveResult, sessionSpecOf } from "../session-log";
 import { challengeShowcaseBlocks, hasShowcaseContent, ShowcaseView } from "../showcase-view";
@@ -86,6 +87,7 @@ import {
 } from "../utils";
 
 // Loaded when first opened: it brings the PDF's own fonts and print sheet.
+const ExportModal = dynamic(() => import("../export/export-modal").then((module) => module.ExportModal), { ssr: false });
 
 function ratingChoices(config?: FieldConfig): number[] {
   const min = config?.min ?? 0;
@@ -1355,6 +1357,7 @@ export function ParticipantChallengeScreen({
   };
 }) {
   const t = useTranslations("participant");
+  const tExport = useTranslations("exportDoc");
   const tNav = useTranslations("nav");
   const trules = useTranslations("rules");
   const tStages = useTranslations("checkpointPlanner");
@@ -1366,10 +1369,14 @@ export function ParticipantChallengeScreen({
   // Adding and editing items from Today: only on a running list with its library, for whoever manages it.
   const canAddItems = Boolean(itemTools) && !preview && challenge.submissionMode === "item" && challenge.status !== "closed" && Boolean(challenge.libraries?.length);
   const [addingItems, setAddingItems] = useState(false);
+  // The PDF log, over the challenge.
+  const [exporting, setExporting] = useState(false);
   const [heroDialog, setHeroDialog] = useState<"copy" | "delete" | null>(null);
-  // The hero's options: only what this person may do to the challenge; with nothing to offer, no tab at all.
+  const closeExport = useCallback(() => setExporting(false), []);
+  // The hero's options: only what this person may do to the challenge (everyone in it may take its PDF).
   const heroMenu = [
     ...(onAdmin ? [{ label: t("editChallenge"), onSelect: onAdmin }] : []),
+    ...(preview ? [] : [{ label: tExport("button"), onSelect: () => setExporting(true) }]),
     ...(onDuplicate && onOpenCopy && duplicateTargets ? [{ label: t("copyChallenge"), onSelect: () => setHeroDialog("copy") }] : []),
     ...(onDeleteChallenge ? [{ label: t("deleteChallenge"), danger: true, onSelect: () => setHeroDialog("delete") }] : []),
   ];
@@ -1937,6 +1944,7 @@ export function ParticipantChallengeScreen({
           <div className={cx(closedToday && "goa-readonly")}>{answerCard(true)}</div>
         </AdaptiveSheet>
       ) : null}
+      {exporting ? <ExportModal challenge={challenge} entries={entries} userId={user?.id ?? ""} onClose={closeExport} /> : null}
       {addingItems && itemTools ? (
         <AddItemsDialog
           members={itemTools.members}
