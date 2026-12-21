@@ -13,7 +13,7 @@ import {
   sessionFromRequest,
   updateAccount,
 } from "@/lib/auth";
-import { cancelOAuth, completeOAuth, finishOAuth, oauthPendingInfo, parseProvider, startOAuth } from "@/lib/oauth";
+import { cancelOAuth, completeOAuth, finishOAuth, oauthPendingInfo, parseProvider, startOAuth, startOAuthLink } from "@/lib/oauth";
 import {
   adminInsights,
   adminSummary,
@@ -368,6 +368,10 @@ export async function POST(request: Request): Promise<Response> {
     }
     if (session.user.deactivated) {
       throw new ApiError(403, "account_deactivated", "Sua conta está desativada. Reative-a para continuar.");
+    }
+    if (isPath(path, "account", "google")) {
+      const trip = startOAuthLink(request, session);
+      return json({ url: trip.url }, 200, { "set-cookie": trip.cookie });
     }
     if (isPath(path, "account", "deactivate")) {
       const result = await deactivateOwnAccount(session);

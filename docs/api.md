@@ -46,7 +46,8 @@ Todas montam a SPA (`GoaApp`), salvo as marcadas **servidor**.
 | `GET /api/bootstrap` | público | `{ csrfToken, user, limits, groups, challenges, memberRequests, personalWorkspaceId, homeView }` |
 | `POST /api/auth/register` · `login` | origem | login aceita usuário **ou** e-mail; `429 login_limited` |
 | `POST /api/auth/logout` | mutação | revoga a sessão atual |
-| `PATCH /api/account` | mutação | nome e senha (a troca exige a senha atual) |
+| `PATCH /api/account` | mutação | nome, senha (a troca exige a senha atual) e e-mail, só para quem não tem: depois, `403 email_locked` |
+| `POST /api/account/google` | mutação | `{ url }` do Google para conectar à conta aberta; volta em `/voce?oauth=linked` ou `?link_error=` |
 | `PATCH /api/account/home-view` | mutação | `{ layout, order, hidden }` do Início |
 | `POST /api/account/deactivate` · `reactivate` | mutação | reversível |
 | `GET /api/account/deletion-preview` · `POST /api/account/delete` | sessão · mutação | exclusão definitiva, com `{ password }` |

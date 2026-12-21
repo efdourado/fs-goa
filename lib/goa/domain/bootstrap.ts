@@ -35,6 +35,12 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
       [session.user.id],
     );
 
+    // The Google account joined to this one, for the profile.
+    const googleQuery = pool.query<{ email: string | null }>(
+      "SELECT email FROM user_identities WHERE user_id = $1 AND provider = 'google'",
+      [session.user.id],
+    );
+
     const groupsQuery = pool.query<{
       id: string;
       name: string;
@@ -177,8 +183,8 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
       [session.user.id],
     );
 
-    const [personalWorkspace, groupsResult, memberRequestsResult, challengesResult] = await Promise.all([
-      personalWorkspaceQuery, groupsQuery, memberRequestsQuery, challengesQuery,
+    const [personalWorkspace, groupsResult, memberRequestsResult, challengesResult, google] = await Promise.all([
+      personalWorkspaceQuery, groupsQuery, memberRequestsQuery, challengesQuery, googleQuery,
     ]);
     const personalWorkspaceId = personalWorkspace.rows[0]?.id ?? null;
 
@@ -237,7 +243,8 @@ export async function bootstrap(session: SessionContext | null): Promise<Record<
 
     return {
       csrfToken: await csrfForSession(session),
-      user: session.user,
+      user: { ...session.user, google: google.rows[0] ?? null },
+      authProviders: authProviders(),
       limits: {
         groupsPerOwner: LIMITS.groupsPerOwner,
         challengesPerGroup: LIMITS.challengesPerGroup,

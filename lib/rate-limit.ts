@@ -11,6 +11,8 @@ import { ApiError } from "./http";
 export const RATE_LIMITS = {
   register: { limit: 10, windowSeconds: 60 * 60 },
   login: { limit: 30, windowSeconds: 10 * 60 },
+  // Per account: adding an e-mail says whether it's taken, so it can't be used to test a list of addresses.
+  addEmail: { limit: 10, windowSeconds: 60 * 60 },
   feedback: { limit: 10, windowSeconds: 60 * 60 },
   // Per account, so a member can't flood the inbox from many addresses.
   feedbackAccount: { limit: 5, windowSeconds: 60 * 60 },

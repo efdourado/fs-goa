@@ -35,6 +35,7 @@ export const API_PATHS = {
     oauthCancel: "/api/auth/oauth/cancel",
   },
   account: "/api/account",
+  accountGoogle: "/api/account/google",
   accountDeactivate: "/api/account/deactivate",
   accountReactivate: "/api/account/reactivate",
   accountDelete: "/api/account/delete",

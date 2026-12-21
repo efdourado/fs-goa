@@ -117,7 +117,9 @@ function GoaAppContent() {
   // Sign in / create account open as a modal over the signed-out page.
   const [authDialog, setAuthDialog] = useState<"login" | "register" | null>(null);
   const [oauthFinish, setOAuthFinish] = useState<{ returnTo: string } | null>(null);
-  const oauthBoot = useRef<{ error: string | null; finishing: boolean; returnTo: string } | null>(null);
+  // Back from connecting Google on the profile: `null` in `error` means it worked.
+  const [googleLink, setGoogleLink] = useState<{ error: string | null } | null>(null);
+  const oauthBoot = useRef<{ error: string | null; finishing: boolean; returnTo: string; link: { error: string | null } | null } | null>(null);
   const [resumeTemplateCopy, setResumeTemplateCopy] = useState<Id | null>(null);
   const [selectedChallenge, setSelectedChallenge] = useState<ChallengeDetail | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -157,19 +159,21 @@ function GoaAppContent() {
         error: params.get("auth_error"),
         finishing: params.get("oauth") === "finish",
         returnTo: finishReturn?.startsWith("/") && !finishReturn.startsWith("//") ? finishReturn : "/",
+        link: params.get("oauth") === "linked" || params.get("link_error") ? { error: params.get("link_error") } : null,
       };
-      if (oauthBoot.current.error || oauthBoot.current.finishing || params.get("auth")) {
-        for (const key of ["auth", "auth_error", "oauth", "return"]) params.delete(key);
+      if (oauthBoot.current.error || oauthBoot.current.finishing || oauthBoot.current.link || params.get("auth")) {
+        for (const key of ["auth", "auth_error", "oauth", "link_error", "return"]) params.delete(key);
         const rest = params.toString();
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
       }
     }
-    const { error: oauthError, finishing, returnTo: finishReturnTo } = oauthBoot.current;
-    if (oauthError || finishing) {
+    const { error: oauthError, finishing, returnTo: finishReturnTo, link } = oauthBoot.current;
+    if (oauthError || finishing || link) {
       void Promise.resolve().then(() => {
         if (!active) return;
         if (oauthError) setAuthError(oauthError);
         if (finishing) setOAuthFinish({ returnTo: finishReturnTo });
+        if (link) setGoogleLink(link);
       });
     }
     const queryToken = new URLSearchParams(window.location.search).get("invite");
@@ -184,6 +188,7 @@ function GoaAppContent() {
     const resolveScreen = (data: BootstrapData): Screen => {
       if ((oauthError || finishing) && !data.user) return { kind: "auth", mode: "login" };
       if (inviteToken) return { kind: "invite", token: inviteToken };
+      if (link && data.user) return { kind: "account" };
       // A public page (gallery, template, about) opens for a logged-out visitor
       // straight from its URL — the session check comes after.
       if (routed && PUBLIC_KINDS.has(routed.kind)) return routed;
@@ -414,6 +419,13 @@ function GoaAppContent() {
     if (!bootstrap) return;
     await apiRequest(API_PATHS.account, { method: "PATCH", body: payload, csrfToken: bootstrap.csrfToken });
     await refreshBootstrap();
+  }
+
+  /** Off to Google and back to the profile (`googleLink`). */
+  async function connectGoogle() {
+    if (!bootstrap) return;
+    const { url } = await apiRequest<{ url: string }>(API_PATHS.accountGoogle, { method: "POST", body: {}, csrfToken: bootstrap.csrfToken });
+    window.location.assign(url);
   }
 
   async function setNameConsent(challengeId: Id, consent: boolean) {
@@ -766,7 +778,7 @@ function GoaAppContent() {
   if (user.deactivated) {
     content = <AccountDeactivatedScreen onReactivate={reactivateAccount} onLogout={logout} />;
   } else if (screen.kind === "account") {
-    content = <AccountScreen user={user} challenges={bootstrap.challenges} onBack={goUp} backLabel={backLabel} onSaveProfile={saveAccount} onChangePassword={saveAccount} onSetNameConsent={setNameConsent} onDeactivate={deactivateAccount} onDeletePermanently={deleteAccountPermanently} />;
+    content = <AccountScreen user={user} challenges={bootstrap.challenges} onBack={goUp} backLabel={backLabel} onSaveProfile={saveAccount} onConnectGoogle={bootstrap.authProviders?.google ? connectGoogle : undefined} googleLink={googleLink} onGoogleLinkSeen={() => setGoogleLink(null)} onChangePassword={saveAccount} onSetNameConsent={setNameConsent} onDeactivate={deactivateAccount} onDeletePermanently={deleteAccountPermanently} />;
   } else if (screen.kind === "personal-trash") {
     content = <PersonalTrashScreen csrfToken={bootstrap.csrfToken} onBack={goUp} backLabel={backLabel} onChanged={() => { void refreshBootstrap(); }} />;
   } else if (screen.kind === "group-trash" && selectedGroup && canManage(selectedGroup.role)) {

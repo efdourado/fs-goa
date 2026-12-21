@@ -8,7 +8,7 @@ import { type ReactNode, useState } from "react";
 import { LanguageSegmented } from "../SettingsMenu";
 import { ThemeToggle } from "../ThemeToggle";
 import type { User } from "../types";
-import { cx, ExitIcon, UserAvatar } from "../ui";
+import { cx, ExitIcon, RowChevron, UserAvatar } from "../ui";
 import { CONTACT_EMAIL } from "./about";
 
 const rowClass = "flex min-h-14 w-full cursor-pointer items-center gap-3.5 text-left text-[15px] transition hover:text-[var(--ink-strong)]";
@@ -24,14 +24,6 @@ const ICONS = {
   contact: <svg viewBox="0 0 24 24" className={iconClass} {...stroke}><path d="M12 4c4.4 0 8 2.9 8 6.6s-3.6 6.6-8 6.6c-.9 0-1.8-.1-2.6-.4L5 19l1.1-3.4C4.8 14.4 4 12.6 4 10.6 4 6.9 7.6 4 12 4Z" /></svg>,
   admin: <svg viewBox="0 0 24 24" className={iconClass} {...stroke}><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z" /></svg>,
 };
-
-function Chevron() {
-  return (
-    <svg viewBox="0 0 16 16" className="ml-auto h-3.5 w-3.5 flex-none text-[var(--muted)]" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-      <path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 /** A labelled run of rows between hairlines — no boxes, the editorial way the rest of Goa lists things. */
 function Section({ title, children }: { title?: string; children: ReactNode }) {
@@ -83,9 +75,9 @@ export function YouScreen({ user, challengeCount, groupCount, onAccount, onTempl
       </header>
 
       <Section>
-        <StateButton type="button" className={rowClass} onClick={onAccount}>{ICONS.account}{tNav("account")}<Chevron /></StateButton>
-        <StateButton type="button" className={rowClass} onClick={onTemplates}>{ICONS.catalog}{tNav("templates")}<Chevron /></StateButton>
-        <StateButton type="button" className={rowClass} onClick={onTrash}>{ICONS.trash}{tTrash("personalTitle")}<Chevron /></StateButton>
+        <StateButton type="button" className={rowClass} onClick={onAccount}>{ICONS.account}{tNav("account")}<RowChevron /></StateButton>
+        <StateButton type="button" className={rowClass} onClick={onTemplates}>{ICONS.catalog}{tNav("templates")}<RowChevron /></StateButton>
+        <StateButton type="button" className={rowClass} onClick={onTrash}>{ICONS.trash}{tTrash("personalTitle")}<RowChevron /></StateButton>
       </Section>
 
       <Section title={tSettings("legend")}>
@@ -101,9 +93,9 @@ export function YouScreen({ user, challengeCount, groupCount, onAccount, onTempl
       </Section>
 
       <Section title="Goa">
-        <StateButton type="button" className={rowClass} onClick={onAbout}>{ICONS.about}{tNav("about")}<Chevron /></StateButton>
-        <a className={rowClass} href={`mailto:${CONTACT_EMAIL}`}>{ICONS.contact}{tAbout("contactButton")}<Chevron /></a>
-        {user.platformAdmin ? <StateButton type="button" className={rowClass} onClick={onAdmin}>{ICONS.admin}{tNav("admin")}<Chevron /></StateButton> : null}
+        <StateButton type="button" className={rowClass} onClick={onAbout}>{ICONS.about}{tNav("about")}<RowChevron /></StateButton>
+        <a className={rowClass} href={`mailto:${CONTACT_EMAIL}`}>{ICONS.contact}{tAbout("contactButton")}<RowChevron /></a>
+        {user.platformAdmin ? <StateButton type="button" className={rowClass} onClick={onAdmin}>{ICONS.admin}{tNav("admin")}<RowChevron /></StateButton> : null}
       </Section>
 
       <StateButton

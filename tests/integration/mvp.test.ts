@@ -10039,6 +10039,86 @@ test("Google sign-in: one account per e-mail, a typed e-mail joins only with its
   delete process.env.GOOGLE_CLIENT_SECRET;
 });
 
+test("o perfil: quem não tem e-mail coloca um, uma vez só, e conecta o próprio Google", async () => {
+  const typist = await register("Sem Email", "sem_email");
+  const holder = await register("Com Email", "com_email");
+  const me = async (session: ClientSession) =>
+    ((await call("GET", "/api/bootstrap", { session })).body as { user: { email: string | null; google: { email: string | null } | null } }).user;
+  const row = async (id: string) =>
+    (await adminPool.query<{ email: string | null; email_verified_at: Date | null }>("SELECT email, email_verified_at FROM users WHERE id = $1", [id])).rows[0];
+  const patch = (session: ClientSession, body: Record<string, unknown>) => call("PATCH", "/api/account", { session, body });
+
+  assert.equal((await patch(holder, { email: "Dona@Example.com" })).response.status, 200);
+  const taken = await patch(typist, { name: "Outro Nome", email: "dona@example.com" });
+  assert.equal(taken.response.status, 409);
+  assert.equal((taken.body as { error: string }).error, "email_taken");
+  assert.equal((await adminPool.query<{ display_name: string }>("SELECT display_name FROM users WHERE id = $1", [typist.user.id])).rows[0].display_name, "Sem Email", "nada é salvo pela metade");
+  for (const email of ["", "   ", "sem-arroba", null, 7]) assert.equal((await patch(typist, { email })).response.status, 400, `recusa ${JSON.stringify(email)}`);
+  const added = await patch(typist, { name: "Com Agora", email: " Agora@Example.com " });
+  assert.equal(added.response.status, 200, JSON.stringify(added.body));
+  assert.deepEqual([(added.body as { user: { name: string; email: string } }).user.name, (await me(typist)).email], ["Com Agora", "Agora@Example.com"]);
+  assert.equal((await row(typist.user.id)).email_verified_at, null, "digitado não é confirmado");
+  assert.equal((await patch(typist, { email: "outro@example.com" })).response.status, 403, "depois de salvo, não muda");
+  assert.equal((await call("POST", "/api/auth/login", { body: { username: "agora@example.com", password: "uma senha segura 123" } })).response.status, 200, "e já serve para entrar");
+
+  process.env.GOOGLE_CLIENT_ID = "goa-test-client";
+  process.env.GOOGLE_CLIENT_SECRET = "goa-test-secret";
+  const realFetch = globalThis.fetch;
+  // Asks for the trip as `asker`, comes back from Google in a browser signed in as `back`.
+  async function connect(asker: ClientSession, back: ClientSession | null, claims: Record<string, unknown>, query = "") {
+    const start = await call("POST", "/api/account/google", { session: asker, body: {} });
+    assert.equal(start.response.status, 200, JSON.stringify(start.body));
+    const url = new URL((start.body as { url: string }).url);
+    assert.equal(url.origin, "https://accounts.google.com");
+    const flow = start.response.headers.getSetCookie().find((cookie) => cookie.startsWith("__Host-goa_oauth="))!.split(";", 1)[0];
+    const payload = Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: "goa-test-client", exp: Math.floor(Date.now() / 1000) + 600, nonce: url.searchParams.get("nonce"), ...claims })).toString("base64url");
+    globalThis.fetch = (async () => new Response(JSON.stringify({ id_token: `e30.${payload}.sig` }), { headers: { "content-type": "application/json" } })) as typeof fetch;
+    try {
+      const response = await GET(new Request(`http://goa.test/api/auth/oauth/google/callback?${query || `code=abc&state=${url.searchParams.get("state")}`}`, { headers: { cookie: [flow, back?.cookie].filter(Boolean).join("; ") } }));
+      assert.ok(!response.headers.getSetCookie().some((cookie) => cookie.startsWith("__Host-goa_session=")), "conectar nunca troca a sessão");
+      return response.headers.get("location");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+  try {
+    const plain = await register("Sem Google", "sem_google");
+    assert.equal((await me(plain)).google, null);
+    assert.equal((await POST(new Request("http://goa.test/api/account/google", { method: "POST", headers: { cookie: plain.cookie, origin: "http://goa.test", "content-type": "application/json" }, body: "{}" }))).status, 403, "sem o token de segurança não começa");
+
+    const mine = { sub: "g-perfil", email: "perfil@example.com", email_verified: true };
+    assert.equal(await connect(plain, null, mine), "/voce?link_error=expired", "quem saiu no meio não conecta");
+    assert.equal(await connect(plain, holder, mine), "/voce?link_error=expired", "nem quem trocou de conta no meio");
+    assert.equal(await connect(plain, plain, mine, "code=abc&state=forjado"), "/voce?link_error=expired");
+    assert.equal(await connect(plain, plain, mine, "error=access_denied"), "/voce?link_error=cancelled");
+    assert.equal((await me(plain)).google, null, "nada foi ligado até aqui");
+
+    assert.equal(await connect(plain, plain, mine), "/voce?oauth=linked");
+    assert.deepEqual([(await me(plain)).google, (await me(plain)).email], [{ email: "perfil@example.com" }, "perfil@example.com"], "sem e-mail, o do Google entra");
+    assert.ok((await row(plain.user.id)).email_verified_at);
+    assert.equal(await connect(plain, plain, mine), "/voce?oauth=linked", "de novo não muda nada");
+    assert.equal(await connect(plain, plain, { sub: "g-outra", email: "outra@example.com", email_verified: true }), "/voce?link_error=already_linked");
+    assert.equal(await connect(holder, holder, mine), "/voce?link_error=identity_taken", "um Google, um perfil");
+
+    // The same address typed before is now vouched for; a different one stays as it was.
+    assert.equal(await connect(typist, typist, { sub: "g-agora", email: "agora@example.com", email_verified: true }), "/voce?oauth=linked");
+    assert.ok((await row(typist.user.id)).email_verified_at);
+    assert.equal(await connect(holder, holder, { sub: "g-dona", email: "trabalho@example.com", email_verified: true }), "/voce?oauth=linked");
+    assert.deepEqual([(await row(holder.user.id)).email, (await row(holder.user.id)).email_verified_at], ["Dona@Example.com", null]);
+
+    // Someone else's address on that Google, or one Google didn't confirm, never lands on this profile.
+    const late = await register("Chegou Depois", "chegou_depois");
+    assert.equal(await connect(late, late, { sub: "g-late", email: "dona@example.com", email_verified: true }), "/voce?oauth=linked");
+    assert.equal((await me(late)).email, null);
+    const loose = await register("Nao Confirmado", "nao_confirmado");
+    assert.equal(await connect(loose, loose, { sub: "g-loose", email: "solto@example.com", email_verified: false }), "/voce?oauth=linked");
+    assert.equal((await me(loose)).email, null);
+  } finally {
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+  }
+});
+
 test("cartão de um desafio de uma pessoa só: quem administra vê o progresso dela; um membro comum, só o seu", async () => {
   const owner = await register("Dona Solo", "dona_solo");
   const runner = await register("Rita Solo", "rita_solo");

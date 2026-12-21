@@ -5,17 +5,19 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { apiRequest } from "./api";
+import { entryButtonClass } from "./entry-page";
 import { useGoaFormat } from "./format";
-import { Button, cardClass, cx, Field, inputClass, StatusMessage } from "./ui";
-
-// Mirror of `PASSWORD_MIN_LENGTH` in lib/security — the server rejects shorter.
-const PASSWORD_MIN_LENGTH = 10;
+import { NewPasswordFields } from "./new-password-fields";
+import { StateButton } from "./state-button";
+import { cx, StatusMessage } from "./ui";
 
 type Stage =
   | { kind: "checking" }
   | { kind: "invalid" }
   | { kind: "form"; token: string; username: string }
   | { kind: "done" };
+
+const entryTitle = "text-balance text-4xl font-light leading-tight tracking-[-0.04em] text-[var(--ink)]";
 
 /** Reads the token from the fragment, asks who it is for, then takes the new password. */
 export function NewPasswordForm() {
@@ -66,37 +68,32 @@ export function NewPasswordForm() {
   }
   if (stage.kind === "invalid") {
     return (
-      <section className={cx(cardClass, "p-6 sm:p-8")}>
-        <h2 className="text-lg font-medium">{t("invalid")}</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t("invalidHint")}</p>
-      </section>
+      <div className="text-center" role="status">
+        <h1 className={entryTitle}>{t("invalid")}</h1>
+        <p className="mx-auto mt-4 max-w-sm text-balance text-sm leading-6 text-[var(--muted)]">{t("invalidHint")}</p>
+      </div>
     );
   }
   if (stage.kind === "done") {
     return (
-      <section className={cx(cardClass, "p-6 sm:p-8")}>
-        <h2 className="text-lg font-medium">{t("done")}</h2>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">{t("doneHint")}</p>
-        <Link href="/" className="mt-6 inline-flex min-h-10 items-center rounded-xl bg-[var(--main)] px-4 text-sm font-medium text-white shadow-[var(--elevate-1)] hover:opacity-90">{t("signIn")}</Link>
-      </section>
+      <div className="w-full text-center" role="status">
+        <h1 className={entryTitle}>{t("done")}</h1>
+        <p className="mx-auto mt-4 max-w-sm text-balance text-sm leading-6 text-[var(--muted)]">{t("doneHint")}</p>
+        <Link href="/" className={cx(entryButtonClass, "mt-10")}>{t("signIn")}</Link>
+      </div>
     );
   }
   return (
-    <form className={cx(cardClass, "space-y-5 p-6 sm:p-8")} onSubmit={submit}>
-      <div>
-        <p className="text-sm font-medium">{t("for", { username: stage.username })}</p>
-        <p className="mt-1 text-sm text-[var(--muted)]">{t("lede")}</p>
+    <form className="w-full" onSubmit={submit}>
+      <div className="mb-8 text-center">
+        <p className="text-base leading-7 text-[var(--muted)]">{t.rich("for", { username: stage.username, b: (chunks) => <strong className="font-semibold text-[var(--ink)]">{chunks}</strong> })}</p>
+        <h1 className={cx(entryTitle, "mt-1")}>{t("title")}</h1>
       </div>
       {/* The username rides along hidden so a password manager files the new password under the right account. */}
       <input type="text" name="username" autoComplete="username" value={stage.username} readOnly hidden />
-      <Field label={t("password")} hint={t("hint")}>
-        <input className={inputClass} name="password" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} disabled={busy} />
-      </Field>
-      <Field label={t("confirmation")}>
-        <input className={inputClass} name="confirmation" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} disabled={busy} />
-      </Field>
+      <NewPasswordFields disabled={busy} />
       <StatusMessage error={error} />
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? t("saving") : t("save")}</Button>
+      <StateButton type="submit" className={cx(entryButtonClass, "mt-8")} disabled={busy}>{busy ? t("saving") : t("save")}</StateButton>
     </form>
   );
 }

@@ -41,6 +41,8 @@ export interface User {
   deactivated?: boolean;
   /** False for an account born from Google / Apple that never set a password. */
   hasPassword?: boolean;
+  /** The connected Google account; null when there is none (only from the bootstrap). */
+  google?: { email: string | null } | null;
 }
 
 export type AuthProvider = "google" | "apple";

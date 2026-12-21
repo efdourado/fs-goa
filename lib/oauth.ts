@@ -1,7 +1,7 @@
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import type { PoolClient } from "pg";
 
-import { checkAccountPassword, createSession, displayName, normalizeEmail, publicUser } from "./auth";
+import { checkAccountPassword, createSession, displayName, normalizeEmail, publicUser, sessionFromRequest, type SessionContext } from "./auth";
 import { inTransaction, oneOrNull, withClient } from "./db";
 import { ApiError, cookieValue, expectedOrigin } from "./http";
 import { deriveCsrfToken, generateOpaqueToken, hashToken, normalizeUsername, serializeSessionCookie } from "./security";
@@ -16,6 +16,7 @@ import { deriveCsrfToken, generateOpaqueToken, hashToken, normalizeUsername, ser
  *   the person must type that account's password once. Joining on the e-mail alone would let anyone who
  *   registered someone else's address with a password of their own walk into that person's Google sign-ins;
  * - nothing matches → a new account, after the person picks a username.
+ * Someone already signed in can also connect an identity to their own account from the profile (`startOAuthLink`).
  * No path creates a second account for an e-mail that already has one.
  *
  * The ID token comes straight from the provider's token endpoint over TLS in exchange for our client secret, so
@@ -127,14 +128,34 @@ const clearFlowCookie = () => `${FLOW_COOKIE}=; Path=/; HttpOnly; Secure; SameSi
 const pendingCookie = (value: string) => `${PENDING_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${PENDING_MAX_AGE_SECONDS}`;
 export const clearPendingCookie = () => `${PENDING_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
+/** Back to the profile after connecting: `oauth=linked`, or why it didn't (`link_error`). */
+function linkRedirect(error: string | null, cookies: string[]): Response {
+  return redirect(error ? `/voce?link_error=${encodeURIComponent(error)}` : "/voce?oauth=linked", cookies);
+}
+
 /** `GET /api/auth/oauth/:provider` — off to the provider's consent screen. */
 export function startOAuth(request: Request, provider: Provider): Response {
   const config = providerConfig(provider);
   if (!config) return authErrorRedirect("provider_unavailable");
+  const trip = authorization(request, provider, config, safeReturn(new URL(request.url).searchParams.get("return")));
+  return redirect(trip.url, [trip.cookie]);
+}
+
+/**
+ * `POST /api/account/google` — the consent screen's address for someone signed in who wants to connect Google to the
+ * account they are in. The flow cookie carries who asked; the callback only links if that person is still signed in.
+ */
+export function startOAuthLink(request: Request, session: SessionContext): { url: string; cookie: string } {
+  const config = providerConfig("google");
+  if (!config) throw new ApiError(503, "provider_unavailable", "O login com esse provedor ainda não está configurado neste servidor.");
+  return authorization(request, "google", config, "/voce", session.user.id);
+}
+
+function authorization(request: Request, provider: Provider, config: ProviderConfig, returnPath: string, linkUserId = ""): { url: string; cookie: string } {
   const state = generateOpaqueToken();
   const nonce = generateOpaqueToken();
   const verifier = generateOpaqueToken();
-  const returnTo = Buffer.from(safeReturn(new URL(request.url).searchParams.get("return"))).toString("base64url");
+  const returnTo = Buffer.from(returnPath).toString("base64url");
   const url = new URL(config.authorizeUrl);
   url.searchParams.set("client_id", config.clientId);
   url.searchParams.set("redirect_uri", redirectUri(request, provider));
@@ -149,7 +170,7 @@ export function startOAuth(request: Request, provider: Provider): Response {
   } else {
     url.searchParams.set("response_mode", "form_post");
   }
-  return redirect(url.toString(), [flowCookie([provider, state, nonce, verifier, returnTo].join("."))]);
+  return { url: url.toString(), cookie: flowCookie([provider, state, nonce, verifier, returnTo, linkUserId].join(".")) };
 }
 
 interface VerifiedIdentity {
@@ -298,6 +319,39 @@ async function resolveIdentity(identity: VerifiedIdentity): Promise<Resolution> 
   });
 }
 
+/** Connects the identity to the signed-in account; null when done, or why it can't be. */
+async function linkIdentity(userId: string, identity: VerifiedIdentity): Promise<string | null> {
+  return inTransaction(async (client) => {
+    const account = await oneOrNull<{ email_normalized: string | null }>(client, "SELECT email_normalized FROM users WHERE id = $1 AND disabled_at IS NULL FOR UPDATE", [userId]);
+    if (!account) return "expired";
+    const known = await client.query<{ user_id: string; subject: string }>(
+      "SELECT user_id, subject FROM user_identities WHERE provider = $1 AND (subject = $2 OR user_id = $3)",
+      [identity.provider, identity.subject, userId],
+    );
+    if (known.rows.some((row) => row.user_id !== userId)) return "identity_taken";
+    if (known.rows.some((row) => row.subject !== identity.subject)) return "already_linked";
+    if (!known.rows.length) await addIdentity(client, userId, identity);
+
+    const email = identity.emailVerified ? normalizeEmail(identity.email) : { email: null, normalized: null };
+    if (email.normalized && account.email_normalized === email.normalized) {
+      await client.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now() WHERE id = $1", [userId]);
+    } else if (email.normalized && account.email_normalized === null) {
+      // No e-mail yet: the provider's fills it in, unless another account already has it.
+      await client.query(
+        `UPDATE users SET email = $2, email_normalized = $3, email_verified_at = now(), updated_at = now()
+          WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM users other WHERE other.email_normalized = $3)`,
+        [userId, email.email, email.normalized],
+      );
+    }
+    return null;
+  }).catch((error: unknown) => {
+    // Two trips finishing at once: the index decides, and the loser is told.
+    const violation = error as { code?: string; constraint?: string };
+    if (violation.code === "23505") return violation.constraint?.startsWith("user_identities") ? "identity_taken" : "oauth_failed";
+    throw error;
+  });
+}
+
 /** `GET|POST /api/auth/oauth/:provider/callback` — the provider sends the person back here. */
 export async function finishOAuth(request: Request, provider: Provider): Promise<Response> {
   const cookies = [clearFlowCookie()];
@@ -305,15 +359,16 @@ export async function finishOAuth(request: Request, provider: Provider): Promise
     ? await request.formData().catch(() => new FormData())
     : new URL(request.url).searchParams;
   const flow = cookieValue(request, FLOW_COOKIE)?.split(".") ?? [];
-  const [flowProvider, state, nonce, verifier, returnRaw] = flow;
+  const [flowProvider, state, nonce, verifier, returnRaw, linkUserId] = flow;
+  const fail = (error: string) => linkUserId ? linkRedirect(error, cookies) : authErrorRedirect(error, cookies);
   const returnTo = safeReturn(returnRaw ? Buffer.from(returnRaw, "base64url").toString("utf8") : "/");
 
-  if (params.get("error")) return authErrorRedirect(params.get("error") === "access_denied" || params.get("error") === "user_cancelled_authorize" ? "cancelled" : "oauth_failed", cookies);
+  if (params.get("error")) return fail(params.get("error") === "access_denied" || params.get("error") === "user_cancelled_authorize" ? "cancelled" : "oauth_failed");
   const config = providerConfig(provider);
-  if (!config) return authErrorRedirect("provider_unavailable", cookies);
+  if (!config) return fail("provider_unavailable");
   const code = params.get("code");
   if (flowProvider !== provider || !state || params.get("state") !== state || typeof code !== "string" || !code) {
-    return authErrorRedirect("expired", cookies);
+    return fail("expired");
   }
 
   let identity: VerifiedIdentity;
@@ -322,7 +377,13 @@ export async function finishOAuth(request: Request, provider: Provider): Promise
     if (provider === "apple") identity.name = appleName(params.get("user"));
   } catch (error) {
     console.error("auth.oauth.exchange", { provider, message: error instanceof Error ? error.message : String(error) });
-    return authErrorRedirect("oauth_failed", cookies);
+    return fail("oauth_failed");
+  }
+
+  if (linkUserId) {
+    const session = await sessionFromRequest(request);
+    if (session?.user.id !== linkUserId || session.user.deactivated) return fail("expired");
+    return linkRedirect(await linkIdentity(linkUserId, identity), cookies);
   }
 
   const outcome = await resolveIdentity(identity);

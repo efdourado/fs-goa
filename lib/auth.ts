@@ -3,7 +3,7 @@ import { inTransaction, oneOrNull, withClient } from "./db";
 import { writeSystemAudit } from "./goa/domain/audit";
 import { purgeGroupRows, purgeMemberFromGroup } from "./goa/purge";
 import { ApiError, cookieValue, requireMutationOrigin } from "./http";
-import { rateLimitWrites } from "./rate-limit";
+import { rateLimit, rateLimitWrites } from "./rate-limit";
 import {
   clearSessionCookie,
   deriveCsrfToken,
@@ -291,22 +291,26 @@ export async function updateAccount(
   session: SessionContext,
   body: Record<string, unknown>,
 ): Promise<{ user: AuthenticatedUser }> {
-  // Username and e-mail are not self-editable yet — only the display name and password.
+  // The username is not self-editable yet. An e-mail can be added once by whoever has none; after that it stays.
   if (body.username !== undefined) {
     throw new ApiError(403, "username_locked", "O nome de usuário não pode ser alterado.");
   }
-  if (body.email !== undefined) {
-    throw new ApiError(403, "email_locked", "A edição de e-mail está desativada por enquanto.");
-  }
+  const emailLocked = () => new ApiError(403, "email_locked", "Ainda não dá para alterar o e-mail.");
+  const wantsEmail = body.email !== undefined;
+  if (wantsEmail && session.user.email) throw emailLocked();
+  const email = normalizeEmail(typeof body.email === "string" ? body.email.trim() : body.email);
+  if (wantsEmail && !email.normalized) throw new ApiError(400, "invalid_email", "E-mail inválido.");
   const wantsName = body.name !== undefined;
   const wantsPassword = typeof body.newPassword === "string" && body.newPassword !== "";
-  if (!wantsName && !wantsPassword) {
+  if (!wantsName && !wantsPassword && !wantsEmail) {
     throw new ApiError(400, "nothing_to_update", "Nada para atualizar.");
   }
   const name = wantsName ? displayName(body.name) : null;
   const newPasswordHash = wantsPassword ? await hashPassword(body.newPassword).catch(() => {
     throw new ApiError(400, "invalid_password", "A nova senha precisa ter ao menos 10 caracteres.");
   }) : null;
+
+  if (wantsEmail) await rateLimit("addEmail", session.user.id);
 
   return inTransaction(async (client) => {
     if (wantsPassword) {
@@ -322,6 +326,15 @@ export async function updateAccount(
     }
     if (wantsName) {
       await client.query("UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1", [session.user.id, name]);
+    }
+    if (wantsEmail) {
+      // Typed, not proven (there is no mail channel): it stays unverified until a provider vouches for it.
+      const added = await client.query(
+        `UPDATE users SET email = $2, email_normalized = $3, email_verified_at = NULL, updated_at = now()
+          WHERE id = $1 AND email_normalized IS NULL`,
+        [session.user.id, email.email, email.normalized],
+      );
+      if (!added.rowCount) throw emailLocked();
     }
     if (wantsPassword) {
       await client.query(
@@ -340,6 +353,12 @@ export async function updateAccount(
     );
     if (!account) throw new Error("User row vanished during account update.");
     return { user: publicUser(account) };
+  }).catch((error: unknown) => {
+    const violation = error as { code?: string; constraint?: string };
+    if (violation.code === "23505" && violation.constraint === "users_email_normalized_uidx") {
+      throw new ApiError(409, "email_taken", "Esse e-mail já está em uso.");
+    }
+    throw error;
   });
 }
 
